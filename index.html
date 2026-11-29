@@ -8522,12 +8522,12 @@ async function drawPneuPendentes(){ const body=$('#pneuBody'); if(!body)return;
   let h=`<div class="panel" style="margin-bottom:14px"><h3>⏳ Pneus entregues aguardando aplicação</h3><p class="desc">Para cada pneu entregue informe o <b>nº de fogo (AM)</b>, o <b>DOT</b>, se é <b>recapado</b> (com o modelo da banda) e a <b>posição</b> em que foi montado. Se saiu um pneu da posição, informe o destino dele. ${cfg.desde?'Controle a partir das requisições criadas em '+esc(cfg.desde.split('-').reverse().join('/'))+'.':''}</p></div>`;
   if(!lista.length){ body.innerHTML=h+'<div class="tbl-wrap"><div class="empty"><div class="ico">✓</div>Nenhuma aplicação pendente.</div></div>'; return; }
   const porReq=new Map(); lista.forEach((x,i)=>{ x.i=i; if(!porReq.has(x.r.id))porReq.set(x.r.id,[]); porReq.get(x.r.id).push(x); });
-  porReq.forEach(itens=>{ const r=itens[0].r; const semEqp=!r.aplicacao_id;
+  porReq.forEach(itens=>{ const r=itens[0].r; const semEqp=!pneuEqpValido(r.aplicacao_id);
     h+=`<div class="panel" style="margin-bottom:10px;padding:12px 16px">
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>${pneuReqN(r.id)} · ${esc(r.obra_nome||obraName(r.obra_id))}</b><span class="pill ${esc(r.status)}">${esc(reqStatusLabel(r.status))}</span></div>
-      <div class="muted" style="font-size:12px">${semEqp?'<span style="color:#c0392b">⚠ Requisição sem equipamento (aplicação) — não dá para informar a posição. Corrija a requisição.</span>':'Equipamento: <b>'+esc(r.aplicacao_nome||aplicName(r.aplicacao_id))+'</b>'}${r.ordem_servico?' · O.S. '+esc(r.ordem_servico):''}${r.solicitante_nome?' · solicitante '+esc(r.solicitante_nome):''}${r.criado_em?' · '+fmtTs(r.criado_em):''}</div>
+      <div class="muted" style="font-size:12px">${semEqp?(r.aplicacao_id?'Aplicação da requisição: <b>'+esc(r.aplicacao_nome||aplicName(r.aplicacao_id))+'</b> <span style="color:#b9770e">(não é equipamento — escolha o equipamento ao informar)</span>':'<span style="color:#b9770e">Requisição sem equipamento — escolha o equipamento ao informar</span>'):'Equipamento: <b>'+esc(r.aplicacao_nome||aplicName(r.aplicacao_id))+'</b>'}${r.ordem_servico?' · O.S. '+esc(r.ordem_servico):''}${r.solicitante_nome?' · solicitante '+esc(r.solicitante_nome):''}${r.criado_em?' · '+fmtTs(r.criado_em):''}</div>
       <div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>Item</th><th class="num">Entregue</th><th class="num">Informado</th><th class="num">Falta</th><th></th></tr></thead><tbody>${itens.map(x=>`<tr><td>${esc(x.desc)}${(findProduct(x.code)||{}).recapado?' <span class="pill tr">recapado</span>':''}<div class="muted mono" style="font-size:10.5px">${esc(x.code)}</div></td><td class="num">${numf(x.lib)}</td><td class="num">${numf(x.usados)}</td><td class="num"><b>${numf(x.pend)}</b></td>
-        <td class="num">${podeInformarPneu()&&!semEqp?`<button class="btn primary sm" onclick="pneuAplicarModal(${x.i})">Informar</button>`:''}</td></tr>`).join('')}</tbody></table></div></div>`; });
+        <td class="num">${podeInformarPneu()?`<button class="btn primary sm" onclick="pneuAplicarModal(${x.i})">Informar</button>`:''}</td></tr>`).join('')}</tbody></table></div></div>`; });
   body.innerHTML=h; }
 
 /* ---- informar aplicação ---- */
@@ -8548,11 +8548,17 @@ function pneuDestLer(px){ const destino=$('#'+px+'Dest').value, observacao=$('#'
   if(destino==='estoque'){ const c=$('#'+px+'RCode').value, ob=$('#'+px+'RObra').value; if(!c||!ob){ toast('Volta ao estoque: escolha o produto e o estoque de destino.','err'); return null; }
     o.reint_code=c; o.reint_descricao=(findProduct(c)||{}).desc||''; o.reint_obra_id=ob; o.reint_obra_nome=obraName(ob); }
   return o; }
+function pneuEqps(){ return state.aplicacoes.filter(a=>!aplicUsaSetor(a.tipo)).slice().sort((a,b)=>String(a.nome).localeCompare(String(b.nome))); }
+function pneuEqpValido(id){ const a=id&&state.aplicacoes.find(y=>y.id===id); return !!(a&&!aplicUsaSetor(a.tipo)); }
+function pneuEqpSel(){ const s=$('#pnEqpSel'); return s?s.value:''; }
+function pneuEqpChange(){ if(_pneuCtx){ _pneuCtx.ant=null; _pneuCtx.antEqp=null; } pneuPosChange(); }
 function pneuAplicarModal(i){ const x=_pneuPend[i]; if(!x)return; if(!podeInformarPneu()){ toast('Sem permissão para informar aplicação.','err'); return; }
   const p=findProduct(x.code)||{}; const u=(_pneuUltimo&&_pneuUltimo.key===x.r.id+'|'+x.code)?_pneuUltimo:null;
   _pneuCtx={x,ant:null,seq:0};
+  const eqDef=pneuEqpValido(x.r.aplicacao_id)?x.r.aplicacao_id:(u&&u.eqp)||'';
   modal(`<h3>🛞 Aplicação de pneu — ${pneuReqN(x.r.id)}</h3>
-    <p class="mp" style="font-size:12.5px"><b>${esc(x.desc)}</b> · pneu ${x.usados+1} de ${x.lib}<br>Equipamento: <b>${esc(x.r.aplicacao_nome||aplicName(x.r.aplicacao_id))}</b>${x.r.ordem_servico?' · O.S. '+esc(x.r.ordem_servico):''}</p>
+    <p class="mp" style="font-size:12.5px"><b>${esc(x.desc)}</b> · pneu ${x.usados+1} de ${x.lib}${x.r.aplicacao_id?'<br>Aplicação da requisição: '+esc(x.r.aplicacao_nome||aplicName(x.r.aplicacao_id)):''}${x.r.ordem_servico?' · O.S. '+esc(x.r.ordem_servico):''}</p>
+    <div class="field"><label>Equipamento em que foi aplicado *</label><select id="pnEqpSel" onchange="pneuEqpChange()"><option value="">— escolha o equipamento —</option>${pneuEqps().map(a=>`<option value="${esc(a.id)}"${a.id===eqDef?' selected':''}>${esc(a.nome)}${a.tag?' ('+esc(a.tag)+')':''}</option>`).join('')}</select></div>
     <div class="row c2"><div class="field"><label>Nº de fogo (AM) *</label><input id="pnFogo" autocomplete="off" style="text-transform:uppercase" placeholder="Marcação do pneu"></div>
       <div class="field"><label>DOT * (semana + ano)</label><input id="pnDot" inputmode="numeric" maxlength="4" value="${esc(u?u.dot:'')}" placeholder="Ex.: 2324 = semana 23/2024"></div></div>
     <div class="row c2"><div class="field" style="margin:0"><label style="display:flex;align-items:center;gap:8px;text-transform:none;font-weight:600;margin:0"><input type="checkbox" id="pnRecap" style="width:auto" ${(u?u.recapado:p.recapado)?'checked':''} onchange="pneuRecapChange()"> ♻ Pneu recapado</label></div>
@@ -8566,7 +8572,7 @@ function pneuAplicarModal(i){ const x=_pneuPend[i]; if(!x)return; if(!podeInform
     <div class="sechead" style="margin-top:6px"><h3 style="font-size:13px">↩ Pneu retirado desta posição</h3></div>
     <div id="pnAntBox" class="mp" style="font-size:12.5px">Verificando...</div>
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" id="pnOk" onclick="salvarAplicacaoPneu()">Salvar aplicação</button></div>`);
-  pneuRecapChange(); pneuPosChange(); setTimeout(()=>{ const f=$('#pnFogo'); if(f)f.focus(); },50); }
+  pneuRecapChange(); pneuPosChange(); setTimeout(()=>{ const f=eqDef?$('#pnFogo'):$('#pnEqpSel'); if(f)f.focus(); },50); }
 function pneuRecapChange(){ const b=$('#pnModeloBox'); if(b)b.style.visibility=$('#pnRecap').checked?'visible':'hidden'; }
 function pneuPosLer(){ const pos=$('#pnPos').value, eixo=parseInt($('#pnEixo').value,10); const lado=pos==='ESTEPE'?null:$('#pnLado').value; return {pos,eixo,lado}; }
 let _pneuPosT=null;
@@ -8575,12 +8581,14 @@ function pneuPosChange(){ const {pos,eixo,lado}=pneuPosLer();
   $('#pnCod').textContent=eixo>0?pneuCodPos(eixo,lado,pos):'—';
   clearTimeout(_pneuPosT); _pneuPosT=setTimeout(pneuBuscarAnterior,250); }
 async function pneuBuscarAnterior(){ const c=_pneuCtx; if(!c||!$('#pnAntBox'))return; const {pos,eixo,lado}=pneuPosLer(); const seq=++c.seq;
+  const eqp=pneuEqpSel(); c.ant=null; c.antEqp=null;
+  if(!eqp){ $('#pnAntBox').innerHTML='<span class="muted">Escolha o equipamento.</span>'; return; }
   if(!(eixo>=1&&eixo<=20)){ $('#pnAntBox').innerHTML='<span class="muted">Informe o eixo.</span>'; return; }
-  let q=sb.from('pneus_aplicacoes').select('*').eq('aplicacao_id',c.x.r.aplicacao_id).eq('eixo',eixo).eq('posicao',pos).eq('status','ativo');
+  let q=sb.from('pneus_aplicacoes').select('*').eq('aplicacao_id',eqp).eq('eixo',eixo).eq('posicao',pos).eq('status','ativo');
   q=lado?q.eq('lado',lado):q.is('lado',null);
   const {data,error}=await q.limit(1); if(seq!==c.seq||!$('#pnAntBox'))return;
   if(error){ $('#pnAntBox').innerHTML='<span style="color:#c0392b">Erro ao consultar a posição: '+esc(error.message)+'</span>'; return; }
-  const a=(data||[])[0]||null; c.ant=a; const obraDef=obraEstoqueParaRequisicao(c.x.r);
+  const a=(data||[])[0]||null; c.ant=a; c.antEqp=eqp; const obraDef=obraEstoqueParaRequisicao(c.x.r);
   if(a){ $('#pnAntBox').innerHTML=`<div class="panel" style="padding:10px 12px;margin-bottom:8px">Está montado nesta posição: <b>nº de fogo ${esc(a.numero_fogo)}</b> · DOT ${esc(a.dot)}${a.recapado?' · recapado '+esc(a.modelo_recapagem||''):''}<div class="muted" style="font-size:11.5px">${esc(a.descricao||a.item_code)} · aplicado em ${fmtTs(a.aplicado_em)} (${pneuReqN(a.requisicao_id)})</div></div>${pneuDestinoHTML('pr',null,obraDef)}`;
     pneuDestInit('pr',a.item_code); return; }
   $('#pnAntBox').innerHTML=`<div class="field"><select id="pnAntTipo" onchange="pneuAntTipoChange()"><option value="vazia">A posição estava vazia (nenhum pneu saiu)</option><option value="sem">Saiu um pneu que não está cadastrado no sistema</option></select></div>
@@ -8591,6 +8599,8 @@ function pneuDotOk(d){ if(!/^\d{4}$/.test(d))return false; const s=+d.slice(0,2)
 async function salvarAplicacaoPneu(){ if(_pneuSalvando)return; const c=_pneuCtx; if(!c)return; const x=c.x;
   const fogo=$('#pnFogo').value.trim().toUpperCase(), dot=$('#pnDot').value.trim(), recap=$('#pnRecap').checked, modelo=$('#pnModelo').value.trim();
   const {pos,eixo,lado}=pneuPosLer();
+  const eqp=pneuEqpSel(); if(!eqp){ toast('Escolha o equipamento em que o pneu foi aplicado.','err'); $('#pnEqpSel').focus(); return; }
+  if(c.antEqp!==eqp){ toast('Aguarde a verificação da posição no equipamento.','err'); return; }
   if(!fogo){ toast('Informe o nº de fogo (AM).','err'); $('#pnFogo').focus(); return; }
   if(!pneuDotOk(dot)){ toast('DOT inválido: 4 dígitos, semana (01 a 53) + ano, sem ano futuro. Ex.: 2324.','err'); $('#pnDot').focus(); return; }
   if(recap&&!modelo){ toast('Pneu recapado: informe o modelo da banda.','err'); $('#pnModelo').focus(); return; }
@@ -8600,15 +8610,15 @@ async function salvarAplicacaoPneu(){ if(_pneuSalvando)return; const c=_pneuCtx;
   else if($('#pnAntTipo')&&$('#pnAntTipo').value==='sem'){ ret=pneuDestLer('pr'); if(!ret)return;
     const rd=$('#prDot').value.trim(); if(rd&&!/^\d{4}$/.test(rd)){ toast('DOT do retirado: 4 dígitos ou deixe em branco.','err'); return; }
     ret.numero_fogo=$('#prFogo').value.trim().toUpperCase(); ret.dot=rd; }
-  const p={requisicao_id:x.r.id,item_code:x.code,descricao:x.desc,obra_id:x.r.obra_id,obra_nome:x.r.obra_nome||obraName(x.r.obra_id),aplicacao_id:x.r.aplicacao_id,aplicacao_nome:x.r.aplicacao_nome||aplicName(x.r.aplicacao_id),ordem_servico:x.r.ordem_servico||null,
+  const p={requisicao_id:x.r.id,item_code:x.code,descricao:x.desc,obra_id:x.r.obra_id,obra_nome:x.r.obra_nome||obraName(x.r.obra_id),aplicacao_id:eqp,aplicacao_nome:aplicName(eqp),ordem_servico:x.r.ordem_servico||null,
     numero_fogo:fogo,dot,recapado:recap,modelo_recapagem:recap?modelo:null,eixo,lado,posicao:pos,observacao:$('#pnObs').value.trim()||null,retirado:ret};
   _pneuSalvando=true; const b=$('#pnOk'); if(b){ b.disabled=true; b.textContent='Salvando...'; }
   try{
     const {data,error}=await sb.rpc('pneu_registrar_aplicacao',{p});
     if(error){ const m=/fogo_ativo/.test(error.message)?'O nº de fogo '+fogo+' já está montado em outro equipamento/posição. Confira o número ou cancele a aplicação anterior.':/posicao_ativa/.test(error.message)?'Outra pessoa acabou de informar um pneu nesta posição — reabra e confira.':error.message; toast('Não foi salvo: '+esc(m),'err'); return; }
-    try{ await sb.rpc('log_event',{p_acao:'pneu_aplicado',p_entidade:'pneus_aplicacoes',p_entidade_id:String(data&&data.id),p_detalhes:{requisicao:x.r.id,code:x.code,numero_fogo:fogo,dot,posicao:pneuCodPos(eixo,lado,pos),aplicacao:x.r.aplicacao_id,retirado:ret?ret.destino:null}}); }catch(e){}
-    _pneuUltimo={key:x.r.id+'|'+x.code,dot,recapado:recap,modelo};
-    toast('Aplicação salva: nº de fogo '+esc(fogo)+' em '+esc(pneuCodPos(eixo,lado,pos))+'.'+(ret&&ret.destino==='estoque'?' O retirado aguarda aprovação do almoxarifado para voltar ao estoque.':''),'ok');
+    try{ await sb.rpc('log_event',{p_acao:'pneu_aplicado',p_entidade:'pneus_aplicacoes',p_entidade_id:String(data&&data.id),p_detalhes:{requisicao:x.r.id,code:x.code,numero_fogo:fogo,dot,posicao:pneuCodPos(eixo,lado,pos),aplicacao:eqp,retirado:ret?ret.destino:null}}); }catch(e){}
+    _pneuUltimo={key:x.r.id+'|'+x.code,dot,recapado:recap,modelo,eqp};
+    toast('Aplicação salva: nº de fogo '+esc(fogo)+' em '+esc(aplicName(eqp))+' · '+esc(pneuCodPos(eixo,lado,pos))+'.'+(ret&&ret.destino==='estoque'?' O retirado aguarda aprovação do almoxarifado para voltar ao estoque.':''),'ok');
     closeModal(); await drawPneuPendentes(); refreshPneusBadge();
     const prox=_pneuPend.findIndex(y=>y.r.id===x.r.id&&y.code===x.code); if(prox>=0)pneuAplicarModal(prox); /* próximo pneu do mesmo item já abre, com DOT/recapagem do anterior */
   } finally { _pneuSalvando=false; const b2=$('#pnOk'); if(b2){ b2.disabled=false; b2.textContent='Salvar aplicação'; } } }
