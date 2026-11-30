@@ -2354,9 +2354,19 @@ function htmlRevExtras(){
   const dl = (id, l) => `<datalist id="${id}">${l.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
   return `<h3>Itens fora da lista ou do cadastro${pend ? ` · ${pend} para analisar` : ''}</h3><div class="rows">${ex.map(htmlRevExtra).join('')}</div>${pend ? dl('exGrupos', uniq('grupo')) + dl('exLocais', uniq('loc')) : ''}`;
 }
+/* quantidade de item fora da lista: admin e encarregado do almoxarifado corrigem enquanto ainda não foi lançado no estoque */
+const podeEditarQtdEx = x => !!S.perfil && (S.perfil.papel === 'admin' || (S.perfil.papel === 'encarregado' && S.perfil.setor === 'almoxarifado'))
+  && ['pendente', 'aprovado'].includes(x.status);
+function htmlQtdEx(x){
+  const id = esc(x.id);
+  if (S.rev.qtdEdit === x.id) return `<div><small><label for="exq-${id}">Quantidade encontrada${x.unidade ? ' (' + esc(x.unidade) + ')' : ''}</label></small>
+    <div class="acoes" style="margin-top:2px"><input class="inp" id="exq-${id}" inputmode="decimal" value="${esc(String(x.quantidade ?? '').replace('.', ','))}" data-qtd-ex="${id}" style="max-width:120px">
+    <button class="btn peq pri" data-act="ex-qtd-salvar" data-id="${id}">Salvar</button><button class="btn peq" data-act="ex-qtd-cancelar">Cancelar</button></div></div>`;
+  return `<div><small>Quantidade encontrada</small><b>${fmt(x.quantidade)} ${esc(x.unidade || '')}</b>${podeEditarQtdEx(x) ? ` <button class="btn peq" data-act="ex-qtd" data-id="${id}" title="Corrigir a quantidade encontrada" style="margin-left:6px">✎ Alterar</button>` : ''}</div>`;
+}
 function htmlRevExtra(x){
   const cab = `<div class="rv-h"><span class="rcode">${esc(x.code_lido || 'sem código')}</span>${chipEx(x.status)}<span class="rdesc"><b>${esc(x.descricao)}</b>${x.endereco ? ` <span class="mu sm">· 📍 ${esc(x.endereco)}</span>` : ''}</span></div>
-    <div class="nums"><div><small>Quantidade encontrada</small><b>${fmt(x.quantidade)} ${esc(x.unidade || '')}</b></div>
+    <div class="nums">${htmlQtdEx(x)}
     <div><small>Contador</small><b style="font:500 15px var(--f-body)">${esc(x.contador_nome || '')}</b></div></div>
     ${x.obs ? `<div class="mu sm" style="margin-top:6px">Obs.: ${esc(x.obs)}</div>` : ''}${htmlFotosRev(x.id)}`;
   if (x.status === 'aprovado' || x.status === 'ajustado')
@@ -2538,6 +2548,25 @@ const ACT = {
     const f = S.rev.form[el.dataset.id]; if (!f) return; f.code = el.dataset.code; f.busca = '';
     f.modo = saldoNaObra(f.code) > 0 ? '' : 'definir'; render();
   },
+  'ex-qtd'(el){
+    S.rev.qtdEdit = el.dataset.id; render();
+    const i = $('#exq-' + el.dataset.id); if (i) { i.focus(); i.select(); }
+  },
+  'ex-qtd-cancelar'(){ S.rev.qtdEdit = null; render(); },
+  async 'ex-qtd-salvar'(el){
+    const x = (S.rev.extras || []).find(e => e.id === el.dataset.id); if (!x) return;
+    if (!podeEditarQtdEx(x)) return toast('Só o administrador e o encarregado do almoxarifado alteram a quantidade, e só antes do lançamento no estoque.', 'bad');
+    const inp = $('#exq-' + x.id), v = parseNum(inp ? inp.value : '');
+    if (!Number.isFinite(v) || v <= 0) return toast('Informe uma quantidade maior que zero.', 'bad');
+    if (Math.abs(v - Number(x.quantidade)) < 1e-9) { S.rev.qtdEdit = null; return render(); }
+    el.disabled = true;
+    const { data, error } = await sb.from('contagem_extras').update({ quantidade: v }).eq('id', x.id).in('status', ['pendente', 'aprovado']).select('id');
+    el.disabled = false;
+    if (error) return toast('Erro: ' + error.message, 'bad');
+    if (!data.length) { toast('Nada foi alterado (o item já foi lançado ou você não tem permissão).', 'bad'); S.rev.qtdEdit = null; return carregarRevItens(); }
+    toast(`Quantidade alterada de ${fmt(x.quantidade)} para ${fmt(v)}.`, 'ok');
+    x.quantidade = v; S.rev.qtdEdit = null; render();
+  },
   async 'ex-ok'(el){
     const x = (S.rev.extras || []).find(e => e.id === el.dataset.id); if (!x) return;
     const f = formEx(x), prods = prodsBlob();
@@ -2646,6 +2675,8 @@ document.addEventListener('change', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'fq') { e.preventDefault(); confirmarFolha(); }
   if (e.key === 'Enter' && e.target.id === 'f-end-inp') { e.preventDefault(); salvarEndereco(); }
+  if (e.key === 'Enter' && e.target.dataset.qtdEx) { e.preventDefault(); const b = document.querySelector(`[data-act="ex-qtd-salvar"][data-id="${e.target.dataset.qtdEx}"]`); if (b) b.click(); }
+  if (e.key === 'Escape' && e.target.dataset.qtdEx) { S.rev.qtdEdit = null; render(); }
   if (e.key === 'Enter' && e.target.id === 'fx-code') { e.preventDefault(); const v = e.target.value; preencherPorCodigo(v).then(() => ($('#fx-desc') && $('#fx-desc').value.trim() ? $('#fq') : $('#fx-desc')).focus()); }
   if (e.key === 'Enter' && e.target.id === 'busca') {
     e.preventDefault(); const it = acharItem(e.target.value);
