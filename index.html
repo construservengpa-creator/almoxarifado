@@ -4313,7 +4313,11 @@ async function invCarregar(){
 }
 /* calcula o efeito das linhas sobre o estado atual, em sequência (várias linhas do mesmo produto se somam);
    não altera nada. Só entram no acumulado as linhas marcadas. */
+/* produto já cadastrado por um lançamento anterior desta mesma linha da contagem (que não chegou ao fim):
+   reaproveita o código em vez de gerar outro — antes, repetir o lançamento cadastrava o lote inteiro de novo */
+function invCodeOrigem(key){ const p=key&&state.products.find(x=>x.invOrigem===key); return p?String(p.code):''; }
 function invCalcUma(r,run){
+  if(!r.code&&r.tipo==='extra'){ const c=invCodeOrigem(r.key); if(c)r={...r,code:c}; }
   const o={...r,erro:'',criar:false}; const p=r.code?findProduct(r.code):null;
   const rk=r.obra+'|'+(r.code||('#'+r.key)); o.rk=rk;
   o.jaLancado=state.movements.some(m=>m.invId===r.key);
@@ -4353,13 +4357,14 @@ function invProdutosNovos(linhas){
   for(const L of linhas){
     const ja=state.movements.find(m=>m.invId===L.key);
     if(ja&&!L.code)L.code=ja.code;
+    if(!L.code)L.code=invCodeOrigem(L.key);
     if(!L.code)L.code=genCode();
     if(findProduct(L.code))continue;
     /* código auxiliar, fabricante, grupo e estoque informados na aprovação da contagem; um código que, nesse meio-tempo,
        passou a ser de outro produto fica de fora (o produto é criado igual, sem ele) */
     const livre=c=>c&&!findByCodeOrAux(c);
     const fab=fabNormalizar(L.fab).filter(c=>c!==String(L.code).toUpperCase()&&livre(c));
-    const p={code:L.code,desc:L.desc||(ja&&ja.desc)||L.code,unit:L.unit||'UN',aux:livre(L.aux)?L.aux:'',min:0,max:0,custo:ja?(Number(ja.valorUnit)||0):0,preco:0,ref:'',...(fab.length?{fab:fab.join(', ')}:{}),...(L.grupo?{grupo:L.grupo}:{}),...(L.localizacao?{localizacao:L.localizacao}:{}),...(L.endereco?{endereco:L.endereco}:{})};
+    const p={code:L.code,desc:L.desc||(ja&&ja.desc)||L.code,unit:L.unit||'UN',aux:livre(L.aux)?L.aux:'',min:0,max:0,custo:ja?(Number(ja.valorUnit)||0):0,preco:0,ref:'',...(fab.length?{fab:fab.join(', ')}:{}),...(L.grupo?{grupo:L.grupo}:{}),...(L.localizacao?{localizacao:L.localizacao}:{}),...(L.endereco?{endereco:L.endereco}:{}),invOrigem:L.key};
     state.products.push(p); novos.push(p);
   }
   return novos;
@@ -4492,8 +4497,12 @@ function invLancar(){
     const novos=invProdutosNovos(atuais);
     if(novos.length){
       toast('Cadastrando '+novos.length+' produto(s)...','warn');
-      const ok=await invSalvar('Produtos cadastrados pelo inventário: '+novos.length+' · '+listas);
-      if(!ok){ const cods=new Set(novos.map(p=>p.code)); state.products=state.products.filter(p=>!cods.has(p.code));
+      const err=await save('Produtos cadastrados pelo inventário: '+novos.length+' · '+listas);
+      /* conexão instável: o cadastro ficou guardado no aparelho e vai ao banco sozinho. NÃO desfaz (antes desfazia e
+         pedia para tentar de novo; a gravação pendente chegava depois e o novo lançamento gerava outros códigos —
+         produtos duplicados). Para aqui e o lançamento é repetido depois, reaproveitando os mesmos códigos. */
+      if(err&&err.pendente){ invDraw(); modal('<h3>⚠ Conexão instável</h3><p class="mp">O cadastro dos <b>'+novos.length+' produto(s) novo(s)</b> ficou guardado neste aparelho e será gravado no banco automaticamente. O estoque <b>ainda não foi alterado</b>.</p><p class="mp">Não feche o sistema. Quando aparecer o aviso <b>"Alteração pendente gravada no banco"</b>, clique em lançar de novo: os mesmos códigos serão usados, sem duplicar produtos.</p><div style="display:flex;justify-content:flex-end"><button class="btn primary" onclick="closeModal()">Entendi</button></div>'); return; }
+      if(err){ const cods=new Set(novos.map(p=>p.code)); state.products=state.products.filter(p=>!cods.has(p.code));
         toast('Os produtos novos não foram cadastrados e o estoque não foi alterado. Tente novamente.','err'); invDraw(); return; }
     }
     const marcas=invAplicar(atuais);
