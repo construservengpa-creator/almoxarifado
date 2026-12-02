@@ -7083,9 +7083,19 @@ async function drawDevolConcluidas(){ const box=$('#devolConcluidas'); if(!box)r
       return `<tr><td class="mono">#${d.id}</td><td>${esc(d.obra_nome)}</td><td>${esc(d.fornecedor||'—')}${d.nota_origem_numero?'<br><span class="muted" style="font-size:11px">NF origem '+esc(d.nota_origem_numero)+'</span>':''}</td><td>${esc(d.numero_nota_devolucao||'—')}${d.data_nota_devolucao?' · '+fmtDate(new Date(d.data_nota_devolucao+'T12:00:00').getTime()):''}</td><td class="num">${money(totalValor)}</td><td class="muted" style="font-size:12px">${fmtDate(new Date(d.concluido_em).getTime())}</td><td class="num">${d.doc_devolucao_nome?`<button class="btn ghost sm" onclick="verDocDevolucao(${d.id})">Ver documento</button>`:'—'}</td></tr>`; }).join(''):'<tr><td colspan="7" class="empty" style="padding:20px">Nenhuma devolução concluída.</td></tr>'
   }</tbody></table>`;
 }
-async function verDocDevolucao(id){ const {data,error}=await sb.from('devolucoes').select('doc_devolucao_base64,doc_devolucao_nome').eq('id',id).maybeSingle();
-  if(error||!data||!data.doc_devolucao_base64){toast('Documento não encontrado.','err');return;}
-  const w=window.open(); if(!w){toast('Permita pop-ups.','err');return;} w.document.write(`<title>${esc(data.doc_devolucao_nome||'Documento')}</title><body style="margin:0"><img src="${data.doc_devolucao_base64}" style="max-width:100%" onerror="this.replaceWith(document.createTextNode('Não foi possível exibir o arquivo diretamente — baixe pelo link.'))"><a href="${data.doc_devolucao_base64}" download="${esc(data.doc_devolucao_nome||'documento')}">Baixar</a></body>`); }
+/* Abre o documento (PDF/imagem) numa nova aba via Blob URL — o Chrome bloqueia exibir data: URL direto.
+   A janela é aberta já no clique (antes do await), senão o bloqueador de pop-ups barra. */
+function dataUrlToBlob(u){ const i=u.indexOf(','), head=u.slice(0,i), body=u.slice(i+1);
+  const mime=(/data:([^;,]+)/.exec(head)||[])[1]||'application/octet-stream';
+  if(!/;base64/i.test(head)) return new Blob([decodeURIComponent(body)],{type:mime});
+  const bin=atob(body), arr=new Uint8Array(bin.length); for(let k=0;k<bin.length;k++)arr[k]=bin.charCodeAt(k);
+  return new Blob([arr],{type:mime}); }
+async function verDocDevolucao(id){ const w=window.open('','_blank'); if(!w){toast('Permita pop-ups.','err');return;}
+  try{ w.document.write('<title>Carregando…</title><body style="font-family:sans-serif;padding:20px;color:#666">Carregando documento…</body>'); }catch(e){}
+  const {data,error}=await sb.from('devolucoes').select('doc_devolucao_base64,doc_devolucao_nome').eq('id',id).maybeSingle();
+  if(error||!data||!data.doc_devolucao_base64){ try{w.close();}catch(e){} toast('Documento não encontrado.','err'); return; }
+  try{ const url=URL.createObjectURL(dataUrlToBlob(data.doc_devolucao_base64)); w.location.href=url; setTimeout(()=>URL.revokeObjectURL(url),5*60000); }
+  catch(e){ try{w.close();}catch(_){} toast('Não foi possível abrir o documento: '+e.message,'err'); } }
 function devolucaoModal(){
   const notasRecentes=state.notas;
   modal(`<h3>Nova devolução</h3>
