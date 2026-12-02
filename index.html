@@ -7080,7 +7080,7 @@ async function drawDevolConcluidas(){ const box=$('#devolConcluidas'); if(!box)r
   if(error){ box.innerHTML='<div class="empty">Erro: '+esc(error.message)+'</div>'; return; }
   box.innerHTML=`<table><thead><tr><th>Nº</th><th>Obra</th><th>Fornecedor / NF origem</th><th>Nota devolução</th><th class="num">Valor</th><th>Concluída em</th><th></th></tr></thead><tbody>${
     (data||[]).length?(data||[]).map(d=>{ const totalValor=(d.itens||[]).reduce((s,i)=>s+Number(i.qty||0)*Number(i.valorUnit||0),0);
-      return `<tr><td class="mono">#${d.id}</td><td>${esc(d.obra_nome)}</td><td>${esc(d.fornecedor||'—')}${d.nota_origem_numero?'<br><span class="muted" style="font-size:11px">NF origem '+esc(d.nota_origem_numero)+'</span>':''}</td><td>${esc(d.numero_nota_devolucao||'—')}${d.data_nota_devolucao?' · '+fmtDate(new Date(d.data_nota_devolucao+'T12:00:00').getTime()):''}</td><td class="num">${money(totalValor)}</td><td class="muted" style="font-size:12px">${fmtDate(new Date(d.concluido_em).getTime())}</td><td class="num">${d.doc_devolucao_nome?`<button class="btn ghost sm" onclick="verDocDevolucao(${d.id})">Ver documento</button>`:(devolAnexoTardioAberto()?`<button class="btn primary sm" onclick="anexarDocDevolucaoModal(${d.id})">Anexar documento</button>`:'—')}</td></tr>`; }).join(''):'<tr><td colspan="7" class="empty" style="padding:20px">Nenhuma devolução concluída.</td></tr>'
+      return `<tr><td class="mono">#${d.id}</td><td>${esc(d.obra_nome)}</td><td>${esc(d.fornecedor||'—')}${d.nota_origem_numero?'<br><span class="muted" style="font-size:11px">NF origem '+esc(d.nota_origem_numero)+'</span>':''}</td><td>${esc(d.numero_nota_devolucao||'—')}${d.data_nota_devolucao?' · '+fmtDate(new Date(d.data_nota_devolucao+'T12:00:00').getTime()):''}</td><td class="num">${money(totalValor)}</td><td class="muted" style="font-size:12px">${fmtDate(new Date(d.concluido_em).getTime())}</td><td class="num">${d.doc_devolucao_nome?`<button class="btn ghost sm" onclick="verDocDevolucao(${d.id})">Ver documento</button>${devolAnexoTardioAberto()?` <button class="btn danger sm" onclick="removerDocDevolucao(${d.id})">Remover anexo</button>`:''}`:(devolAnexoTardioAberto()?`<button class="btn primary sm" onclick="anexarDocDevolucaoModal(${d.id})">Anexar documento</button>`:'—')}</td></tr>`; }).join(''):'<tr><td colspan="7" class="empty" style="padding:20px">Nenhuma devolução concluída.</td></tr>'
   }</tbody></table>`;
 }
 /* Abre o documento (PDF/imagem) numa nova aba via Blob URL — o Chrome bloqueia exibir data: URL direto.
@@ -7183,6 +7183,15 @@ async function anexarDocDevolucao(id){
     if(!data||!data.length){ toast('Esta devolução já tem documento anexado.','warn'); closeModal(); drawDevolConcluidas(); return; }
     toast('Documento anexado.','ok'); closeModal(); drawDevolConcluidas();
   } finally { if(b){ b.disabled=false; b.textContent='Anexar'; } } }
+/* TEMPORÁRIO (mesmo prazo): remover anexo errado de devolução concluída — exige supervisor */
+function removerDocDevolucao(id){
+  if(!devolAnexoTardioAberto()){ toast('Prazo encerrado (12h de 02/12).','err'); drawDevolConcluidas(); return; }
+  requireSupervisor('Remover o documento anexado da devolução #'+id,async()=>{
+    if(!devolAnexoTardioAberto()){ toast('Prazo encerrado (12h de 02/12).','err'); drawDevolConcluidas(); return; }
+    const {data,error}=await sb.from('devolucoes').update({doc_devolucao_base64:null,doc_devolucao_nome:null}).eq('id',id).eq('status','concluida').select('id');
+    if(error){ toast('Erro: '+error.message,'err'); return; }
+    if(!data||!data.length){ toast('Devolução não encontrada.','err'); return; }
+    toast('Anexo removido da devolução #'+id+'.','ok'); drawDevolConcluidas(); }); }
 function fileToDataURL(file){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(file); }); }
 async function concluirDevolucao(id){
   const numero=$('#dvNumNotaC').value.replace(/\D/g,''); const data=$('#dvDataNotaC').value||null;
