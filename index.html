@@ -7080,7 +7080,7 @@ async function drawDevolConcluidas(){ const box=$('#devolConcluidas'); if(!box)r
   if(error){ box.innerHTML='<div class="empty">Erro: '+esc(error.message)+'</div>'; return; }
   box.innerHTML=`<table><thead><tr><th>Nº</th><th>Obra</th><th>Fornecedor / NF origem</th><th>Nota devolução</th><th class="num">Valor</th><th>Concluída em</th><th></th></tr></thead><tbody>${
     (data||[]).length?(data||[]).map(d=>{ const totalValor=(d.itens||[]).reduce((s,i)=>s+Number(i.qty||0)*Number(i.valorUnit||0),0);
-      return `<tr><td class="mono">#${d.id}</td><td>${esc(d.obra_nome)}</td><td>${esc(d.fornecedor||'—')}${d.nota_origem_numero?'<br><span class="muted" style="font-size:11px">NF origem '+esc(d.nota_origem_numero)+'</span>':''}</td><td>${esc(d.numero_nota_devolucao||'—')}${d.data_nota_devolucao?' · '+fmtDate(new Date(d.data_nota_devolucao+'T12:00:00').getTime()):''}</td><td class="num">${money(totalValor)}</td><td class="muted" style="font-size:12px">${fmtDate(new Date(d.concluido_em).getTime())}</td><td class="num">${d.doc_devolucao_nome?`<button class="btn ghost sm" onclick="verDocDevolucao(${d.id})">Ver documento</button>`:'—'}</td></tr>`; }).join(''):'<tr><td colspan="7" class="empty" style="padding:20px">Nenhuma devolução concluída.</td></tr>'
+      return `<tr><td class="mono">#${d.id}</td><td>${esc(d.obra_nome)}</td><td>${esc(d.fornecedor||'—')}${d.nota_origem_numero?'<br><span class="muted" style="font-size:11px">NF origem '+esc(d.nota_origem_numero)+'</span>':''}</td><td>${esc(d.numero_nota_devolucao||'—')}${d.data_nota_devolucao?' · '+fmtDate(new Date(d.data_nota_devolucao+'T12:00:00').getTime()):''}</td><td class="num">${money(totalValor)}</td><td class="muted" style="font-size:12px">${fmtDate(new Date(d.concluido_em).getTime())}</td><td class="num">${d.doc_devolucao_nome?`<button class="btn ghost sm" onclick="verDocDevolucao(${d.id})">Ver documento</button>`:(devolAnexoTardioAberto()?`<button class="btn primary sm" onclick="anexarDocDevolucaoModal(${d.id})">Anexar documento</button>`:'—')}</td></tr>`; }).join(''):'<tr><td colspan="7" class="empty" style="padding:20px">Nenhuma devolução concluída.</td></tr>'
   }</tbody></table>`;
 }
 /* Abre o documento (PDF/imagem) numa nova aba via Blob URL — o Chrome bloqueia exibir data: URL direto.
@@ -7160,15 +7160,37 @@ async function marcarEmEnvio(id){ const {error}=await sb.from('devolucoes').upda
 function concluirDevolucaoModal(id){
   modal(`<h3>Concluir devolução #${id}</h3><p class="mp">Isso estorna (baixa definitiva) o saldo bloqueado desta devolução — não há como desfazer sozinho, precisa de um administrador.</p>
     <div class="row c2"><div class="field"><label>Nº da nota de devolução</label><input id="dvNumNotaC" inputmode="numeric" pattern="[0-9]*" oninput="this.value=this.value.replace(/\D/g,'')"></div><div class="field"><label>Data de emissão</label><input id="dvDataNotaC" type="date" value="${new Date().toISOString().slice(0,10)}"></div></div>
-    <div class="field"><label>Documento assinado (imagem ou PDF)</label><input id="dvDoc" type="file" accept="image/*,.pdf"></div>
+    <div class="field"><label>Documento assinado (imagem ou PDF) *</label><input id="dvDoc" type="file" accept="image/*,.pdf"><div class="muted" style="font-size:11.5px;margin-top:4px">Obrigatório — não é possível concluir sem anexar o documento.</div></div>
     <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="concluirDevolucao(${id})">Concluir e estornar saldo</button></div>`);
 }
+/* TEMPORÁRIO: anexar o documento de entrega a devoluções já concluídas sem anexo.
+   Disponível só até 02/12/2026 12:00 (horário de Brasília); depois disso o botão some e o salvamento é recusado. */
+const DEVOL_ANEXO_TARDIO_ATE=Date.parse('2026-12-02T12:00:00-03:00');
+function devolAnexoTardioAberto(){ return Date.now()<DEVOL_ANEXO_TARDIO_ATE; }
+function anexarDocDevolucaoModal(id){
+  if(!devolAnexoTardioAberto()){ toast('Prazo para anexar documento encerrado (12h de 02/12).','err'); drawDevolConcluidas(); return; }
+  modal(`<h3>Anexar documento — devolução #${id}</h3><p class="mp">Anexo do documento de entrega assinado. Disponível até hoje, 12h (horário de Brasília).</p>
+    <div class="field"><label>Documento assinado (imagem ou PDF) *</label><input id="dvDocTardio" type="file" accept="image/*,.pdf"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" id="dvDocTardioOk" onclick="anexarDocDevolucao(${id})">Anexar</button></div>`); }
+async function anexarDocDevolucao(id){
+  if(!devolAnexoTardioAberto()){ toast('Prazo para anexar documento encerrado (12h de 02/12).','err'); closeModal(); drawDevolConcluidas(); return; }
+  const file=$('#dvDocTardio')&&$('#dvDocTardio').files[0]; if(!file){ toast('Selecione o documento.','err'); return; }
+  const b=$('#dvDocTardioOk'); if(b){ b.disabled=true; b.textContent='Enviando…'; }
+  try{ const c=await imagemCompacta(file,1600,0.7); if(c.size>4*1024*1024){ toast('Arquivo muito grande (máx. 4MB).','err'); return; }
+    const docB64=await fileToDataURL(c);
+    const {data,error}=await sb.from('devolucoes').update({doc_devolucao_base64:docB64,doc_devolucao_nome:c.name}).eq('id',id).eq('status','concluida').is('doc_devolucao_base64',null).select('id');
+    if(error){ toast('Erro: '+error.message,'err'); return; }
+    if(!data||!data.length){ toast('Esta devolução já tem documento anexado.','warn'); closeModal(); drawDevolConcluidas(); return; }
+    toast('Documento anexado.','ok'); closeModal(); drawDevolConcluidas();
+  } finally { if(b){ b.disabled=false; b.textContent='Anexar'; } } }
 function fileToDataURL(file){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(file); }); }
 async function concluirDevolucao(id){
   const numero=$('#dvNumNotaC').value.replace(/\D/g,''); const data=$('#dvDataNotaC').value||null;
   const fileEl=$('#dvDoc'); const file=fileEl&&fileEl.files[0];
-  let docB64=null,docNome=null;
-  if(file){ const c=await imagemCompacta(file,1600,0.7); if(c.size>4*1024*1024){toast('Arquivo muito grande (máx. 4MB).','err');return;} docB64=await fileToDataURL(c); docNome=c.name; }
+  if(!file){ toast('Anexe o documento assinado para concluir a devolução.','err'); if(fileEl)fileEl.focus(); return; }
+  const c=await imagemCompacta(file,1600,0.7); if(c.size>4*1024*1024){toast('Arquivo muito grande (máx. 4MB).','err');return;}
+  const docB64=await fileToDataURL(c), docNome=c.name;
+  if(!docB64){ toast('Não foi possível ler o documento.','err'); return; }
   const {data:d,error:e1}=await sb.from('devolucoes').select('*').eq('id',id).maybeSingle();
   if(e1||!d){toast('Erro ao carregar devolução.','err');return;}
   (d.itens||[]).forEach(it=>{ const lt=addSaldo(d.obra_id,it.code,-Number(it.qty||0));
