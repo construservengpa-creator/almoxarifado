@@ -8748,10 +8748,40 @@ function drawPneuAplicadosLista(){ const box=$('#pnLista'); if(!box)return; cons
   if(!lst.length){ box.innerHTML='<div class="empty">Nenhum pneu encontrado.</div>'; return; }
   box.innerHTML=`<table><thead><tr><th>Data</th><th>Equipamento</th><th>Posição</th><th>Nº de fogo</th><th>DOT</th><th>Recapado</th><th>Produto</th><th>REQ / O.S.</th><th>Situação</th><th></th></tr></thead><tbody>${lst.slice(0,500).map(a=>`<tr>
     <td style="white-space:nowrap">${fmtTs(a.aplicado_em)}<div class="muted" style="font-size:10.5px">${esc(a.informado_por_nome||'')}</div></td><td>${esc(a.aplicacao_nome||aplicName(a.aplicacao_id))}</td>
-    <td class="mono"><b>${esc(a.codigo_posicao||'')}</b>${a.status==='ativo'?` <button class="btn ghost sm" style="padding:1px 6px" title="Ver no visualizador do equipamento" data-eq="${esc(a.aplicacao_id)}" data-cod="${esc(a.codigo_posicao||'')}" onclick="pneuIrEquip(this.dataset.eq,this.dataset.cod)">👁</button>`:''}</td><td class="mono"><b>${esc(a.numero_fogo)}</b></td><td class="mono">${esc(a.dot)}</td><td>${a.recapado?esc(a.modelo_recapagem||'sim'):'<span class="muted">não</span>'}</td>
+    <td class="mono"><b>${esc(a.codigo_posicao||'')}</b> <button class="btn ghost sm" style="padding:1px 6px" title="Ver o registro como foi informado" onclick="pneuVerRegistro(${a.id})">👁</button></td><td class="mono"><b>${esc(a.numero_fogo)}</b></td><td class="mono">${esc(a.dot)}</td><td>${a.recapado?esc(a.modelo_recapagem||'sim'):'<span class="muted">não</span>'}</td>
     <td style="font-size:12px">${esc(a.descricao||a.item_code)}</td><td style="white-space:nowrap;font-size:12px">${pneuReqN(a.requisicao_id)}${a.ordem_servico?'<div class="muted">O.S. '+esc(a.ordem_servico)+'</div>':''}</td>
     <td>${pneuPill(PNEU_AP_ST,a.status)}${a.status==='cancelado'&&a.motivo_cancelamento?'<div class="muted" style="font-size:10.5px">'+esc(a.motivo_cancelamento)+'</div>':''}${a.removido_em?'<div class="muted" style="font-size:10.5px">em '+fmtTs(a.removido_em)+'</div>':''}</td>
     <td class="num">${a.status==='ativo'&&podeInformarPneu()?`<button class="btn danger sm" title="Informado errado: cancela e devolve à posição o pneu que estava antes" onclick="pneuCancelarModal(${a.id})">Cancelar</button>`:''}</td></tr>`).join('')}</tbody></table>${lst.length>500?'<div class="muted" style="padding:8px 12px;font-size:12px">Mostrando 500 de '+lst.length+' — refine a busca.</div>':''}`; }
+/* visualização do registro: o mesmo formulário da aplicação, preenchido e somente leitura */
+function pneuCampoRO(lbl,v,o){ o=o||{}; return `<div class="field"${o.st?' style="'+o.st+'"':''}><label>${lbl}</label><input readonly tabindex="-1" value="${esc(v==null||v===''?'—':v)}" style="background:#f6f4ef;color:#1c1c1c;cursor:default${o.mono?';font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700':''}"></div>`; }
+async function pneuVerRegistro(id){ const a=_pneuAplic.find(y=>y.id===id); if(!a)return;
+  const tipo=(PNEU_TIPOS.find(t=>t[0]===a.posicao)||[a.posicao,a.posicao])[1], cod=a.codigo_posicao||pneuCodPos(a.eixo,a.lado,a.posicao);
+  modal(`<h3>🛞 Aplicação de pneu — ${pneuReqN(a.requisicao_id)} ${pneuPill(PNEU_AP_ST,a.status)}</h3>
+    <p class="mp" style="font-size:12.5px"><b>${esc(a.descricao||a.item_code)}</b> <span class="muted mono" style="font-size:11px">${esc(a.item_code||'')}</span>${a.ordem_servico?'<br>O.S. '+esc(a.ordem_servico):''}${a.obra_nome?' · '+esc(a.obra_nome):''}<br><span class="muted">Informado em ${fmtTs(a.aplicado_em)}${a.informado_por_nome?' por '+esc(a.informado_por_nome):''}</span></p>
+    ${a.status==='cancelado'?`<div class="panel" style="padding:8px 12px;margin-bottom:10px;border-left:4px solid #c0392b;font-size:12.5px">Cancelado${a.motivo_cancelamento?': <b>'+esc(a.motivo_cancelamento)+'</b>':''}</div>`:''}
+    ${a.status==='substituido'?`<div class="panel" style="padding:8px 12px;margin-bottom:10px;border-left:4px solid #8a8377;font-size:12.5px">Retirado da posição${a.removido_em?' em '+fmtTs(a.removido_em):''}.</div>`:''}
+    ${pneuCampoRO('Equipamento em que foi aplicado',a.aplicacao_nome||aplicName(a.aplicacao_id))}
+    <div class="row c2">${pneuCampoRO('Nº de fogo (AM)',a.numero_fogo,{mono:1})}${pneuCampoRO('DOT (semana + ano)',a.dot,{mono:1})}</div>
+    <div class="row c2"><div class="field" style="margin:0"><label style="display:flex;align-items:center;gap:8px;text-transform:none;font-weight:600;margin:0"><input type="checkbox" disabled style="width:auto" ${a.recapado?'checked':''}> ♻ Pneu recapado</label></div>
+      ${a.recapado?pneuCampoRO('Modelo da banda (recapagem)',a.modelo_recapagem):'<div></div>'}</div>
+    <div class="sechead" style="margin-top:6px"><h3 style="font-size:13px">Posição no equipamento</h3></div>
+    ${pneuCampoRO('Tipo',tipo)}<div class="row c2">${pneuCampoRO(a.posicao==='ESTEPE'?'Nº do estepe':'Eixo (1 = dianteiro)',a.eixo)}${a.posicao==='ESTEPE'?'<div></div>':pneuCampoRO('Lado',a.lado==='E'?'Esquerdo (motorista)':'Direito')}</div>
+    <p class="mp" style="font-size:12.5px;margin:0 0 8px">Código da posição: <b class="mono">${esc(cod)}</b></p>
+    ${pneuCampoRO('Observação',a.observacao)}
+    <div class="sechead" style="margin-top:6px"><h3 style="font-size:13px">↩ Pneu retirado desta posição</h3></div>
+    <div id="pvRet" class="mp" style="font-size:12.5px">Carregando...</div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap">${a.aplicacao_id?`<button class="btn ghost" data-eq="${esc(a.aplicacao_id)}" data-cod="${esc(a.status==='ativo'?cod:'')}" onclick="closeModal();pneuIrEquip(this.dataset.eq,this.dataset.cod)">🚚 Ver no equipamento</button>`:''}<button class="btn primary" onclick="closeModal()">Fechar</button></div>`);
+  const {data,error}=await sb.from('pneus_retirados').select('*').eq('substituido_por_id',id).order('id',{ascending:false}).limit(5);
+  const box=$('#pvRet'); if(!box)return;
+  if(error){ box.innerHTML='<span style="color:#c0392b">Erro ao consultar: '+esc(error.message)+'</span>'; return; }
+  const rs=data||[];
+  if(!rs.length){ box.innerHTML=pneuCampoRO('Situação da posição','A posição estava vazia (nenhum pneu saiu)'); return; }
+  box.innerHTML=rs.map(r=>`${r.status==='cancelado'?'<div class="muted" style="font-size:11.5px;margin-bottom:4px">Registro do retirado cancelado junto com esta aplicação.</div>':''}
+    ${r.aplicacao_pneu_id?'':pneuCampoRO('Situação da posição','Saiu um pneu que não está cadastrado no sistema')}
+    <div class="row c2">${pneuCampoRO('Nº de fogo do retirado',r.numero_fogo,{mono:1})}${pneuCampoRO('DOT do retirado',r.dot,{mono:1})}</div>
+    <div class="row c2">${pneuCampoRO('Destino do pneu retirado',PNEU_DEST[r.destino]||r.destino)}${pneuCampoRO('Observação do retirado',r.observacao)}</div>
+    ${r.destino==='estoque'?'<div class="row c2">'+pneuCampoRO('Produto a dar entrada',r.reint_descricao||r.reint_code)+pneuCampoRO('Estoque (obra) de destino',r.reint_obra_nome)+'</div>':''}
+    <div style="margin-top:2px">Situação do retirado: ${pneuPill(PNEU_RET_ST,r.status)}${r.decidido_por_nome?' <span class="muted" style="font-size:11px">'+esc(r.decidido_por_nome)+' · '+fmtTs(r.decidido_em)+'</span>':''}${r.motivo_rejeicao?'<div style="font-size:11.5px;color:#c0392b">'+esc(r.motivo_rejeicao)+'</div>':''}</div>`).join('<hr style="border:0;border-top:1px solid #e4dfd4;margin:10px 0">'); }
 function pneuCancelarModal(id){ const a=_pneuAplic.find(y=>y.id===id); if(!a)return;
   modal(`<h3>Cancelar aplicação</h3><p class="mp">Nº de fogo <b>${esc(a.numero_fogo)}</b> em <b>${esc(a.aplicacao_nome||'')}</b> · ${esc(a.codigo_posicao||'')}. O pneu volta a contar como pendente na ${pneuReqN(a.requisicao_id)}; se esta troca tinha retirado outro pneu, ele volta para a posição e o registro do retirado é cancelado.</p>
     <div class="field"><label>Motivo *</label><input id="pcMot" placeholder="Ex.: nº de fogo digitado errado"></div>
