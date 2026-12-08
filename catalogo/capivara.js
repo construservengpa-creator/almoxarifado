@@ -23,7 +23,7 @@
 
   const RECARREGAR_KEY = 'uacf.cap.recarregar';  // voltou de um cadastro: lê o cadastro do banco, não da cópia local
   let sb = null, logado = false, estado = 'carregando', msg = '', podeCad = false;
-  let obras = [], obra = '', byFab = new Map(), saldo = new Map(), saldoOk = false;
+  let obras = [], obra = '', byFab = new Map(), byCode = new Map(), saldo = new Map(), saldoOk = false;
 
   const css = document.createElement('style');
   css.textContent = `
@@ -41,7 +41,8 @@ button.capb.none:hover{background:var(--or2)}`;
 
   function fabList(p) { return p && p.fab ? String(p.fab).split(/[\s,;|]+/).map((x) => x.trim().toUpperCase()).filter(Boolean) : []; }
   function indexar(doc) {
-    byFab = new Map();
+    byFab = new Map(); byCode = new Map();
+    for (const p of (doc && doc.products) || []) { byCode.set(String(p.code).trim().toUpperCase(), p); if (p.aux) byCode.set(String(p.aux).trim().toUpperCase(), p); }
     for (const p of (doc && doc.products) || []) for (const f of fabList(p)) {
       const ja = byFab.get(f);
       // código Ciber é curto e pode coincidir com o de outro fabricante: prefere o produto da usina
@@ -51,6 +52,8 @@ button.capb.none:hover{background:var(--or2)}`;
     obras = ((doc && doc.obras) || []).filter((o) => o && o.id).map((o) => ({ id: o.id, nome: o.nome || o.id }));
     obras.sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
   }
+  // busca por foto: etiqueta do Capivara (código de barras do produto) → códigos Ciber desse produto
+  window.CapivaraEstoque = { produto(code) { const p = byCode.get(String(code || '').trim().toUpperCase()); return p ? { code: p.code, desc: p.desc, fab: fabList(p) } : null; } };
   const prod = (code) => byFab.get(String(code || '').trim().toUpperCase()) || null;
 
   function lerDocLocal() {
