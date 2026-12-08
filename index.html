@@ -3146,7 +3146,7 @@ function nfObrigatoriosOk(){ const v=id=>{ const e=$('#'+id); return e?String(e.
     ['nfData',()=>!!v('nfData')&&v('nfData')<=hoje,v('nfData')>hoje?'A data de emissão não pode ser futura.':'Informe a data de emissão.'],
     ['nfCnpjTom',()=>docValido(v('nfCnpjTom')),v('nfCnpjTom')?'CNPJ do tomador inválido.':'Informe o CNPJ do tomador (destinatário).'],
     ['nfCnpjEmit',()=>docValido(v('nfCnpjEmit')),v('nfCnpjEmit')?'CNPJ do fornecedor inválido.':'Informe o CNPJ do fornecedor (emitente).'],
-    ['nfCtrlObra',()=>!sel('nfCtrlObra')||!!v('nfCtrlObra'),'Selecione a obra no Controle de Notas.'],
+    ['nfCtrlObra',()=>sel('nfCtrlObra')&&!!v('nfCtrlObra'),sel('nfCtrlObra')?'Selecione a obra no Controle de Notas.':'A lista de obras do Controle de Notas não carregou — verifique a conexão e recarregue a tela. A nota precisa ser enviada ao Controle para dar entrada.'],
     ['nfCtrlVenc',()=>!!v('nfCtrlVenc'),'Informe o vencimento da nota.'],
     ['nfCtrlForma',()=>!!v('nfCtrlForma'),'Informe a forma de pagamento.']];
   if(v('nfCtrlFrete')==='sim')regras.push(['nfCtrlFreteCte',()=>!!v('nfCtrlFreteCte'),'Informe o nº do CT-e do frete.'],['nfCtrlFreteValor',()=>Number(v('nfCtrlFreteValor'))>0,'Informe o valor do frete do CT-e.']);
@@ -3175,7 +3175,7 @@ function drawNfHist(){ const el=$('#nfHist'); if(!el)return; const obra=$('#nfOb
   const res=$('#nfHistResumo'); if(res)res.textContent=`${obra?obraName(obra)+' · ':''}${daObra.length} nota(s) · ${money(totalGeral)}`;
   if(!list.length){ el.innerHTML=`<div class="empty" style="padding:28px">${daObra.length?'Nenhuma nota encontrada.':(obra?'Nenhuma nota lançada nesta obra ainda.':'Nenhuma nota lançada ainda.')}</div>`; return; }
   el.innerHTML=`<table><thead><tr><th>Número</th><th>Emissão</th><th>Lançamento</th><th>Fornecedor</th><th>Obra</th><th class="num">Itens</th><th class="num">Valor</th><th></th></tr></thead><tbody>`+
-    list.map(n=>`<tr><td class="mono">${esc(n.numero)}</td><td class="muted" style="font-size:12px">${n.dataEmissao?new Date(n.dataEmissao+'T00:00:00').toLocaleDateString('pt-BR'):'—'}</td><td class="muted" style="font-size:12px;white-space:nowrap">${n.ts?fmtDate(n.ts):'—'}<div style="font-size:11px">${esc(n.porNome||'—')}</div></td><td>${esc(n.forn||'—')}</td><td>${esc(obraName(n.obra))}</td><td class="num">${n.itens.length}</td><td class="num"><b>${money(n.valor||0)}</b></td><td class="num" style="white-space:nowrap"><button class="btn ghost sm" onclick="notaDetalhe('${n.id}')">Detalhes</button> <button class="btn danger sm" title="Excluir e estornar (supervisor)" onclick="deleteNotaId('${n.id}',true)">🗑</button></td></tr>`).join('')+`</tbody></table>`;
+    list.map(n=>`<tr><td class="mono">${esc(n.numero)}${n.controle&&n.controle.controleId!=null?`<div style="font-size:10.5px;color:#1c7a52;font-family:inherit" title="Card nº ${esc(n.controle.controleId)} no Controle de Notas">✓ Controle</div>`:`<div><a href="#" style="font-size:10.5px;color:#c0392b;font-family:inherit" title="Sem confirmação de card no Controle de Notas — clique para enviar" onclick="event.preventDefault();ctrlReenviarModal('${n.id}')">⚠ sem Controle</a></div>`}</td><td class="muted" style="font-size:12px">${n.dataEmissao?new Date(n.dataEmissao+'T00:00:00').toLocaleDateString('pt-BR'):'—'}</td><td class="muted" style="font-size:12px;white-space:nowrap">${n.ts?fmtDate(n.ts):'—'}<div style="font-size:11px">${esc(n.porNome||'—')}</div></td><td>${esc(n.forn||'—')}</td><td>${esc(obraName(n.obra))}</td><td class="num">${n.itens.length}</td><td class="num"><b>${money(n.valor||0)}</b></td><td class="num" style="white-space:nowrap"><button class="btn ghost sm" onclick="notaDetalhe('${n.id}')">Detalhes</button> <button class="btn danger sm" title="Excluir e estornar (supervisor)" onclick="deleteNotaId('${n.id}',true)">🗑</button></td></tr>`).join('')+`</tbody></table>`;
 }
 /* Notas lançadas antes de gravar porNome: busca quem lançou no audit_log (salvamento "Entrada NF <nº> em ...")
    pelo número e pelo horário mais próximo do lançamento, e grava na nota. Só roda uma vez por sessão;
@@ -3258,6 +3258,7 @@ function notaDetalhe(id){ const n=state.notas.find(x=>x.id===id); if(!n)return;
   ${n.chave?`<div class="nfd-g">${campo('Chave de acesso',esc(String(n.chave).replace(/(\d{4})(?=\d)/g,'$1 ')),true)}</div>`:''}
   <div class="nfd-s">Controle de Notas</div>
   <div class="nfd-g">
+    ${campo('Card no Controle',c.controleId!=null?'✓ nº '+esc(String(c.controleId))+(c.enviadoEm?' · '+fmtDate(c.enviadoEm):''):'<span style="color:#c0392b">⚠ não confirmado — use "Enviar ao Controle de Notas"</span>')}
     ${campo('Obra no Controle',ctrlObra?esc((ctrlObra.codigo?ctrlObra.codigo+' - ':'')+ctrlObra.nome):tx(c.obraId))}
     ${campo('Pedido de compras',tx(c.pedidoCompras))}
     ${campo('Vencimento',dt(c.vencimento))}
@@ -3490,7 +3491,11 @@ function drawNfItems(){ const b=$('#nfBody'); if(!b)return;
 function setNfQty(i,v){ const it=nfItems[i]; if(it){ it.qty=parseFloat(v)||0; if(it.lotes&&it.lotes.length===1)it.lotes[0].qty=it.qty; } refreshNfTotals(); }
 function setNfCusto(i,v){ if(nfItems[i])nfItems[i].custo=parseFloat(v)||0; refreshNfTotals(); }
 function refreshNfTotals(){ let tot=0; nfItems.forEach((it,i)=>{const t=(it.qty||0)*(it.custo||0);tot+=t;const c=$('#nft_'+i);if(c)c.textContent=money(t);}); if($('#nfTotal'))$('#nfTotal').textContent=money(tot); }
-function processNf(force){
+/* A entrada só é gravada depois que o card da nota existe no Controle de Notas (criado ou vinculado).
+   Sem conexão ou com erro na API, a entrada é bloqueada — nada é lançado no estoque. */
+let _nfEnviando=false;
+async function processNf(force){
+  if(_nfEnviando)return;
   if(!nfItems.length){toast('Adicione ao menos um item.','err');return;}
   if(!nfObrigatoriosOk())return;
   const apd=nfApdDados(); if(apd===false)return;
@@ -3501,9 +3506,25 @@ function processNf(force){
   const totalCheck=nfItems.reduce((s,it)=>s+it.qty*it.custo,0);
   const dup=state.notas.find(n=>n.numero===numero && (n.forn||'')===forn && (n.cnpjTomador||'')===cnpjTom && (n.dataEmissao||'')===dataEmissao && Math.abs((n.valor||0)-(n.freteCteValor||0)-totalCheck)<0.01);
   if(dup && !force){ modal(`<h3>⚠ Possível nota duplicada</h3><p class="mp">Já existe uma nota com <b>mesmo número, fornecedor, CNPJ do tomador, data de emissão e valor</b> (lançada em ${fmtDate(dup.ts)}, obra ${esc(obraName(dup.obra))}). Lançar mesmo assim?</p><div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn danger" onclick="closeModal();processNf(true)">Lançar assim mesmo</button></div>`); return; }
-  const doc=`NF ${numero}${forn?' · '+forn:''}`; const notaId=uid(); const ts=Date.now();
+  const notaId=uid();
+  const ctrlNf=ctrlLerCampos('nf');
+  /* Card obrigatório no Controle de Notas: envia antes de mexer no estoque */
+  if(!isOnline){ toast('Sem conexão: a entrada exige enviar a nota ao Controle de Notas. Conecte-se e tente de novo.','err'); return; }
+  if(!ctrlNf.obraId){ toast('Selecione a obra no Controle de Notas.','err'); return; }
+  const xmlExtra=_nfXmlExtra||{};
+  const valorNota=xmlExtra.vNF>0?xmlExtra.vNF:+totalCheck.toFixed(2); /* valor da NF sem o CT-e */
+  const btn=document.querySelector('button[onclick="processNf()"]'); const btnTxt=btn?btn.textContent:'';
+  _nfEnviando=true; if(btn){ btn.disabled=true; btn.textContent='Enviando ao Controle de Notas...'; }
+  let ctrlRes;
+  try{ ctrlRes=await enviarNotaControle(Object.assign({numero,fornecedor:forn,valor:valorNota,dataEmissao,chaveAcesso:xmlExtra.chave||null,cnpjEmitente:cnpjEmit||null,cnpjDestinatario:cnpjTom||null,destinatario:xmlExtra.dest||null,obraNome:obraName(obra),estoqueNotaId:notaId,
+    descricao:'Recebida no estoque ('+obraName(obra)+') · '+nfItems.length+' item(ns)'},ctrlNf),null,true); }
+  finally{ _nfEnviando=false; if(btn&&document.body.contains(btn)){ btn.disabled=false; btn.textContent=btnTxt; } }
+  if(!ctrlRes||!ctrlRes.id){ toast('Entrada NÃO realizada: a nota precisa ser registrada no Controle de Notas antes de entrar no estoque. Corrija e tente de novo.','err'); return; }
+  if(!nfItems.length)return; /* a tela mudou enquanto enviava */
+  _nfXmlExtra=null;
+  const doc=`NF ${numero}${forn?' · '+forn:''}`; const ts=Date.now();
   /* Frete com CT-e à parte (informado no Controle de Notas): rateado no custo dos itens pelo valor de cada um */
-  const ctrlNf=ctrlLerCampos('nf'); const cteRat=nfRateioCte(nfItems,ctrlNf);
+  const cteRat=nfRateioCte(nfItems,ctrlNf);
   let alerts=[], total=0; const notaItens=[]; const movsNota=[];
   nfItems.forEach(it=>{ let p=it.code?findProduct(it.code):null;
     if(!p){ const code=it.code||genCode(); p={code,desc:it.desc,unit:it.unit,aux:'',min:0,max:0,custo:0,preco:it.preco||0,ref:it.ref||''}; state.products.push(p); }
@@ -3522,13 +3543,11 @@ function processNf(force){
     movsNota.push(pushMov({id:uid(),ts,tipo:'entrada',obra,notaId,code:p.code,desc:p.desc,qty:it.qty,valorUnit:it.custo,valorTotal:it.qty*it.custo,doc,saldo:saldoContabilOf(obra,p.code),lotes:lt||undefined}));
     { const Lm=limDe(p,obra); if(!Lm.off&&Lm.max>0&&saldoContabilOf(obra,p.code)>Lm.max)alerts.push(`${p.desc}: ${numf(saldoContabilOf(obra,p.code))} acima do máximo`); }
   });
-  const xmlExtra=_nfXmlExtra||{}; _nfXmlExtra=null;
-  const ctrl=ctrlNf; const anexosCtrl=ctrlLerAnexos('nf'); const totCte=cteRat.reduce((a,b)=>a+(b||0),0); const valorNota=xmlExtra.vNF>0?xmlExtra.vNF:+(total-totCte).toFixed(2); /* valor da NF sem o CT-e */
+  const ctrl=Object.assign({},ctrlNf,{controleId:ctrlRes.id,enviadoEm:Date.now()}); const anexosCtrl=ctrlLerAnexos('nf'); const totCte=cteRat.reduce((a,b)=>a+(b||0),0);
   if(ctrl.obraId){ if(!state.obraControleMap)state.obraControleMap={}; state.obraControleMap[obra]=ctrl.obraId; } /* lembra a obra do Controle para esta obra do estoque */
   state.notas.unshift(Object.assign({id:notaId,numero,forn,dataEmissao,cnpjTomador:cnpjTom,cnpjEmit,obra,valor:total,itens:notaItens,ts,controle:ctrl},session?{porId:session.user.id,porNome:(profile&&(profile.nome||profile.email))||''}:{},totCte>0?{freteCteValor:+totCte.toFixed(2)}:{},xmlExtra.chave?{chave:xmlExtra.chave}:{},xmlExtra.dest?{destinatario:xmlExtra.dest}:{},xmlExtra.vNF>0?{valorNF:xmlExtra.vNF}:{}));
   save('Entrada NF '+numero+' em '+obraName(obra)); const n=nfItems.length; nfItems=[];
-  enviarNotaControle(Object.assign({numero,fornecedor:forn,valor:valorNota,dataEmissao,chaveAcesso:xmlExtra.chave||null,cnpjEmitente:cnpjEmit||null,cnpjDestinatario:cnpjTom||null,destinatario:xmlExtra.dest||null,obraNome:obraName(obra),estoqueNotaId:notaId,
-    descricao:'Recebida no estoque ('+obraName(obra)+') · '+notaItens.length+' item(ns)'},ctrl),anexosCtrl);
+  if(anexosCtrl.length)ctrlEnviarAnexos(ctrlRes.id,notaId,anexosCtrl);
   toast(`Entrada em ${esc(obraName(obra))} · ${n} item(ns).`,'ok'); alerts.forEach(a=>toast('⚠ '+a,'warn'));
   if(_nfRepos){ const ctx=_nfRepos; _nfRepos=null; reposAposNota(ctx,obra,movsNota); return; }
   if(apd){ requisicaoAplicacaoDireta({obra,itens:notaItens,numero,forn,aplic:apd.aplic,os:apd.os}); return; }
@@ -3546,15 +3565,17 @@ async function ctrlApi(body){
   if(!res.ok)throw new Error(r.error||('HTTP '+res.status));
   return r;
 }
-async function enviarNotaControle(nota,anexos){
-  if(!isOnline||!nota.numero||nota.numero==='s/nº'||!nota.fornecedor){ if(nota.numero&&nota.numero!=='s/nº'&&!nota.fornecedor)toast('Controle de notas: nota não enviada — informe o fornecedor.','warn'); else if(!isOnline)toast('Sem conexão: a nota não foi enviada ao Controle de Notas. Depois use "Enviar ao Controle" nos detalhes da nota.','warn'); return false; }
+/* Devolve a resposta da API ({id, resultado...}) ou false. obrig=true (entrada da nota): falhas são erro, não aviso. */
+async function enviarNotaControle(nota,anexos,obrig){ const nv=obrig?'err':'warn';
+  if(!isOnline||!nota.numero||nota.numero==='s/nº'||!nota.fornecedor){ if(nota.numero&&nota.numero!=='s/nº'&&!nota.fornecedor)toast('Controle de notas: nota não enviada — informe o fornecedor.',nv); else if(!isOnline)toast(obrig?'Sem conexão com o Controle de Notas.':'Sem conexão: a nota não foi enviada ao Controle de Notas. Depois use "Enviar ao Controle" nos detalhes da nota.',nv); return false; }
   let r;
   try{
     r=await ctrlApi(nota);
+    if(!r||r.id==null)throw new Error('o Controle de Notas não confirmou a criação do card');
     toast(r.resultado==='criada'?'Controle de notas: NF '+esc(nota.numero)+' incluída'+(r.obraVinculada?'':' (sem obra — ajuste lá)')+'.':'Controle de notas: NF '+esc(nota.numero)+' já constava — vinculada e completada.','ok');
-  }catch(e){ toast('Não foi possível avisar o Controle de Notas: '+esc((e&&e.message)||String(e)),'warn'); return false; }
-  if(anexos&&anexos.length&&r&&r.id)await ctrlEnviarAnexos(r.id,nota.estoqueNotaId,anexos);
-  return true;
+  }catch(e){ toast('Não foi possível registrar a nota no Controle de Notas: '+esc((e&&e.message)||String(e)),nv); return false; }
+  if(anexos&&anexos.length)await ctrlEnviarAnexos(r.id,nota.estoqueNotaId,anexos);
+  return r;
 }
 /* Anexos (boleto, CT-e...) vão para os "Documentos anexados" da nota no Controle, um por vez */
 const CTRL_ANEXO_MAX=15*1024*1024;
@@ -3664,7 +3685,7 @@ async function ctrlReenviar(id){ const n=state.notas.find(x=>x.id===id); if(!n)r
   const ok=await enviarNotaControle(Object.assign({numero:n.numero,fornecedor:n.forn,valor:n.valorNF||n.valor||0,dataEmissao:n.dataEmissao||null,chaveAcesso:n.chave||null,cnpjEmitente:n.cnpjEmit||null,cnpjDestinatario:n.cnpjTomador||null,destinatario:n.destinatario||null,obraNome:obraName(n.obra),estoqueNotaId:n.id,
     descricao:'Recebida no estoque ('+obraName(n.obra)+') · '+(n.itens||[]).length+' item(ns)'},ctrl),anexos);
   if(!ok){ if(b)b.disabled=false; return; }
-  n.controle=ctrl; if(!state.obraControleMap)state.obraControleMap={}; state.obraControleMap[n.obra]=ctrl.obraId;
+  n.controle=Object.assign(ctrl,{controleId:ok.id,enviadoEm:Date.now()}); if(!state.obraControleMap)state.obraControleMap={}; state.obraControleMap[n.obra]=ctrl.obraId;
   save('NF '+n.numero+' enviada ao Controle de Notas'); closeModal(); }
 /* ===== Aplicação direta na entrada da NF =====
    Material comprado para aplicar direto (OS): logo após a entrada, gera a requisição e percorre o mesmo fluxo da tela —
