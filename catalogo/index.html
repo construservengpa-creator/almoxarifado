@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Catálogo de Peças UACF 17</title>
+<meta name="claude:search" content="Catálogo digital de peças da usina de asfalto UACF 17 P-1/P-2, com vista 3D da usina cujos módulos se separam ao toque, desenhos explodidos onde tocar na peça a amplia com posição e código e listas de peças com código, descrição e quantidade. Fotografe uma peça para a IA sugerir grupo, posição e código, ou busque por texto. Monte uma lista de pedido e copie-a.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: oficina — direto, legível com luva e luz ruim, nada decorativo.
+   IDEA: a própria folha do catálogo de peças — prancha explodida + tabela, com a tarja laranja do grupo.
+   PICTURE: o desenho técnico com balões de posição tocáveis; a foto da peça leva até ele.
+   COLOUR/TYPE: branco de papel, grafite, um laranja de sinalização; Barlow Condensed nos códigos, Barlow no texto.
+   LAYOUT: barra de busca+câmera fixa no topo; resultados; prancha em cima e lista embaixo (lado a lado em telas largas). */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121416);--panel:light-dark(#f3f4f5,#1b1e21);--ink:light-dark(#16181b,#e9ebed);--mute:light-dark(#5d646c,#9aa3ab);--line:light-dark(#d9dde1,#2e3338);--or:#e8590c;--or2:light-dark(#fff1e8,#3a2214);--hi:light-dark(#fff3bf,#4a3d08)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+.cond{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;letter-spacing:.01em}
+header{position:sticky;top:0;z-index:20;background:light-dark(#1d2024,#0b0c0e);color:#fff;padding:10px max(3vw,12px);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header .brand{display:flex;align-items:center;gap:10px;cursor:pointer;flex:none}
+header .tag{background:var(--or);padding:4px 10px;font-size:20px;line-height:1.1}
+header .brand small{display:block;color:#aeb4ba;font-size:13px;line-height:1.2}
+.sbox{flex:1 1 320px;display:flex;gap:8px}
+.sbox input{flex:1;height:46px;border-radius:6px;border:0;padding:0 14px;font-size:16px;background:#fff;color:#16181b}
+.btn{height:46px;min-width:46px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--panel);cursor:pointer;display:inline-flex;align-items:center;gap:8px;justify-content:center;white-space:nowrap}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.hs:focus-visible,tr:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.btn.cam{background:var(--or);border-color:var(--or);color:#fff;font-weight:600}
+header .btn{border-color:#3a3f45;background:#2a2e33;color:#fff}
+header .btn.cam{background:var(--or)}
+.cnt{background:var(--or);color:#fff;border-radius:10px;padding:0 7px;font-size:13px}
+header select{height:46px;border-radius:6px;background:#2a2e33;color:#fff;border:1px solid #3a3f45;padding:0 6px}
+main{max-width:1400px;margin:0 auto;padding:18px max(3vw,12px) 60px}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:4px 0 6px;text-wrap:balance}
+h2{font-size:24px;line-height:1.1;margin:22px 0 10px}
+.mute{color:var(--mute)}.sm{font-size:14px}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center;padding:8px 0 10px}
+.hero img{width:100%;border:1px solid var(--line);border-radius:6px;background:#fff}
+.steps{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.steps li{display:flex;gap:12px;align-items:flex-start}.steps li>b:first-child{flex:none;width:28px;height:28px;border-radius:50%;background:var(--or);color:#fff;display:grid;place-items:center;font-size:15px}
+.v3wrap{margin:4px 0 8px}
+.v3head{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.v3head h1{max-width:820px}
+.v3btns{display:flex;gap:8px;flex-wrap:wrap}.seg{display:inline-flex}.seg .btn{border-radius:0}.seg .btn:first-child{border-radius:6px 0 0 6px}.seg .btn:last-child{border-radius:0 6px 6px 0;margin-left:-1px}.seg .btn.sel{background:var(--or);border-color:var(--or);color:#fff;font-weight:600}
+.v3{position:relative;height:clamp(380px,62vh,640px);border:1px solid var(--line);border-radius:8px;overflow:hidden;background:radial-gradient(ellipse at 50% 25%,light-dark(#ffffff,#2a2e33),light-dark(#e6e9ec,#131517))}
+.v3c{position:absolute;inset:0}.v3c canvas{display:block;touch-action:none;cursor:grab}
+.v3 .hint{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--mute);pointer-events:none}
+.tag3{position:absolute;left:0;top:0;min-width:28px;height:28px;border-radius:14px;border:2px solid var(--or);background:#fff;color:#16181b;font:700 15px/1 "Barlow Condensed",sans-serif;cursor:pointer;padding:0 6px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.tag3.on{background:var(--or);color:#fff}
+.v3card{position:absolute;right:12px;top:12px;width:min(330px,calc(100% - 24px));background:var(--bg);border:1px solid var(--line);border-left:5px solid var(--or);border-radius:8px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.2)}
+.v3card .big{display:flex;gap:10px;align-items:center}
+.v3card .pos{font-size:30px;color:#fff;background:var(--or);border-radius:6px;padding:0 10px;line-height:1.2}
+.v3card .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.v3card .acts .btn{height:40px;font-size:15px;text-decoration:none;color:inherit}
+.steps.row{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin:14px 0 4px}
+.bx{position:absolute}
+.bdim{inset:0;background:rgba(16,18,20,.5);-webkit-mask:radial-gradient(circle at var(--x) var(--y),transparent 0 3.2%,#000 3.6%);mask:radial-gradient(circle at var(--x) var(--y),transparent 0 3.2%,#000 3.6%);cursor:zoom-out;animation:fd .25s}
+@keyframes fd{from{opacity:0}}
+.bline{inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.bline line{stroke:var(--or);stroke-width:2.5;stroke-dasharray:7 5}
+.bline circle{fill:none;stroke:var(--or);stroke-width:3}
+.lens{background:var(--bg);border:2px solid var(--or);border-radius:10px;overflow:hidden;box-shadow:0 26px 50px rgba(0,0,0,.45),0 6px 14px rgba(0,0,0,.25);transform-origin:var(--ox) var(--oy);animation:pop .5s cubic-bezier(.2,.9,.3,1.15);z-index:3}
+@keyframes pop{from{transform:perspective(900px) translateZ(-200px) rotateX(50deg) scale(.12);opacity:0}to{transform:perspective(900px) translateZ(0) rotateX(0) scale(1);opacity:1}}
+.lz{position:relative;background:#fff no-repeat;border-bottom:1px solid var(--line)}
+.lz::after{content:"";position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border:3px solid var(--or);border-radius:50%;box-shadow:0 0 0 4px rgba(232,89,12,.25)}
+.lcard{padding:8px 10px;max-height:220px;overflow:auto}
+.lrow{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}
+.lrow:last-child{border-bottom:0}
+.lrow .p{color:var(--or);font-size:18px}.lrow .c{font-size:17px}
+.lhd{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-bottom:2px}
+.lhd button{height:30px;width:30px;border-radius:6px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+@media(max-width:600px){.v3{height:56vh}.v3card{top:auto;bottom:10px;padding:10px 12px}.v3card .pos{font-size:24px}.v3 .hint{display:none}.lrow{grid-template-columns:auto auto minmax(0,1fr) auto}.lrow .q{display:none}}
+@media (prefers-reduced-motion:reduce){.lens,.bdim{animation:none}}
+.secs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
+.sec{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.sec>summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;gap:12px;align-items:center;background:var(--panel);min-height:52px}
+.sec>summary::-webkit-details-marker{display:none}
+.sec .n{background:var(--ink);color:var(--bg);padding:2px 8px;border-radius:4px;font-size:18px}
+.sec a{display:flex;gap:10px;padding:9px 14px;border-top:1px solid var(--line);text-decoration:none;color:inherit;min-height:44px;align-items:center}
+.sec a:hover{background:var(--or2)}
+.gc{color:var(--or);font-size:17px;flex:none;width:72px}
+.res{display:grid;gap:8px}
+.card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer;background:var(--bg);text-align:left;width:100%}
+.card:hover{border-color:var(--or)}
+.card .pos{font-size:26px;min-width:44px;text-align:center;color:#fff;background:var(--or);border-radius:6px;padding:0 6px}
+.card .code{font-size:20px}
+.card .meta{font-size:14px;color:var(--mute)}
+.conf{font-size:14px;white-space:nowrap}
+.bar{height:6px;background:var(--line);border-radius:3px;margin-top:4px;width:90px}.bar i{display:block;height:100%;background:var(--or);border-radius:3px}
+.ai{border:2px solid var(--or);border-radius:10px;padding:14px;margin:6px 0 18px;display:grid;grid-template-columns:140px minmax(0,1fr);gap:16px}
+.ai img{width:140px;height:140px;object-fit:cover;border-radius:6px}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--or);border-radius:50%;animation:r 1s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes r{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}.hs.on{animation:none!important}}
+.ghead{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}
+.gtag{background:var(--or);color:#fff;font-size:28px;padding:6px 12px;line-height:1;flex:none}
+.gview{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;align-items:start}
+.dwg{position:sticky;top:76px}
+.dtabs{display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap;align-items:center}
+.dtabs .btn{height:38px}.dtabs .btn.sel{border-color:var(--or);color:var(--or);font-weight:600}
+.vp{overflow:auto;border:1px solid var(--line);border-radius:6px;background:#fff;max-height:calc(100vh - 150px);touch-action:pan-x pan-y pinch-zoom}
+.cv{position:relative;width:100%;container-type:inline-size}
+.cv img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
+.hs{position:absolute;transform:translate(-50%,-50%);min-width:max(22px,2.6cqw);height:max(22px,2.6cqw);border-radius:99px;border:2px solid var(--or);background:rgba(232,89,12,.12);cursor:pointer;padding:0 .5cqw;color:transparent;font:600 1.15cqw/1 Barlow,sans-serif;white-space:nowrap}
+.hs.g{border-style:dashed;border-color:#1c7ed6;background:rgba(28,126,214,.1);border-radius:4px;padding:0 .5cqw 0 3cqw;transform:translate(-62%,-50%)}
+.hs:hover{background:rgba(232,89,12,.3)}
+.hs.on{background:rgba(232,89,12,.45);box-shadow:0 0 0 4px rgba(232,89,12,.35);animation:pl 1.2s ease-in-out 3}
+@keyframes pl{50%{box-shadow:0 0 0 12px rgba(232,89,12,0)}}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;font-size:13px;color:var(--mute);border-bottom:2px solid var(--ink);padding:6px 6px;position:sticky;top:66px;background:var(--bg)}
+td{border-bottom:1px solid var(--line);padding:8px 6px;vertical-align:top}
+tr.row{cursor:pointer}tr.row:hover td{background:var(--or2)}
+tr.on td{background:var(--hi)!important}
+td.p{font-size:19px;color:var(--or);white-space:nowrap}
+td.c{font-size:18px;white-space:nowrap}
+td.q{text-align:right;white-space:nowrap}
+.d2{display:block;font-size:13px;color:var(--mute)}
+.add{display:inline-grid;place-items:center;height:40px;width:40px;border-radius:6px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:20px;line-height:1}
+.drawer{position:fixed;inset:0 0 0 auto;width:min(440px,100%);background:var(--bg);border-left:1px solid var(--line);z-index:40;transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column;box-shadow:-10px 0 30px rgba(0,0,0,.15)}
+.drawer:not(.open){visibility:hidden;box-shadow:none}.drawer.open{transform:none}
+.drawer .hd{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+.drawer .bd{overflow:auto;padding:12px 16px;flex:1}
+.drawer textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:6px;padding:8px;font:inherit;font-size:15px;background:var(--panel);color:var(--ink)}
+.oi{display:grid;grid-template-columns:minmax(0,1fr) 64px 40px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.oi input{height:40px;width:64px;border:1px solid var(--line);border-radius:6px;text-align:center;background:var(--bg)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#16181b;color:#fff;padding:10px 16px;border-radius:6px;z-index:50;display:none}
+.empty{padding:28px;border:1px dashed var(--line);border-radius:8px;text-align:center;color:var(--mute)}
+.load{padding:60px 0;text-align:center}
+@media(max-width:900px){.gview{grid-template-columns:minmax(0,1fr)}.dwg{position:static}.vp{max-height:70vh}th{top:118px}}
+@media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr)}.ai{grid-template-columns:minmax(0,1fr)}.ai img{width:100%;height:180px}header .brand small{display:none}.hidesm{display:none}
+ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 6px}.stack td.dd{grid-column:1/-1;order:5}.stack td.v{display:none}.stack td.p,.stack td.c{font-size:20px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand" id="home" role="link" tabindex="0" aria-label="Início">
+    <span class="tag cond">UACF 17</span>
+    <span><b>Catálogo de Peças</b><small>P-1 / P-2 · Publ. 75700/0003</small></span>
+  </div>
+  <form class="sbox" id="sf">
+    <input id="q" type="search" placeholder="Código, nome da peça, posição ou grupo…" autocomplete="off" aria-label="Buscar">
+    <label class="btn cam" title="Fotografar peça"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></svg><span class="hidesm">Foto</span><input id="cam" type="file" accept="image/*" capture="environment" hidden></label>
+  </form>
+  <select id="lang" aria-label="Idioma"><option value="0">PT</option><option value="1">ES</option><option value="2">EN</option><option value="3">FR</option></select>
+  <button class="btn" id="obtn" type="button" aria-label="Lista de pedido">Pedido <span class="cnt" id="ocnt">0</span></button>
+</header>
+<main id="m"><div class="load"><span class="spin"></span><span id="lp">Carregando catálogo…</span></div></main>
+<aside class="drawer" id="dr" aria-label="Lista de pedido">
+  <div class="hd"><b class="cond" style="font-size:22px">Lista de pedido</b><button class="btn" id="dcl" type="button" aria-label="Fechar">✕</button></div>
+  <div class="bd">
+    <label class="sm mute" for="ser">Nº de série da máquina</label>
+    <input id="ser" class="btn" style="width:100%;justify-content:flex-start;background:var(--bg)" placeholder="CC.17.____">
+    <div id="ol"></div>
+    <p class="sm mute">Texto para enviar ao fornecedor:</p>
+    <textarea id="ot" readonly></textarea>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn cam" id="ocp" type="button">Copiar texto</button><button class="btn" id="oclr" type="button">Limpar</button></div>
+  </div>
+</aside>
+<div class="toast" id="toast"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+let C=null,GI={},ALL=[],sample=null,lang=0,ai=null,pend=null,dIdx=0,zoom=1;
+const st={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+lang=+st.get('uacf.lang',0)||0;$('#lang').value=lang;
+let order=st.get('uacf.order',[]);$('#ser').value=st.get('uacf.ser','');
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200)};
+const D=p=>[[p.pt,p.en],[p.es,p.pt],[p.en,p.pt],[p.fr,p.pt]][lang];
+const GT=g=>g.t[lang]||g.t[0]||g.t[2]||'';
+const gid=c=>'g-'+c.replace(/\./g,'-');
+
+async function load(){
+  const r=await fetch('catalog.json');const tot=+r.headers.get('content-length')||0;const rd=r.body.getReader();let got=0,ch=[];
+  for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;$('#lp').textContent='Carregando catálogo… '+Math.round(got/1024)+' KB'+(tot?' de '+Math.round(tot/1024)+' KB':'')}
+  C=JSON.parse(new TextDecoder().decode(await new Blob(ch).arrayBuffer()));
+  for(const g of C.groups){GI[g.c]=g;for(const p of g.p){p.g=g.c;p.k=norm([p.code,p.pt,p.en,p.es,p.fr,g.c].join(' '));ALL.push(p)}}
+  route();
+}
+function search(q,lim=80){
+  const t=norm(q).split(/\s+/).filter(Boolean);if(!t.length)return[];
+  const out=[];
+  for(const p of ALL){let s=0,ok=true;for(const w of t){if(p.code===w||p.code.replace(/^0+/,'')===w.replace(/^0+/,'')){s+=10}else if(p.k.includes(w)){s+=1}else{ok=false;break}}if(ok)out.push([s,p])}
+  out.sort((a,b)=>b[0]-a[0]);return out.slice(0,lim).map(x=>x[1]);
+}
+const card=(p,extra='')=>{const g=GI[p.g];const[a]=D(p);return `<button class="card" data-g="${esc(p.g)}" data-p="${esc(p.pos)}" type="button"><span class="pos cond">${esc(p.pos)}</span><span><span class="code cond">${esc(p.code)}</span> · ${esc(a)}<div class="meta">Grupo ${esc(p.g)} — ${esc(GT(g))} · Qtd ${esc(p.qty)}</div>${extra}</span><span class="add" role="presentation" data-add="${esc(p.g)}|${esc(p.pos)}|${esc(p.code)}" title="Adicionar ao pedido">+</span></button>`};
+
+function home(){
+  const q=$('#q').value.trim();let h='';
+  if(ai)h+=aiBlock();
+  if(q){const r=search(q);h+=`<h2>${r.length} resultado${r.length==1?'':'s'} para “${esc(q)}”</h2>`+(r.length?`<div class="res">${r.map(p=>card(p)).join('')}</div>`:`<div class="empty">Nada encontrado. Tente outro termo, o código sem zeros à esquerda, ou tire uma foto da peça.</div>`)}
+  else if(!ai){const d=GI['01.01.03']?.d[0];
+    h+=`<section class="v3wrap"><div class="v3head"><div><h1>Toque num módulo da usina para explodir e ver a referência</h1><p class="mute" style="margin:0">Vista 3D esquemática da UACF 17 ${m3=='P2'?'P-2 (carreta dos dosadores + carreta do secador)':'P-1'} com os itens da Máquina Básica (grupo ${B3()}). ${C.groups.length} grupos · ${ALL.length} peças no catálogo.</p></div><div class="v3btns"><span class="seg"><button class="btn ${m3=='P1'?'sel':''}" type="button" data-m3="P1">P-1</button><button class="btn ${m3=='P2'?'sel':''}" type="button" data-m3="P2">P-2</button></span><button class="btn" type="button" data-x3="1">Explodir tudo</button><button class="btn" type="button" data-x3="0">Montar</button></div></div><div class="v3"><div class="v3c" id="v3"><div class="load"><span class="spin"></span>Carregando 3D…</div></div><div class="v3card" id="v3card" hidden></div><div class="hint">Arraste para girar · role ou pince para zoom · toque num módulo</div></div>
+    <ul class="steps row"><li><b>1</b><span>Toque em <strong>Foto</strong> e fotografe a peça, a plaqueta ou a página do catálogo.</span></li><li><b>2</b><span>Abra o grupo e toque em cima da peça no desenho: ela salta ampliada com posição e código.</span></li><li><b>3</b><span>Toque em <strong>+</strong> para montar a lista de pedido e copie o texto pronto.</span></li></ul></section>`}
+  if(!q){h+=`<h2>Grupos do catálogo</h2><div class="secs">${C.secs.map(s=>{const gs=C.groups.filter(g=>g.c.slice(0,2)===s.c);if(!gs.length)return'';return `<details class="sec"><summary><span class="n cond">${esc(s.c)}</span><b>${esc(s.t[lang]||s.t[0])}</b><span class="mute sm" style="margin-left:auto">${gs.length}</span></summary>${gs.map(g=>`<a href="#${gid(g.c)}"><span class="gc cond">${esc(g.c)}</span><span>${esc(GT(g))}</span></a>`).join('')}</details>`}).join('')}</div>`}
+  $('#m').innerHTML=h;
+  if($('#v3'))start3d();
+}
+let v3=null,lib3=null,m3=st.get('uacf.m3','P1')==='P2'?'P2':'P1';const B3=()=>m3==='P2'?'01.01.04':'01.01.03';
+function lib(){return lib3||(lib3=new Promise((ok,no)=>{const L=['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js','https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js','vista3d.js'];let i=0;const nx=()=>{if(i>=L.length)return ok();const sc=document.createElement('script');sc.src=L[i++];sc.onload=nx;sc.onerror=()=>{lib3=null;no(new Error('script'))};document.head.appendChild(sc)};nx()}))}
+function start3d(){const el=$('#v3');lib().then(()=>{if(!el.isConnected)return;el.innerHTML='';v3=window.Vista3D.mount(el,{onSelect:modCard},m3)}).catch(()=>{el.innerHTML='<div class="empty" style="margin:20px">Não foi possível carregar a vista 3D agora.</div>'})}
+function modCard(m){const c=$('#v3card');if(!c)return;if(!m){c.hidden=true;return}
+  const b=GI[B3()],p=b?.p.find(x=>x.pos===m.pos),g=m.g&&GI[m.g];const[a,a2]=p?D(p):['',''];
+  c.innerHTML=`<div class="big"><span class="pos cond">${esc(m.pos)}</span><div><div class="cond" style="font-size:22px">${esc(p?.code||'')}</div><div style="line-height:1.25">${esc(a)}</div></div></div><div class="sm mute" style="margin-top:6px">${esc(a2)} · Qtd ${esc(p?.qty||'')} · Máquina básica ${B3()} pos. ${esc(m.pos)}${g?`<br>Detalhado no grupo <b>${esc(g.c)}</b> — ${esc(GT(g))}`:''}</div><div class="acts">${g?`<a class="btn cam" href="#${gid(g.c)}">Abrir desenho ${esc(g.c)}</a>`:''}<button class="btn" type="button" data-goto="${B3()}|${esc(m.pos)}">Ver no conjunto</button>${p?`<button class="btn" type="button" data-add="${B3()}|${esc(p.pos)}|${esc(p.code)}">+ Pedido</button>`:''}</div>`;c.hidden=false}
+function aiBlock(){
+  const a=ai;let body;
+  if(a.state==='busy')body=`<p><span class="spin"></span>${esc(a.msg||'Analisando a foto e procurando no catálogo…')}</p>`;
+  else if(a.state==='err')body=`<p><b>Não foi possível analisar.</b> ${esc(a.msg)}</p><p class="sm mute">Use a busca por texto acima.</p>`;
+  else{const cs=a.cands||[];body=`<p class="cond" style="font-size:24px;margin:0">${esc(a.name||'Peça')}</p>${a.note?`<p class="sm mute" style="margin:2px 0 10px">${esc(a.note)}</p>`:''}`+(cs.length?`<div class="res">${cs.map(c=>card(c.p,`<div class="conf">${esc(c.reason||'')}<div class="bar"><i style="width:${Math.max(4,Math.min(100,+c.conf||0))}%"></i></div></div>`)).join('')}</div>`:`<div class="empty">Nenhuma peça correspondente foi encontrada no catálogo.</div>`)}
+  return `<section class="ai"><img src="${a.url}" alt="Foto enviada"><div><div class="sm mute" style="display:flex;justify-content:space-between;gap:8px"><span>Resultado da foto</span><button class="btn" id="aix" type="button" style="height:32px">Fechar</button></div>${body}</div></section>`;
+}
+function group(c){
+  const g=GI[c];if(!g){home();return}
+  if(dIdx>=g.d.length)dIdx=0;
+  const d=g.d[dIdx];
+  const tabs=`<div class="dtabs">${g.d.length>1?g.d.map((x,i)=>`<button class="btn ${i==dIdx?'sel':''}" data-di="${i}" type="button">Folha ${i+1}</button>`).join(''):''}<span style="margin-left:auto"></span><button class="btn" data-z="-1" type="button" aria-label="Diminuir zoom">−</button><button class="btn" data-z="1" type="button" aria-label="Aumentar zoom">+</button></div>`;
+  const dw=d?`${tabs}<div class="vp" id="vp"><div class="cv" id="cv" style="width:${zoom*100}%"><img src="img/${esc(d.i)}" alt="Desenho do grupo ${esc(g.c)}">${d.l.map((l,li)=>`<button class="hs ${l.k}" type="button" style="left:${l.x*100}%;top:${l.y*100}%" data-r="${esc(l.r.join('|'))}" data-k="${l.k}" data-li="${li}" aria-label="${l.k=='g'?'Ver grupo ':'Posição '}${esc(l.t)}">${esc(l.t)}</button>`).join('')}</div></div><p class="sm mute">Toque <b>em cima da peça</b> (ou no número): ela salta ampliada com posição e código. Contornos azuis levam a outro grupo. Página ${d.pg} do PDF.</p>`:`<div class="empty">Este grupo não tem desenho.</div>`;
+  const rows=g.p.map((p,i)=>{const[a,b]=D(p);return `<tr class="row" tabindex="0" data-pos="${esc(p.pos)}" data-i="${i}"><td class="p cond">${esc(p.pos)}</td><td class="c cond">${esc(p.code)}</td><td class="dd">${esc(a)}<span class="d2">${esc(b)}${p.note?' · '+esc(p.note):''}</span>${p.ref?`<a class="sm" href="#${gid(p.ref)}">Ver grupo ${esc(p.ref)} →</a>`:''}</td><td class="v sm mute">${esc(p.valid)}</td><td class="q">${esc(p.qty)}</td><td><button class="add" type="button" data-add="${esc(g.c)}|${esc(p.pos)}|${esc(p.code)}" aria-label="Adicionar ${esc(p.code)} ao pedido">+</button></td></tr>`}).join('');
+  $('#m').innerHTML=`<div class="ghead"><span class="gtag cond">${esc(g.c)}${g.rev?'/'+esc(g.rev):''}</span><div><h1 style="font-size:clamp(24px,3vw,34px)">${esc(GT(g))}</h1><div class="sm mute">${g.t.filter((x,i)=>i!=lang&&x).map(esc).join(' · ')}${g.set?' · Conjunto #'+esc(g.set):''}</div></div><button class="btn" id="back" type="button" style="margin-left:auto">← Voltar</button></div>
+  <div class="gview"><div class="dwg">${dw}</div><div>${g.p.length?`<table class="stack"><thead><tr><th>Pos.</th><th>Código</th><th>Descrição</th><th class="v">Válido p/ série</th><th style="text-align:right">Qtd</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty">Sem lista de peças para este grupo.</div>`}</div></div>`;
+  if(pend){const p=pend;pend=null;setTimeout(()=>mark(p,true),60)}
+}
+function mark(pos,scrollDwg){
+  document.querySelectorAll('.on').forEach(e=>e.classList.remove('on'));
+  const g=GI[curG()];if(!g)return;
+  // find a sheet containing it
+  const has=i=>g.d[i]?.l.some(l=>l.k=='p'&&l.r.includes(pos));
+  if(scrollDwg&&!has(dIdx)){const i=g.d.findIndex((x,j)=>has(j));if(i>=0&&i!=dIdx){dIdx=i;pend=pos;group(g.c);return}}
+  const rs=[...document.querySelectorAll(`tr.row`)].filter(r=>r.dataset.pos===pos);rs.forEach(r=>r.classList.add('on'));
+  const hs=[...document.querySelectorAll('.hs[data-k=p]')].filter(h=>h.dataset.r.split('|').includes(pos));hs.forEach(h=>h.classList.add('on'));
+  if(scrollDwg&&hs[0]){const vp=$('#vp');const b=hs[0];vp.scrollTo({left:b.offsetLeft-vp.clientWidth/2,top:b.offsetTop-vp.clientHeight/2,behavior:'smooth'});b.scrollIntoView({block:'nearest'})}
+  if(rs[0]&&!scrollDwg)rs[0].scrollIntoView({block:'center',behavior:'smooth'});
+  if(scrollDwg){const li=g.d[dIdx]?.l.findIndex(l=>l.k=='p'&&l.r.includes(pos));if(li>=0)boom(li)}
+  if(scrollDwg&&!hs.length&&rs[0])rs[0].scrollIntoView({block:'center',behavior:'smooth'});
+}
+function pick(li,pt){const d=GI[curG()].d[dIdx],l=d.l[li];document.querySelectorAll('.on').forEach(e=>e.classList.remove('on'));
+  const hs=document.querySelector(`.hs[data-li="${li}"]`);hs&&hs.classList.add('on');
+  const rs=[...document.querySelectorAll('tr.row')].filter(x=>l.r.includes(x.dataset.pos));rs.forEach(x=>x.classList.add('on'));boom(li,pt)}
+function partClick(e,cv){const g=GI[curG()],d=g.d[dIdx],r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height,W=r.width,H=r.height;
+  let best=null,bd=1e9;d.l.forEach((l,li)=>{if(l.k!=='p')return;for(const a of(l.a||[])){const dd=Math.hypot((a[0]-x)*W,(a[1]-y)*H);if(dd<bd){bd=dd;best=[li,a]}}});
+  if(best&&bd<Math.max(30,W*.05))pick(best[0],best[1]);else toast('Toque mais perto da peça ou no número dela')}
+function unboom(){document.querySelectorAll('#cv .bx').forEach(e=>e.remove())}
+function boom(li,pt){const cv=$('#cv');if(!cv)return;unboom();const g=GI[curG()],d=g.d[dIdx],l=d.l[li];if(!l)return;
+  const[tx,ty]=pt||(l.a&&l.a[0])||[l.x,l.y];const W=cv.clientWidth,H=cv.clientHeight,Z=W<520?3.2:2.6;
+  const lw=Math.min(Math.max(W*.4,230),W-16),lh=Math.round(lw*.58);
+  let lx=tx*W<W/2?tx*W+44:tx*W-44-lw;lx=Math.max(8,Math.min(W-lw-8,lx));let ly=ty*H-lh/2-30;ly=Math.max(8,Math.min(Math.max(8,H-lh-150),ly));
+  const ps=[];for(const p of g.p)if(l.r.includes(p.pos)&&!ps.some(q=>q.pos===p.pos&&q.code===p.code))ps.push(p);
+  const rows=ps.map(p=>{const[a]=D(p);return `<div class="lrow"><span class="p cond">${esc(p.pos)}</span><span class="c cond">${esc(p.code)}</span><span>${esc(a)}${p.note?`<span class="d2">${esc(p.note)}</span>`:''}</span><span class="q sm mute">${esc(p.qty)}</span><button class="add" type="button" data-add="${esc(g.c)}|${esc(p.pos)}|${esc(p.code)}" aria-label="Adicionar ${esc(p.code)} ao pedido">+</button></div>`}).join('')||`<p class="sm mute">Posição ${esc(l.t)} sem item na lista deste grupo.</p>`;
+  cv.insertAdjacentHTML('beforeend',`<div class="bx bdim" style="--x:${tx*100}%;--y:${ty*100}%"></div><svg class="bx bline" viewBox="0 0 ${W} ${H}"><line x1="${tx*W}" y1="${ty*H}" x2="${lx+lw/2}" y2="${ly+lh/2}"/><circle cx="${tx*W}" cy="${ty*H}" r="16"/></svg><div class="bx lens" role="dialog" aria-label="Peça posição ${esc(l.t)}" style="left:${lx}px;top:${ly}px;width:${lw}px;--ox:${tx*W-lx}px;--oy:${ty*H-ly}px"><div class="lz" style="height:${lh}px;background-image:url(img/${esc(d.i)});background-size:${W*Z}px auto;background-position:${-(tx*W*Z-lw/2)}px ${-(ty*H*Z-lh/2)}px"></div><div class="lcard"><div class="lhd"><span>Posição <b class="cond" style="font-size:16px;color:var(--or)">${esc(l.t)}</b> · grupo ${esc(g.c)}</span><button type="button" data-bx aria-label="Fechar">✕</button></div>${rows}</div></div>`)}
+const curG=()=>{const m=location.hash.match(/^#g-(\d\d)-(\d\d)-(\d\d)$/);return m?m.slice(1).join('.'):null};
+function route(){if(!C)return;const c=curG();if(c){group(c);scrollTo(0,0)}else home()}
+addEventListener('hashchange',()=>{dIdx=0;zoom=1;route()});
+addEventListener('keydown',e=>{if(e.key==='Escape')unboom()});
+function go(c,pos){pend=pos||null;const h='#'+gid(c);if(location.hash===h){route()}else{dIdx=0;zoom=1;location.hash=h}}
+
+/* pedido */
+function saveO(){st.set('uacf.order',order);st.set('uacf.ser',$('#ser').value);renderO()}
+function renderO(){
+  $('#ocnt').textContent=order.length;
+  $('#ol').innerHTML=order.length?order.map((o,i)=>`<div class="oi"><div><b class="cond" style="font-size:18px">${esc(o.code)}</b> ${esc(o.d)}<div class="sm mute">Grupo ${esc(o.g)} · Pos. ${esc(o.pos)}</div></div><input type="number" min="1" value="${esc(o.q)}" data-oq="${i}" aria-label="Quantidade"><button class="add" data-od="${i}" type="button" aria-label="Remover">✕</button></div>`).join(''):`<p class="mute">Nenhuma peça ainda. Toque em + ao lado de uma peça.</p>`;
+  const s=$('#ser').value.trim();
+  $('#ot').value=order.length?`UACF 17 P-1/P-2${s?', '+s:''}\n`+order.map(o=>`- Grupo ${o.g}/00 · Pos. ${o.pos} · ${o.code} - ${o.d}, ${o.q} ${+o.q==1?'peça':'peças'}`).join('\n'):'';
+}
+function addO(k){const[g,pos,code]=k.split('|');const p=GI[g]?.p.find(x=>x.pos===pos&&x.code===code);if(!p)return;const e=order.find(o=>o.g===g&&o.code===code&&o.pos===pos);if(e)e.q=+e.q+1;else order.push({g,pos,code,d:p.pt,q:1});saveO();toast(code+' adicionado ao pedido')}
+$('#obtn').onclick=()=>$('#dr').classList.add('open');$('#dcl').onclick=()=>$('#dr').classList.remove('open');
+$('#ser').oninput=saveO;
+$('#ol').addEventListener('input',e=>{const i=e.target.dataset.oq;if(i!=null){order[i].q=Math.max(1,+e.target.value||1);st.set('uacf.order',order);const s=$('#ser').value;renderO()}});
+$('#ol').addEventListener('click',e=>{const i=e.target.dataset.od;if(i!=null){order.splice(+i,1);saveO()}});
+$('#oclr').onclick=()=>{order=[];saveO()};
+$('#ocp').onclick=async()=>{const t=$('#ot');try{await navigator.clipboard.writeText(t.value);toast('Texto copiado')}catch(e){t.select();toast('Selecione e copie o texto')}};
+renderO();
+
+/* eventos */
+$('#sf').onsubmit=e=>{e.preventDefault();if(curG())location.hash='';else home()};
+let qt;$('#q').oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>{if(curG())history.replaceState(null,'',location.pathname+location.search),dIdx=0;home()},220)};
+const goHome=()=>{$('#q').value='';ai=null;if(curG())location.hash='';else home()};
+$('#home').onclick=goHome;$('#home').onkeydown=e=>{if(e.key=='Enter')goHome()};
+$('#lang').onchange=e=>{lang=+e.target.value;st.set('uacf.lang',lang);route()};
+$('#m').addEventListener('click',e=>{
+  const t=e.target;
+  const ad=t.closest('[data-add]');if(ad){e.stopPropagation();addO(ad.dataset.add);return}
+  if(t.id==='aix'){ai=null;home();return}
+  const m3b=t.closest('[data-m3]');if(m3b){m3=m3b.dataset.m3;st.set('uacf.m3',m3);home();return}
+  const x3=t.closest('[data-x3]');if(x3){if(v3){v3.explode(x3.dataset.x3==='1');if(x3.dataset.x3==='0')v3.clear()}return}
+  const gt=t.closest('[data-goto]');if(gt){const[a,b]=gt.dataset.goto.split('|');go(a,b);return}
+  if(t.closest('.bdim')||t.closest('[data-bx]')){unboom();return}
+  if(t.closest('.lens'))return;
+  if(t.id==='back'){if(history.length>1)history.back();else location.hash='';return}
+  const cd=t.closest('.card');if(cd){go(cd.dataset.g,cd.dataset.p);return}
+  const di=t.closest('[data-di]');if(di){dIdx=+di.dataset.di;group(curG());return}
+  const z=t.closest('[data-z]');if(z){zoom=Math.max(1,Math.min(4,zoom+(+z.dataset.z)));const cv=$('#cv');if(cv){unboom();cv.style.width=zoom*100+'%'}return}
+  const hs=t.closest('.hs');if(hs){const r=hs.dataset.r.split('|');if(hs.dataset.k=='g'){if(GI[r[0]])go(r[0]);else toast('Grupo '+r[0]+' não está neste catálogo');return}pick(+hs.dataset.li);return}
+  const cvh=t.closest('#cv');if(cvh){partClick(e,cvh);return}
+  const tr=t.closest('tr.row');if(tr){mark(tr.dataset.pos,true)}
+});
+$('#m').addEventListener('keydown',e=>{const tr=e.target.closest?.('tr.row');if(tr&&e.key==='Enter')mark(tr.dataset.pos,true)});
+
+/* foto + IA */
+function shrink(file,max=1280){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?res({b,u:c.toDataURL('image/jpeg',.7)}):rej(new Error('imagem inválida')),'image/jpeg',.85);URL.revokeObjectURL(u)};im.onerror=()=>rej(new Error('Não consegui abrir a imagem.'));im.src=u})}
+const groupList=()=>C.groups.map(g=>`${g.c} ${g.t[0]}${g.t[2]?' / '+g.t[2]:''}`).join('\n');
+const tools=[
+ {name:'buscar_pecas',description:'Busca peças no catálogo por palavras (português ou inglês, sem acento ok), código da peça ou grupo. Todas as palavras precisam aparecer. Retorna até 30 itens.',inputSchema:{type:'object',properties:{termos:{type:'string'}},required:['termos']},execute:({termos})=>search(termos,30).map(p=>({grupo:p.g,pos:p.pos,codigo:p.code,pt:p.pt,en:p.en,qtd:p.qty}))},
+ {name:'listar_grupo',description:'Lista todas as peças de um grupo (ex.: "10.12.41").',inputSchema:{type:'object',properties:{grupo:{type:'string'}},required:['grupo']},execute:({grupo})=>{const g=GI[String(grupo).slice(0,8)];if(!g)throw new Error('grupo inexistente');return{grupo:g.c,titulo:g.t[0],pecas:g.p.map(p=>({pos:p.pos,codigo:p.code,pt:p.pt,en:p.en}))}}}
+];
+async function analyze(file){
+  let img;try{img=await shrink(file)}catch(e){ai={state:'err',msg:e.message,url:''};go0();return}
+  ai={state:'busy',url:img.u};go0();
+  if(!sample){ai={state:'err',msg:'O reconhecimento por IA não está disponível nesta visualização.',url:img.u};home();return}
+  const prompt=`Você ajuda um mecânico a achar peças no catálogo da usina de asfalto móvel UACF 17 P-1/P-2 (fabricante Ciber). A foto mostra uma peça real, um conjunto da máquina, uma plaqueta/etiqueta, ou uma página do catálogo impresso.
+1) Identifique o que aparece (tipo de peça, características, números/códigos legíveis).
+2) Use buscar_pecas várias vezes com termos curtos em português (ex.: "mancal", "rolete", "correia", "rolamento", "motorredutor", "queimador") e também códigos lidos na foto; use listar_grupo quando o conjunto for evidente. Os grupos do catálogo são:
+${groupList()}
+3) Responda SOMENTE com JSON, sem texto fora dele:
+{"peca":"nome curto do que foi identificado","observacao":"1 frase: o que viu e eventual dúvida","candidatos":[{"grupo":"10.12.41","pos":"4","codigo":"13351","motivo":"até 8 palavras","confianca":0-100}]}
+Liste de 1 a 8 candidatos que EXISTAM nos resultados das ferramentas, do mais provável ao menos provável. Se nada servir, candidatos = [].`;
+  try{
+    const r=await sample(prompt,{images:[img.b],tools,modelTier:'default',onText:()=>{}});
+    let txt=r.text||'';const m=txt.match(/\{[\s\S]*\}/);const j=JSON.parse(m?m[0]:txt);
+    const cands=(j.candidatos||[]).map(c=>{const g=GI[String(c.grupo||'').slice(0,8)];const p=g?.p.find(x=>x.pos==String(c.pos)&&(!c.codigo||x.code==String(c.codigo)))||g?.p.find(x=>x.code==String(c.codigo))||ALL.find(x=>x.code==String(c.codigo));return p?{p,reason:c.motivo,conf:c.confianca}:null}).filter(Boolean);
+    ai={state:'ok',url:img.u,name:j.peca,note:j.observacao,cands};
+  }catch(e){ai={state:'err',url:img.u,msg:e&&e.code==='rate_limited'?'Muitas consultas seguidas; aguarde um pouco e tente de novo.':e&&e.code==='not_granted'?'Permissão para usar a IA não concedida.':'Falha na análise ('+esc(e&&(e.message||e.code)||'erro')+').'}}
+  go0();
+}
+function go0(){$('#q').value='';if(curG())location.hash='';else home();scrollTo(0,0)}
+$('#cam').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)analyze(f)};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#dr').classList.remove('open')});
+load().catch(e=>{$('#m').innerHTML=`<div class="empty">Não foi possível carregar o catálogo: ${esc(e.message)}</div>`});
+(async()=>{try{sample=await window.claude?.use?.('sample')??null;if(sample&&sample.limits){const l=await sample.limits();if(!l?.images)sample=null}}catch(e){sample=null}})();
+}
+</script>
+<script src="capivara.js" defer></script>
+</body>
+</html>

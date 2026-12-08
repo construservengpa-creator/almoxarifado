@@ -4016,7 +4016,7 @@ function renderBaixa(){
   $('#view').innerHTML=`
   <div class="panel" style="margin-bottom:14px;padding-bottom:6px"><div class="tabs" style="margin-bottom:0">
     <button id="bmScan" onclick="setBaixaMode('scanner')">Scanner (rápido)</button>
-    <button id="bmMan" onclick="setBaixaMode('manual')">Manual / Saída de material</button></div></div>
+    <button id="bmMan" onclick="setBaixaMode('manual')">Manual / Saída de material</button><a class="btn ghost sm" href="catalogo/" style="margin-left:auto;text-decoration:none" title="Catálogo de peças Ciber UACF 17 P-1/P-2: ache a peça pelo desenho e requisite aqui">📖 Catálogo UACF 17</a></div></div>
   <div id="baixaPane"></div>
   <div class="sechead" style="margin-top:24px"><h3>Últimas baixas</h3>
     <div class="search" style="flex:1;min-width:240px;max-width:480px"><span class="si">⌕</span><input id="baixaBusca" placeholder="Buscar: REQ-00136, nº da saída, produto, equipamento, OS..." oninput="baixaBuscaInput()"></div>${isAlmoxarife()?'<button class="btn dark sm" onclick="siengeExportModal()" title="Gerar a planilha de importação das baixas no movimento de Consumo do Sienge">⇪ Baixas para o Sienge</button>':''}</div>
@@ -4260,6 +4260,68 @@ function drawSaidaResults(q,o){ const box=$('#saidaResults'); if(!box)return; co
   if(!q||!res.length){ box.innerHTML=q&&!res.length?`<div class="muted" style="font-size:12px;padding:8px 2px">Nenhum item encontrado.</div>`:''; return; }
   box.innerHTML=`<div class="tbl-wrap" style="margin-top:10px"><table><tbody>`+res.map(x=>{ const p=x.p; return `<tr><td>${esc(p.desc)}<br><span class="muted" style="font-size:11px">${esc(p.code)}${p.aux?' · aux '+esc(p.aux):''} · saldo ${numf(x.s)} ${esc(p.unit||'')}${tagSemEstoqueObra(x,o)}</span></td><td class="num" style="width:80px"><button class="btn ghost sm" onclick="addSaida('${esc(p.code)}')">+ Add</button></td></tr>`; }).join('')+`</tbody></table></div>`; }
 function addSaida(code){ const o=curObra()==='__all'?state.obras[0].id:curObra(); if(!saidaCart.some(i=>i.code===code))saidaCart.push({code,qty:1}); if($('#saidaSearch'))$('#saidaSearch').value=''; if($('#saidaResults'))$('#saidaResults').innerHTML=''; drawSaidaCart(o); if($('#saidaSearch'))$('#saidaSearch').focus(); }
+/* ===== Catálogo de peças UACF 17 (pasta /catalogo/) =====
+   O catálogo só LÊ o estoque (cadastro e saldo). Quando a pessoa toca em "Requisitar no Capivara", ele deixa a
+   lista neste navegador (localStorage, mesma origem do GitHub Pages) e abre o sistema. Aqui ela vira o carrinho
+   da Solicitação (Consumo de Estoque › Manual): aprovação, compra do que faltar e separação seguem o fluxo normal.
+   O vínculo peça ↔ produto é o código Ciber no campo "fab" (códigos do fabricante) do produto. Peça sem cadastro
+   pode ser cadastrada aqui (almoxarifado/encarregado/admin) com descrição, código Ciber, grupo e referência. */
+const CATALOGO_PEDIDO_KEY='capivara.catalogo.pedido.v1';
+const CATALOGO_GRUPO='Usina UACF 17';
+function catalogoProduto(i){ const fab=String(i.fab||'').trim().toUpperCase(); if(!fab)return null;
+  const c=i.cap&&findProduct(i.cap); if(c&&fabList(c).includes(fab))return c;
+  /* código Ciber é curto (5–6 dígitos) e pode coincidir com o de outro fabricante: prefere o produto da usina */
+  const c2=state.products.filter(p=>p.fab&&fabList(p).includes(fab)); if(c2.length<2)return c2[0]||null;
+  return c2.find(p=>p.grupo===CATALOGO_GRUPO)||c2.find(p=>/ciber|uacf/i.test((p.ref||'')+' '+(p.desc||'')))||c2[0]; }
+function catalogoPodeCadastrar(){ return (isEncarregado()||isAlmoxarife())&&abaPermitida('produtos'); }
+let _catalogoPed=null;
+function catalogoReceber(){
+  let ped=null; try{ ped=JSON.parse(localStorage.getItem(CATALOGO_PEDIDO_KEY)||'null'); }catch(e){}
+  if(!ped)return; try{ localStorage.removeItem(CATALOGO_PEDIDO_KEY); }catch(e){}
+  if(!Array.isArray(ped.itens)||!ped.itens.length)return;
+  if(Date.now()-(Number(ped.em)||0)>6*3600e3){ toast('A lista vinda do catálogo é antiga e foi descartada. Envie de novo pelo catálogo.','warn'); return; }
+  if(!abaPermitida('baixa')){ toast('Seu perfil não tem acesso à Solicitação de material.','err'); return; }
+  if(!state.obras.length)return;
+  if(ped.obra&&ped.obra!==curObra()&&state.obras.some(o=>o.id===ped.obra)){ state.currentObra=ped.obra; try{ localStorage.setItem(OBRA_LOCAL_KEY,ped.obra); }catch(e){} cacheState(); }
+  _catalogoPed=ped; catalogoModal();
+}
+function catalogoModal(){ const ped=_catalogoPed; if(!ped)return;
+  const itens=ped.itens.map(i=>({...i,p:catalogoProduto(i)}));
+  const faltam=itens.filter(i=>!i.p), pode=catalogoPodeCadastrar();
+  const o=curObra()==='__all'?state.obras[0].id:curObra();
+  const linha=i=>`<tr><td style="white-space:nowrap">${esc(i.grupo||'')}<br><span class="muted" style="font-size:11px">Pos. ${esc(i.pos||'')}</span></td>
+    <td><b>${esc(i.fab)}</b> ${esc(i.desc||'')}${i.p?`<div class="muted" style="font-size:11.5px">✓ ${esc(i.p.desc)} · ${esc(i.p.code)} · saldo ${numf(saldoOf(o,i.p.code))} ${esc(i.p.unit||'')}</div>`:`<div style="font-size:11.5px;color:#b5651d">Sem cadastro no estoque</div>`}</td>
+    <td class="num">${numf(Number(i.qty)||0)}</td></tr>`;
+  modal(`<h3>Pedido vindo do Catálogo UACF 17</h3>
+    <p class="mp">${itens.length} peça(s)${ped.serie?' · série '+esc(ped.serie):''}. Os itens entram no carrinho da Solicitação da obra <b>${esc(obraName(o))}</b>; lá você informa a aplicação e a OS e envia para aprovação.</p>
+    <div class="tbl-wrap" style="max-height:46vh;overflow:auto"><table><thead><tr><th>Grupo</th><th>Peça</th><th class="num">Qtd</th></tr></thead><tbody>${itens.map(linha).join('')}</tbody></table></div>
+    ${faltam.length?`<p class="mp" style="margin-top:12px">${faltam.length} peça(s) ainda não estão cadastradas no estoque.${pode?' Cadastrar agora cria o produto com a descrição, o código Ciber (campo fabricante), o grupo "'+CATALOGO_GRUPO+'" e a referência do catálogo — o custo entra depois, com a nota de compra.':' Peça ao almoxarifado ou ao encarregado para cadastrá-las; por enquanto seguem só as cadastradas.'}</p>`:''}
+    <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px">
+      <button class="btn ghost" onclick="_catalogoPed=null;closeModal()">Cancelar</button>
+      ${faltam.length&&itens.length>faltam.length?`<button class="btn ghost" onclick="catalogoAplicar(false)">Seguir só com as cadastradas</button>`:''}
+      ${faltam.length&&pode?`<button class="btn primary" id="catCad" onclick="catalogoAplicar(true)">Cadastrar ${faltam.length} e seguir</button>`:''}
+      ${!faltam.length?`<button class="btn primary" onclick="catalogoAplicar(false)">Levar para a Solicitação</button>`:''}
+    </div>`);
+}
+async function catalogoAplicar(cadastrar){ const ped=_catalogoPed; if(!ped)return; _catalogoPed=null;
+  const novos=[];
+  if(cadastrar&&catalogoPodeCadastrar()){
+    const b=$('#catCad'); if(b)b.disabled=true;
+    for(const i of ped.itens){ if(catalogoProduto(i))continue; const fab=String(i.fab||'').trim().toUpperCase(); if(!fab)continue;
+      const p={code:genCode(),desc:String(i.desc||fab).toUpperCase(),unit:'UN',aux:'',min:0,max:0,custo:0,preco:0,
+        ref:'Catálogo Ciber UACF 17 P-1/P-2 · Grupo '+(i.grupo||'')+' · Pos. '+(i.pos||''),fab,grupo:CATALOGO_GRUPO};
+      state.products.push(p); novos.push(p); }
+    if(novos.length){ const err=await save('Peças do Catálogo UACF 17 cadastradas: '+novos.map(p=>p.fab).join(', '));
+      if(err){ toast('Não foi possível gravar o cadastro das peças — tente de novo.','err'); closeModal(); return; } }
+  }
+  let n=0; const obs=[];
+  ped.itens.forEach(i=>{ const p=catalogoProduto(i); if(!p)return; const q=Number(i.qty)||1;
+    const ja=saidaCart.find(x=>x.code===p.code); if(ja)ja.qty=(Number(ja.qty)||0)+q; else saidaCart.push({code:p.code,qty:q}); n++;
+    obs.push(i.grupo+' pos. '+i.pos); });
+  closeModal(); go('baixa'); setBaixaMode('manual');
+  const ob=$('#saidaObs'); if(ob&&!ob.value)ob.value=('Catálogo UACF 17'+(ped.serie?' · série '+ped.serie:'')+': '+obs.join(', ')).slice(0,500);
+  toast(n?(n+' peça(s) do catálogo no carrinho'+(novos.length?' ('+novos.length+' cadastrada(s) agora)':'')+'. Informe a aplicação e a OS e envie.'):'Nenhuma peça cadastrada para levar à Solicitação.',n?'ok':'warn');
+}
 function rmSaida(code){ saidaCart=saidaCart.filter(i=>i.code!==code); const o=curObra()==='__all'?state.obras[0].id:curObra(); drawSaidaCart(o); }
 function setSaidaQty(code,v){ const it=saidaCart.find(i=>i.code===code); if(it)it.qty=parseFloat(v)||0; const p=findProduct(code); const cell=$('#sv_'+CSS.escape(code)); if(cell&&p)cell.textContent=money((it?it.qty:0)*((p.custo)||0)); updateSaidaTotal(); }
 /* Obra de onde o saldo vai sair: a do mútuo (se marcado e selecionado) ou a obra atual */
@@ -7724,7 +7786,7 @@ function onAuthReady(){
     profile=await loadProfile();
     if(!profile||!profile.ativo){ showPending(); return; }
     hideGate(); applyRoleNav(); initNavGrps(); const pDev=refreshDevolucoesBloqueio().catch(()=>{}); const pRaf=refreshRafOsReservas().catch(()=>{}); const pLot=loadLotes().catch(e=>console.warn('loadLotes',e)); await load(); applyRoleNav(); /* a marcação "Aprova requisições" vem do documento carregado agora */ await pDev; await pRaf; await pLot; loadPhotos().then(()=>{ refreshTelaAtual(); migrarFotosAntigas(); }); loadFotosExt().then(mudou=>{ if(mudou&&!usuarioInteragindo())refreshTelaAtual(); }); loadReposAbertas().then(()=>refreshTelaAtual()); refreshBadge(); refreshAprovBadge(); refreshSeparacaoBadge(); refreshComprasBadge(); refreshExpedBadge(); checkEntregaParcial().then(()=>refreshRetiradasBadge()); _comprovOk=null; _comprovPend={confirmar:[],receber:[]}; _comprovUsers=null; _patTermoOk=null; _patTermoPend=[]; _patTermoUsers=null; _patTermos=null; refreshComprovPend().then(()=>{ refreshComprovBadge(); processarLinkRecebimento(); }); refreshMinhasBadge(); refreshInvBadge(); refreshDevolucaoBadge(); _pneuOk=null; refreshPneusBadge(); refreshGlobalAlerts(); updateOfflineBadge();
-    _bootedUid=uid; go(abaInicial());
+    _bootedUid=uid; go(abaInicial()); catalogoReceber();
     if(!realtimeSubscribed){ realtimeSubscribed=true; subscribeRealtime(); if(isOnline){try{await sb.rpc('log_event',{p_acao:'login'});}catch(e){}} processOfflineQueue(); drenarGravacoes(); recuperarDocPendente(); startVersionWatch(); iniciarBackupAuto(); }
   })();
   _bootPromise=p; p.finally(()=>{ if(_bootPromise===p)_bootPromise=null; });
