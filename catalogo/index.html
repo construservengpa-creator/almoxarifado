@@ -153,6 +153,8 @@ td.q{text-align:right;white-space:nowrap}
 .vth.none{display:grid;place-items:center;color:var(--mute);font-size:13px;background:var(--panel)}
 .vt{display:flex;flex-direction:column;padding:8px 10px;gap:2px;font-size:14px;line-height:1.25}.vt b{font-size:18px}
 .fmini{display:none}
+.fqrow{display:flex;gap:8px}.fqrow input{flex:1}.fqrow .btn{height:44px}
+.gq{display:inline-block;margin-left:8px;font-size:13px;font-weight:500;color:var(--or);white-space:nowrap;text-decoration:none}.gq:hover{text-decoration:underline}
 @media(max-width:900px){.fv{grid-template-columns:minmax(0,1fr)}.fv .fl{position:static}.fsel{grid-template-columns:minmax(0,1fr)}
  .fmini{display:block;visibility:hidden;position:fixed;left:12px;bottom:12px;z-index:30;width:84px;height:84px;padding:0;border:3px solid var(--or);border-radius:10px;overflow:hidden;background:#000;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
  .fmini img{width:100%;height:100%;object-fit:cover}.fmini.show{visibility:visible}.fmini.big{width:min(86vw,420px);height:auto}.fmini.big img{object-fit:contain;height:auto;max-height:60vh}}
@@ -197,6 +199,9 @@ const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clea
 const D=p=>[[p.pt,p.en],[p.es,p.pt],[p.en,p.pt],[p.fr,p.pt]][lang];
 const GT=g=>g.t[lang]||g.t[0]||g.t[2]||'';
 const gid=c=>'g-'+c.replace(/\./g,'-');
+/* pesquisa da peça no Google (ficha técnica, equivalente, fornecedor) */
+const gq=p=>'https://www.google.com/search?q='+encodeURIComponent('Ciber '+p.code+' '+(p.pt||'').toLowerCase());
+const gLink=p=>`<a class="gq" href="${gq(p)}" target="_blank" rel="noopener" title="Pesquisar ${esc(p.code)} no Google">Google ↗</a>`;
 
 async function load(){
   const r=await fetch('catalog.json');const tot=+r.headers.get('content-length')||0;const rd=r.body.getReader();let got=0,ch=[];
@@ -275,7 +280,7 @@ function boom(li,pt){const cv=$('#cv');if(!cv)return;unboom();const g=GI[curG()]
   const lw=Math.min(Math.max(W*.4,230),W-16),lh=Math.round(lw*.58);
   let lx=tx*W<W/2?tx*W+44:tx*W-44-lw;lx=Math.max(8,Math.min(W-lw-8,lx));let ly=ty*H-lh/2-30;ly=Math.max(8,Math.min(Math.max(8,H-lh-150),ly));
   const ps=[];for(const p of g.p)if(l.r.includes(p.pos)&&!ps.some(q=>q.pos===p.pos&&q.code===p.code))ps.push(p);
-  const rows=ps.map(p=>{const[a]=D(p);return `<div class="lrow"><span class="p cond">${esc(p.pos)}</span><span class="c cond">${esc(p.code)}</span><span>${esc(a)}${p.note?`<span class="d2">${esc(p.note)}</span>`:''}</span><span class="q sm mute">${esc(p.qty)}</span><button class="add" type="button" data-add="${esc(g.c)}|${esc(p.pos)}|${esc(p.code)}" aria-label="Adicionar ${esc(p.code)} ao pedido">+</button></div>`}).join('')||`<p class="sm mute">Posição ${esc(l.t)} sem item na lista deste grupo.</p>`;
+  const rows=ps.map(p=>{const[a]=D(p);return `<div class="lrow"><span class="p cond">${esc(p.pos)}</span><span class="c cond">${esc(p.code)}</span><span>${esc(a)}${p.note?`<span class="d2">${esc(p.note)}</span>`:''}${gLink(p)}</span><span class="q sm mute">${esc(p.qty)}</span><button class="add" type="button" data-add="${esc(g.c)}|${esc(p.pos)}|${esc(p.code)}" aria-label="Adicionar ${esc(p.code)} ao pedido">+</button></div>`}).join('')||`<p class="sm mute">Posição ${esc(l.t)} sem item na lista deste grupo.</p>`;
   cv.insertAdjacentHTML('beforeend',`<div class="bx bdim" style="--x:${tx*100}%;--y:${ty*100}%"></div><svg class="bx bline" viewBox="0 0 ${W} ${H}"><line x1="${tx*W}" y1="${ty*H}" x2="${lx+lw/2}" y2="${ly+lh/2}"/><circle cx="${tx*W}" cy="${ty*H}" r="16"/></svg><div class="bx lens" role="dialog" aria-label="Peça posição ${esc(l.t)}" style="left:${lx}px;top:${ly}px;width:${lw}px;--ox:${tx*W-lx}px;--oy:${ty*H-ly}px"><div class="lz" style="height:${lh}px;background-image:url(img/${esc(d.i)});background-size:${W*Z}px auto;background-position:${-(tx*W*Z-lw/2)}px ${-(ty*H*Z-lh/2)}px"></div><div class="lcard"><div class="lhd"><span>Posição <b class="cond" style="font-size:16px;color:var(--or)">${esc(l.t)}</b> · grupo ${esc(g.c)}</span><button type="button" data-bx aria-label="Fechar">✕</button></div>${rows}</div></div>`)}
 const curG=()=>{const m=location.hash.match(/^#g-(\d\d)-(\d\d)-(\d\d)$/);return m?m.slice(1).join('.'):null};
 function route(){if(!C)return;const c=curG();if(c){group(c);scrollTo(0,0)}else home()}
@@ -287,7 +292,7 @@ function go(c,pos){pend=pos||null;const h='#'+gid(c);if(location.hash===h){route
 function saveO(){st.set('uacf.order',order);st.set('uacf.ser',$('#ser').value);renderO()}
 function renderO(){
   $('#ocnt').textContent=order.length;
-  $('#ol').innerHTML=order.length?order.map((o,i)=>`<div class="oi"><div><b class="cond" style="font-size:18px">${esc(o.code)}</b> ${esc(o.d)}<div class="sm mute">Grupo ${esc(o.g)} · Pos. ${esc(o.pos)}</div></div><input type="number" min="1" value="${esc(o.q)}" data-oq="${i}" aria-label="Quantidade"><button class="add" data-od="${i}" type="button" aria-label="Remover">✕</button></div>`).join(''):`<p class="mute">Nenhuma peça ainda. Toque em + ao lado de uma peça.</p>`;
+  $('#ol').innerHTML=order.length?order.map((o,i)=>`<div class="oi"><div><b class="cond" style="font-size:18px">${esc(o.code)}</b> ${esc(o.d)}<div class="sm mute">Grupo ${esc(o.g)} · Pos. ${esc(o.pos)} ${gLink({code:o.code,pt:o.d})}</div></div><input type="number" min="1" value="${esc(o.q)}" data-oq="${i}" aria-label="Quantidade"><button class="add" data-od="${i}" type="button" aria-label="Remover">✕</button></div>`).join(''):`<p class="mute">Nenhuma peça ainda. Toque em + ao lado de uma peça.</p>`;
   const s=$('#ser').value.trim();
   $('#ot').value=order.length?`UACF 17 P-1/P-2${s?', '+s:''}\n`+order.map(o=>`- Grupo ${o.g}/00 · Pos. ${o.pos} · ${o.code} - ${o.d}, ${o.q} ${+o.q==1?'peça':'peças'}`).join('\n'):'';
 }
@@ -397,7 +402,7 @@ function fotoLista(){ const f=fv, qs=norm(f.q).split(/\s+/).filter(Boolean);
 function fotoRes(){ const f=fv, secs=C.secs.filter(s=>C.groups.some(g=>g.c.slice(0,2)===s.c));
   const base=ALL.filter(p=>!f.sec||p.g.slice(0,2)===f.sec), cnt=TIPOS.map((_,i)=>base.filter(p=>tipoDe(p)===i).length);
   const filtros=`<div class="fsel"><div><label class="sm mute" for="fsec">Onde fica na usina</label><select id="fsec"><option value="">Toda a usina</option>${secs.map(s=>`<option value="${esc(s.c)}"${s.c===f.sec?' selected':''}>${esc(s.c)} · ${esc(s.t[lang]||s.t[0])}</option>`).join('')}</select></div>
-    <div><label class="sm mute" for="fq">Palavra ou número (opcional)</label><input id="fq" type="search" value="${esc(f.q)}" placeholder="ex.: 6205, correia, mancal…" autocomplete="off"></div></div>
+    <div><label class="sm mute" for="fq">Palavra ou número (opcional)</label><div class="fqrow"><input id="fq" type="search" value="${esc(f.q)}" placeholder="ex.: 6205, correia, mancal…" autocomplete="off"><button class="btn" type="button" id="fpaste" title="Colar o texto copiado no Google Lens">Colar</button></div></div></div>
     <div class="sm mute" style="margin:10px 0 4px">Que tipo de peça é?</div>
     <div class="chips"><button type="button" class="chip${f.tipo<0?' on':''}" data-ft="-1">Todos</button>${TIPOS.map(([t],i)=>cnt[i]?`<button type="button" class="chip${f.tipo===i?' on':''}" data-ft="${i}">${esc(t)} <span>${cnt[i]}</span></button>`:'').join('')}</div>`;
   return `${filtros}<div id="fgrade">${fotoGrade()}</div>`; }
@@ -411,7 +416,7 @@ function fotoBlock(){ const f=fv;
   return `<section class="fv"><div class="fl">
       <div class="fimg" id="fimg"><img src="${f.url}" alt="Foto da peça" draggable="false"><div class="fcrop" id="fcrop"${f.crop?'':' hidden'}></div></div>
       <div class="sm mute" style="margin:6px 0">Arraste o dedo sobre a foto para marcar o número gravado ou a plaqueta.</div>
-      <div class="fbtns"><button class="btn cam" type="button" id="focr">${f.crop?'Ler texto da área marcada':'Ler números da foto'}</button>${'BarcodeDetector' in window?'<button class="btn" type="button" id="fbar">Código de barras</button>':''}<button class="btn" type="button" id="fx">Fechar</button></div>
+      <div class="fbtns"><button class="btn cam" type="button" id="focr">${f.crop?'Ler texto da área marcada':'Ler números da foto'}</button>${'BarcodeDetector' in window?'<button class="btn" type="button" id="fbar">Código de barras</button>':''}<button class="btn" type="button" id="flens" title="Identificar a peça e ler o número com o Google Lens">Google Lens</button><button class="btn" type="button" id="fx">Fechar</button></div>
       <div id="fst" class="sm" style="margin-top:6px">${f.st?esc(f.st):''}</div><div id="ftok">${fotoTokens()}</div>
     </div><div class="fr" id="fres">${fotoRes()}</div><button type="button" class="fmini" id="fmini" aria-label="Ver a foto"><img src="${f.url}" alt=""></button></section>`; }
 function fotoRefresh(part){ if(!fv)return; if(part==='res'){ const r=$('#fres'); if(r){ r.innerHTML=fotoRes(); return; } }
@@ -477,6 +482,31 @@ async function fotoBarras(){ if(!fv)return; fv.st='Procurando código de barras�
     if(!n&&vals.length)fv.st+=' (não está no catálogo)';
   }catch(e){ fv.st='Leitura de código de barras indisponível neste aparelho.'; }
   fotoRefresh('tok'); }
+/* Google Lens: o Google não devolve o resultado para o catálogo, então a ponte é copiar e colar.
+   No celular, a foto vai pelo menu de compartilhar (escolher Google Lens / app Google) — nada passa por servidor nosso. */
+const LENS='https://lens.google.com/';
+async function fotoLens(){ if(!fv)return; const f=fv.file;
+  const file=f instanceof File?f:new File([f],'peca.jpg',{type:f.type||'image/jpeg'});
+  const dica='No Lens, copie o nome ou o número da peça e volte aqui em “Colar”.';
+  if(navigator.canShare&&navigator.share){ let ok=false; try{ ok=navigator.canShare({files:[file]}); }catch(e){}
+    if(ok){ try{ await navigator.share({files:[file],title:'Peça UACF 17'}); fv.st=dica; fotoRefresh('tok'); const b=$('#fpaste'); if(b)b.classList.add('cam'); }
+      catch(e){ if(!(e&&e.name==='AbortError')){ window.open(LENS,'_blank','noopener'); fv.st='Envie a foto para a página do Google Lens. '+dica; fotoRefresh('tok'); } }
+      return; } }
+  window.open(LENS,'_blank','noopener'); fv.st='Arraste a foto para a página do Google Lens que abriu. '+dica; fotoRefresh('tok'); }
+async function fotoColar(){ if(!fv)return; let t='';
+  try{ t=await navigator.clipboard.readText(); }catch(e){}
+  if(!t||!t.trim()){ const i=$('#fq'); if(i)i.focus(); toast('Toque e segure no campo para colar o texto copiado'); return; }
+  fotoUsarTexto(t); }
+/* texto vindo do Lens (ou de qualquer lugar): código do catálogo vira atalho; senão, busca pela 1ª palavra/número que encontra peças */
+function fotoUsarTexto(t){ const words=[...new Set(String(t).split(/[\s,;:()\[\]{}|"'`]+/).flatMap(x=>[x,...x.split('/')]).map(x=>x.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'')).filter(x=>x.length>=3))];
+  const dig=words.filter(w=>/\d/.test(w)), txt=words.filter(w=>!/\d/.test(w));
+  fotoAddTokens(dig.concat(txt.slice(0,6)),'colado');
+  const hit=fv.tok.find(k=>k.p&&k.o==='colado');
+  const tenta=dig.concat(txt.filter(w=>w.length>=4)); let q='';
+  for(const w of tenta){ fv.q=w; if(fotoLista().length){ q=w; break; } }
+  fv.q=q; fv.lim=48;
+  fv.st=hit?('Código do catálogo no texto colado: '+hit.t+'. Toque no botão laranja para abrir.'):q?('Mostrando peças com “'+q+'”. Toque em outra palavra lida para trocar.'):'Nada do texto colado aparece no catálogo (com os filtros atuais). Tire os filtros ou toque numa palavra.';
+  const r=$('#fres'); if(r)r.innerHTML=fotoRes(); fotoRefresh('tok'); }
 function fotoAbrir(file,img){ if(fv&&fv.url&&fv.url!==img.u)URL.revokeObjectURL(fv.url);
   fv={file,url:img.u,tipo:-1,sec:'',q:'',lim:48,crop:null,tok:[],st:'',lendo:false}; ai=null; go0(); }
 function fotoClick(e){ if(!fv)return false; const t=e.target;
@@ -488,6 +518,8 @@ function fotoClick(e){ if(!fv)return false; const t=e.target;
   if(t.id==='fmore'){ fv.lim+=48; const g=$('#fgrade'); if(g)g.innerHTML=fotoGrade(); return true; }
   if(t.id==='focr'){ fotoOcr(); return true; }
   if(t.id==='fbar'){ fotoBarras(); return true; }
+  if(t.id==='flens'){ fotoLens(); return true; }
+  if(t.id==='fpaste'){ fotoColar(); return true; }
   if(t.id==='fx'){ URL.revokeObjectURL(fv.url); fv=null; home(); return true; }
   return false; }
 $('#m').addEventListener('change',e=>{ if(fv&&e.target.id==='fsec'){ fv.sec=e.target.value; fv.lim=48; fotoRefresh('res'); } });
