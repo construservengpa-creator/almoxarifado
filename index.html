@@ -3948,7 +3948,7 @@ function saveNewProduct(){ const desc=$('#npDesc').value.trim(); if(!desc){toast
     grupo:($('#npGrupo')?$('#npGrupo').value.trim():''),localizacao:($('#npLocal')?$('#npLocal').value.trim():''),endereco:($('#npEndereco')?$('#npEndereco').value.trim():'')};
   state.products.push(p);
   if(qty>0){ addSaldo(obra,code,qty); pushMov({ts:Date.now(),tipo:'entrada',obra,code,desc,qty,valorUnit:p.custo,valorTotal:qty*p.custo,doc:'Saldo inicial',saldo:qty}); }
-  save(); closeModal(); renderProdutos(); toast('Produto cadastrado.','ok'); }
+  save(); closeModal(); renderProdutos(); toast('Produto cadastrado.','ok'); if(_catFila)catalogoCadastroSalvo(); }
 /* --- Etiquetas: selecionar código(s) de barras e quantidade a imprimir --- */
 let labelSel={}; let labelType='barcode';
 function labelsModal(){ if(!state.products.length){toast('Nenhum produto cadastrado.','err');return;}
@@ -4283,7 +4283,51 @@ function catalogoReceber(){
   if(!abaPermitida('baixa')){ toast('Seu perfil não tem acesso à Solicitação de material.','err'); return; }
   if(!state.obras.length)return;
   if(ped.obra&&ped.obra!==curObra()&&state.obras.some(o=>o.id===ped.obra)){ state.currentObra=ped.obra; try{ localStorage.setItem(OBRA_LOCAL_KEY,ped.obra); }catch(e){} cacheState(); }
+  if(ped.tipo==='cadastro'){ catalogoCadastroIniciar(ped); return; }
   _catalogoPed=ped; catalogoModal();
+}
+/* --- Rotina de cadastro a partir do catálogo ---
+   O catálogo manda as peças sem cadastro (tipo "cadastro"). Aqui abre o formulário normal de "Novo produto", uma peça
+   por vez, já com descrição, código Ciber (código do fabricante), grupo e referência do catálogo; a pessoa completa
+   unidade, localização, mín./máx. e custo e grava pelo caminho de sempre (saveNewProduct). "Pular" passa para a próxima. */
+let _catFila=null;
+function catalogoCadastroIniciar(ped){
+  if(!catalogoPodeCadastrar()){ toast('Seu perfil não pode cadastrar produtos — peça ao almoxarifado ou ao encarregado.','err'); return; }
+  const vistos=new Set(), itens=[];
+  ped.itens.forEach(i=>{ const fab=String(i.fab||'').trim().toUpperCase(); if(!fab||vistos.has(fab))return; vistos.add(fab); itens.push({...i,fab}); });
+  const ja=itens.filter(i=>catalogoProduto(i)), faltam=itens.filter(i=>!catalogoProduto(i));
+  _catFila={itens:faltam,pos:0,feitos:[],pulados:[],ja,volta:ped.volta||''};
+  go('produtos');
+  if(!faltam.length){ catalogoCadastroFim(); return; }
+  catalogoCadastroProximo();
+}
+function catalogoCadastroProximo(){ const f=_catFila; if(!f)return;
+  while(f.pos<f.itens.length&&catalogoProduto(f.itens[f.pos]))f.pos++;
+  if(f.pos>=f.itens.length){ catalogoCadastroFim(); return; }
+  const i=f.itens[f.pos];
+  newProductModal();
+  const set=(id,v)=>{ const e=$('#'+id); if(e)e.value=v; };
+  set('npDesc',String(i.desc||i.fab).toUpperCase()); set('npFab',i.fab); set('npGrupo',CATALOGO_GRUPO); set('npUnit',i.unit||'UN');
+  set('npRef','Catálogo Ciber UACF 17 P-1/P-2 · Grupo '+(i.grupo||'')+' · Pos. '+(i.pos||'')+(i.desc2?'\n'+i.desc2:''));
+  const h=document.querySelector('#modalRoot .modal h3');
+  if(h){ h.insertAdjacentHTML('afterend',`<div class="panel" style="padding:10px 14px;margin-bottom:12px;border-color:#d8c8a0;background:#fff9ee;font-size:13px">
+    📖 Cadastro a partir do Catálogo UACF 17 · peça <b>${f.pos+1} de ${f.itens.length}</b> · Grupo ${esc(i.grupo||'')} · Pos. ${esc(i.pos||'')} · código Ciber <b>${esc(i.fab)}</b>
+    <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" onclick="catalogoCadastroPular()">Pular esta peça</button><button class="btn ghost sm" onclick="catalogoCadastroFim()">Encerrar</button></div></div>`); }
+  const cancel=[...document.querySelectorAll('#modalRoot .modal button')].find(b=>b.textContent.trim()==='Cancelar');
+  if(cancel)cancel.setAttribute('onclick','catalogoCadastroFim()');
+}
+function catalogoCadastroPular(){ const f=_catFila; if(!f)return; f.pulados.push(f.itens[f.pos]); f.pos++; catalogoCadastroProximo(); }
+function catalogoCadastroSalvo(){ const f=_catFila; if(!f)return; const i=f.itens[f.pos]; const p=i&&catalogoProduto(i);
+  if(p){ f.feitos.push({...i,code:p.code}); f.pos++; } setTimeout(catalogoCadastroProximo,0); }
+function catalogoCadastroFim(){ const f=_catFila; _catFila=null; if(!f){ closeModal(); return; }
+  const resto=f.itens.slice(f.pos).filter(i=>!catalogoProduto(i)&&!f.pulados.includes(i));
+  const lista=(t,a)=>a.length?`<p class="mp" style="margin:10px 0 4px"><b>${t}</b></p><div style="font-size:12.5px">${a.map(i=>`${esc(i.fab)} · ${esc(i.desc||'')} <span class="muted">(Grupo ${esc(i.grupo||'')} · Pos. ${esc(i.pos||'')})</span>`).join('<br>')}</div>`:'';
+  const vh=String(f.volta||'').replace(/[^\w-]/g,''), volta='catalogo/'+(vh?'#'+vh:'');
+  modal(`<h3>Cadastro pelo Catálogo UACF 17</h3>
+    <p class="mp">${f.feitos.length} peça(s) cadastrada(s)${f.ja.length?' · '+f.ja.length+' já tinham cadastro':''}${f.pulados.length?' · '+f.pulados.length+' pulada(s)':''}${resto.length?' · '+resto.length+' não feita(s)':''}.
+    O custo entra com a nota de compra; a nota da Ciber é reconhecida pelo código Ciber (código do fabricante).</p>
+    ${lista('Cadastradas',f.feitos)}${lista('Já tinham cadastro',f.ja)}${lista('Puladas / não feitas',f.pulados.concat(resto))}
+    <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px"><button class="btn ghost" onclick="closeModal();renderProdutos()">Ficar no estoque</button><a class="btn primary" style="text-decoration:none" href="${volta}">📖 Voltar ao catálogo</a></div>`);
 }
 function catalogoModal(){ const ped=_catalogoPed; if(!ped)return;
   const itens=ped.itens.map(i=>({...i,p:catalogoProduto(i)}));
