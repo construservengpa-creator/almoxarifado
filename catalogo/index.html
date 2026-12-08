@@ -484,15 +484,28 @@ async function fotoBarras(){ if(!fv)return; fv.st='Procurando código de barras�
   fotoRefresh('tok'); }
 /* Google Lens: o Google não devolve o resultado para o catálogo, então a ponte é copiar e colar.
    No celular, a foto vai pelo menu de compartilhar (escolher Google Lens / app Google) — nada passa por servidor nosso. */
-const LENS='https://lens.google.com/';
+const LENS='https://lens.google.com/', LENS_PC='https://www.google.com/?olud';
+/* celular/tablet: o menu de compartilhar do sistema tem o Google Lens (app Google). No computador (Windows/Mac) o menu
+   de compartilhar não tem o Lens: copia a foto e abre a janela de envio de imagem do Google para colar com Ctrl+V. */
+const ehCelular=()=>!!(navigator.userAgentData&&navigator.userAgentData.mobile)||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+async function fotoPng(){ const bm=await createImageBitmap(fv.file); const k=Math.min(1,1600/Math.max(bm.width,bm.height)); const c=document.createElement('canvas');
+  c.width=Math.round(bm.width*k); c.height=Math.round(bm.height*k); c.getContext('2d').drawImage(bm,0,0,c.width,c.height); bm.close&&bm.close();
+  return await new Promise(ok=>c.toBlob(ok,'image/png')); }
 async function fotoLens(){ if(!fv)return; const f=fv.file;
-  const file=f instanceof File?f:new File([f],'peca.jpg',{type:f.type||'image/jpeg'});
   const dica='No Lens, copie o nome ou o número da peça e volte aqui em “Colar”.';
-  if(navigator.canShare&&navigator.share){ let ok=false; try{ ok=navigator.canShare({files:[file]}); }catch(e){}
-    if(ok){ try{ await navigator.share({files:[file],title:'Peça UACF 17'}); fv.st=dica; fotoRefresh('tok'); const b=$('#fpaste'); if(b)b.classList.add('cam'); }
+  if(ehCelular()&&navigator.canShare&&navigator.share){ const file=f instanceof File?f:new File([f],'peca.jpg',{type:f.type||'image/jpeg'}); let ok=false; try{ ok=navigator.canShare({files:[file]}); }catch(e){}
+    if(ok){ try{ await navigator.share({files:[file],title:'Peça UACF 17'}); fv.st='Escolha “Google Lens” (ou o app Google) no menu. '+dica; fotoRefresh('tok'); const b=$('#fpaste'); if(b)b.classList.add('cam'); }
       catch(e){ if(!(e&&e.name==='AbortError')){ window.open(LENS,'_blank','noopener'); fv.st='Envie a foto para a página do Google Lens. '+dica; fotoRefresh('tok'); } }
       return; } }
-  window.open(LENS,'_blank','noopener'); fv.st='Arraste a foto para a página do Google Lens que abriu. '+dica; fotoRefresh('tok'); }
+  /* copia antes de abrir a aba: com a aba nova em foco o navegador recusa gravar na área de transferência */
+  let copiou=false;
+  try{ if(navigator.clipboard&&window.ClipboardItem){ await navigator.clipboard.write([new ClipboardItem({'image/png':fotoPng()})]); copiou=true; } }catch(e){}
+  const w=window.open(LENS_PC,'_blank');
+  if(!w){ fv.st=(copiou?'A foto foi copiada. ':'')+'O navegador bloqueou a janela: use o link abaixo.'; fotoRefresh('tok');
+    const a=$('#fst'); if(a)a.insertAdjacentHTML('beforeend',` <a href="${LENS_PC}" target="_blank" rel="noopener">Abrir o Google Lens ↗</a>`); return; }
+  fv.st=copiou?'A foto foi copiada. Na janela do Google que abriu, aperte Ctrl+V (no Mac, ⌘+V) para pesquisar com o Lens. '+dica
+    :'Na janela do Google que abriu, arraste a foto (ou clique em “enviar um arquivo”). '+dica;
+  fotoRefresh('tok'); const b=$('#fpaste'); if(b)b.classList.add('cam'); }
 async function fotoColar(){ if(!fv)return; let t='';
   try{ t=await navigator.clipboard.readText(); }catch(e){}
   if(!t||!t.trim()){ const i=$('#fq'); if(i)i.focus(); toast('Toque e segure no campo para colar o texto copiado'); return; }
