@@ -21,7 +21,8 @@
   const numf = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('pt-BR');
   const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
 
-  let sb = null, logado = false, estado = 'carregando', msg = '';
+  const RECARREGAR_KEY = 'uacf.cap.recarregar';  // voltou de um cadastro: lê o cadastro do banco, não da cópia local
+  let sb = null, logado = false, estado = 'carregando', msg = '', podeCad = false;
   let obras = [], obra = '', byFab = new Map(), saldo = new Map(), saldoOk = false;
 
   const css = document.createElement('style');
@@ -33,7 +34,9 @@
 .capbox{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:12px;background:var(--panel)}
 .capbox select{width:100%;height:42px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 8px;margin:4px 0 8px}
 .capbox .btn{width:100%}
-.capbox a{color:var(--or)}`;
+.capbox a{color:var(--or)}
+button.capb.none{cursor:pointer;font:inherit;font-size:12px;color:var(--or);border-color:var(--or)}
+button.capb.none:hover{background:var(--or2)}`;
   document.head.appendChild(css);
 
   function fabList(p) { return p && p.fab ? String(p.fab).split(/[\s,;|]+/).map((x) => x.trim().toUpperCase()).filter(Boolean) : []; }
@@ -86,10 +89,12 @@
     saldoOk = true;
   }
 
-  function badge(code) {
+  function badge(code, ctx) {
     if (!logado || estado !== 'ok') return '';
     const p = prod(code);
-    if (!p) return `<span class="capb none" title="Peça ainda sem cadastro no Capivara Estoque">sem cadastro</span>`;
+    if (!p) return podeCad && ctx
+      ? `<button type="button" class="capb none" data-capcad="${esc(ctx)}" title="Peça sem cadastro no Capivara Estoque: cadastrar agora">＋ Cadastrar</button>`
+      : `<span class="capb none" title="Peça ainda sem cadastro no Capivara Estoque">sem cadastro</span>`;
     const s = saldo.get(String(p.code)) || 0;
     const t = `${p.desc} · cód. ${p.code}`;
     return s > 0 ? `<span class="capb ok" title="${esc(t)}">${numf(s)} ${esc(p.unit || '')} em estoque</span>`
@@ -98,16 +103,17 @@
   function decorar() {
     document.querySelectorAll('#m [data-add]').forEach((b) => {
       const code = String(b.dataset.add).split('|')[2];
+      const h = badge(code, b.dataset.add);
       let el = b.previousElementSibling;
-      if (!el || !el.classList.contains('capb')) { if (!badge(code)) return; b.insertAdjacentHTML('beforebegin', '<span class="capb"></span>'); el = b.previousElementSibling; }
-      el.outerHTML = badge(code) || '<span class="capb" hidden></span>';
+      if (!el || !el.classList.contains('capb')) { if (!h) return; b.insertAdjacentHTML('beforebegin', '<span class="capb"></span>'); el = b.previousElementSibling; }
+      el.outerHTML = h || '<span class="capb" hidden></span>';
     });
     const order = lsGet('uacf.order', []);
     document.querySelectorAll('#ol [data-od]').forEach((b) => {
       const o = order[+b.dataset.od]; if (!o) return;
       const box = b.parentElement && b.parentElement.firstElementChild; if (!box) return;
       let el = box.querySelector('.capb');
-      const h = badge(o.code);
+      const h = badge(o.code, `${o.g}|${o.pos}|${o.code}`);
       if (!el) { if (!h) return; box.insertAdjacentHTML('beforeend', '<div></div>'); el = box.lastElementChild; el.outerHTML = h; }
       else el.outerHTML = h || '<span class="capb" hidden></span>';
     });
@@ -127,6 +133,7 @@
       <select id="capobra">${obras.map((o) => `<option value="${esc(o.id)}"${o.id === obra ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select>
       <div class="sm mute" style="margin-bottom:8px">${estado === 'ok' ? (order.length ? `${cad} de ${order.length} peça(s) da lista cadastradas no estoque.` : 'Adicione peças com o botão +.') : estado === 'erro' ? esc(msg) : 'Carregando cadastro e saldos…'}
         ${estado !== 'carregando' ? ` <a href="#" id="capupd">Atualizar</a>` : ''}</div>
+      ${podeCad && estado === 'ok' && cad < order.length ? `<button class="btn" id="capcadall" type="button" style="margin-bottom:8px">＋ Cadastrar ${order.length - cad} peça(s) sem cadastro</button>` : ''}
       <button class="btn cam" id="capreq" type="button"${order.length && estado === 'ok' ? '' : ' disabled'}>Requisitar no Capivara</button>
       <div class="sm mute" style="margin-top:6px">Abre a Solicitação do Capivara com estas peças; lá você informa a aplicação e a OS e envia para aprovação.</div>`;
   }
@@ -141,6 +148,26 @@
       itens: order.map((o) => { const p = prod(o.code); return { grupo: o.g, pos: o.pos, fab: o.code, desc: o.d, qty: Math.max(1, Number(o.q) || 1), cap: p ? String(p.code) : null }; }),
     };
     try { localStorage.setItem(PEDIDO_KEY, JSON.stringify(ped)); } catch (e) { alert('Não foi possível guardar a lista neste navegador.'); return; }
+    location.href = APP;
+  }
+
+  let _cat = null;
+  async function pecaDoCatalogo(g, pos, code) {
+    try { _cat = _cat || await fetch('catalog.json').then((r) => r.json()); } catch (e) { _cat = null; }
+    const gr = _cat && _cat.groups.find((x) => x.c === g);
+    return gr && gr.p.find((x) => x.pos === pos && x.code === code) || null;
+  }
+  async function cadastrar(ctxs) {
+    const itens = [];
+    for (const c of ctxs) {
+      const [g, pos, code] = String(c).split('|');
+      if (!code || prod(code)) continue;
+      const p = await pecaDoCatalogo(g, pos, code);
+      itens.push({ grupo: g, pos, fab: code, desc: p ? p.pt : code, desc2: p ? [p.note, p.en].filter(Boolean).join(' · ') : '' });
+    }
+    if (!itens.length) return;
+    const ped = { v: 1, tipo: 'cadastro', em: Date.now(), origem: 'catalogo-uacf17', obra, itens, volta: location.hash.slice(1) };
+    try { localStorage.setItem(PEDIDO_KEY, JSON.stringify(ped)); localStorage.setItem(RECARREGAR_KEY, '1'); } catch (e) { alert('Não foi possível guardar a lista neste navegador.'); return; }
     location.href = APP;
   }
 
@@ -171,7 +198,14 @@
       logado = !!(data && data.session);
     } catch (e) { estado = 'erro'; msg = 'Sem conexão com o Capivara.'; logado = false; }
     render();
-    if (logado) atualizar(false);
+    if (!logado) return;
+    try {
+      const { data: s } = await sb.auth.getSession();
+      const { data: pf } = await sb.from('profiles').select('papel,setor,ativo').eq('id', s.session.user.id).maybeSingle();
+      podeCad = !!(pf && pf.ativo && (pf.papel === 'admin' || pf.papel === 'encarregado' || pf.setor === 'almoxarifado'));
+    } catch (e) { podeCad = false; }
+    let forcar = false; try { forcar = localStorage.getItem(RECARREGAR_KEY) === '1'; localStorage.removeItem(RECARREGAR_KEY); } catch (e) {}
+    atualizar(forcar);
   }
 
   document.addEventListener('change', (e) => {
@@ -181,6 +215,11 @@
       carregarSaldos().then(() => { estado = 'ok'; render(); }, (x) => { estado = 'erro'; msg = 'Erro ao ler saldos (' + x.message + ').'; render(); });
     }
   });
+  document.addEventListener('click', (e) => {
+    const cb = e.target && e.target.closest && e.target.closest('[data-capcad]');
+    if (cb) { e.preventDefault(); e.stopPropagation(); cadastrar([cb.dataset.capcad]); return; }
+    if (e.target && e.target.id === 'capcadall') { e.preventDefault(); cadastrar(lsGet('uacf.order', []).map((o) => `${o.g}|${o.pos}|${o.code}`)); }
+  }, true);
   document.addEventListener('click', (e) => {
     const t = e.target;
     if (t && t.id === 'capreq') { e.preventDefault(); requisitar(); }
