@@ -5315,8 +5315,17 @@ async function refreshComprovPend(){
   try{ const {data,error}=await sb.rpc('comprov_minhas_pendencias');
     if(error){ if(_comprovOk===null&&(error.code==='PGRST202'||error.code==='42883'||/schema cache|does not exist/i.test(error.message||'')))_comprovOk=false; return; }
     _comprovOk=true; _comprovPend={confirmar:(data&&data.confirmar)||[],receber:(data&&data.receber)||[]};
+    await comprovCompletarEquip([..._comprovPend.confirmar,..._comprovPend.receber]);
   }catch(e){ return; }
   renderGlobalAlerts(); }
+/* Equipamento (prefixo + nome) das requisições pendentes: a pendência não traz a aplicação, busca na requisição.
+   Falha aqui só deixa de mostrar o prefixo. */
+async function comprovCompletarEquip(lista){ const ids=[...new Set(lista.filter(x=>x.requisicao_id!=null&&x.aplicacao_id==null&&x.aplicacao_nome==null).map(x=>Number(x.requisicao_id)))];
+  if(!ids.length)return;
+  try{ const {data,error}=await sb.from('requisicoes').select('id,aplicacao_id,aplicacao_nome').in('id',ids); if(error)return;
+    const m=new Map((data||[]).map(r=>[String(r.id),r]));
+    lista.forEach(x=>{ const r=m.get(String(x.requisicao_id)); if(r){ x.aplicacao_id=r.aplicacao_id; x.aplicacao_nome=r.aplicacao_nome; } });
+  }catch(e){} }
 function comprovAlertsHTML(){ if(!_comprovOk)return ''; const c=_comprovPend.confirmar.length, r=_comprovPend.receber.length; let h='';
   if(c)h+=`<div class="galert err" onclick="abrirMinhasPendencias()"><span>${c===1?'Você tem 1 entrega':'Você tem '+c+' entregas'} do almoxarifado para confirmar o recebimento.</span><span class="ga-cta">Confirmar →</span></div>`;
   if(r)h+=`<div class="galert warn" onclick="abrirMinhasPendencias()"><span>${r===1?'1 despacho a caminho':r+' despachos a caminho'} para você — confirme o recebimento quando chegar.</span><span class="ga-cta">Receber →</span></div>`;
@@ -5331,13 +5340,13 @@ function abrirMinhasPendencias(){
   let h=`<h3>Pendências de recebimento</h3>`;
   if(c.length){ h+=`<div class="sechead" style="margin-top:10px"><h3 style="font-size:13px">🤝 Retiradas no balcão para você confirmar</h3></div>
     <p class="mp" style="font-size:12px">Confira os itens e confirme. A confirmação fica registrada com o seu usuário, data e hora. <b>Não recebeu?</b> Não confirme e procure o almoxarifado.</p>`+
-    c.map(x=>`<div class="panel" style="margin-bottom:8px;padding:10px 14px"><b style="font-size:13px">${reqNum(x.requisicao_id)} — ${esc(x.obra_nome||'')}</b>${x.ordem_servico?' · OS '+esc(x.ordem_servico):''}
+    c.map(x=>`<div class="panel" style="margin-bottom:8px;padding:10px 14px"><b style="font-size:13px">${reqNum(x.requisicao_id)} — ${esc(x.obra_nome||'')}</b>${x.ordem_servico?' · OS '+esc(x.ordem_servico):''}${reqEquipHTML(x)}
       <div class="muted" style="font-size:11.5px">${fmtTs(x.data_retirada)}${x.registrado_por_nome?' · entregue por '+esc(x.registrado_por_nome):''}${x.parcial?' · entrega parcial':''}</div>
       ${Array.isArray(x.itens)&&x.itens.length?`<ul style="margin:6px 0 0;padding-left:18px;font-size:12.5px">${x.itens.map(it=>`<li>${esc(it.descricao||it.code||'')} — ${numf(it.quantidade)} ${esc(it.unidade||'')}</li>`).join('')}</ul>`:''}
       ${x.observacao?`<div class="muted" style="font-size:11.5px;margin-top:4px">Obs.: ${esc(x.observacao)}</div>`:''}
       <div style="margin-top:8px"><button class="btn primary sm" onclick="confirmarEntregaLogin('${esc(String(x.id))}',this)">✔ Confirmo que recebi estes itens</button></div></div>`).join(''); }
   if(r.length){ h+=`<div class="sechead" style="margin-top:14px"><h3 style="font-size:13px">🚚 Despachos a caminho</h3></div>`+
-    r.map(x=>`<div class="panel" style="margin-bottom:8px;padding:10px 14px"><b style="font-size:13px">${reqNum(x.requisicao_id)} — ${esc(x.obra_nome||'')}</b>${x.ordem_servico?' · OS '+esc(x.ordem_servico):''}
+    r.map(x=>`<div class="panel" style="margin-bottom:8px;padding:10px 14px"><b style="font-size:13px">${reqNum(x.requisicao_id)} — ${esc(x.obra_nome||'')}</b>${x.ordem_servico?' · OS '+esc(x.ordem_servico):''}${reqEquipHTML(x)}
       <div class="muted" style="font-size:11.5px">Transportadora: ${esc(x.transportadora||'—')} · embarcado em ${fmtTs(x.data_embarque)}${x.data_prevista_entrega?' · previsão '+new Date(x.data_prevista_entrega+'T00:00:00').toLocaleDateString('pt-BR'):''}</div>
       <div style="margin-top:8px"><button class="btn primary sm" onclick="abrirRecebimentoObra(${Number(x.requisicao_id)})">📦 Chegou — conferir e receber</button></div></div>`).join(''); }
   if(!c.length&&!r.length)h+=`<p class="mp">Nada pendente para você no momento.</p>`;
