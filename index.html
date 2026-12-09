@@ -3550,6 +3550,7 @@ async function processNf(force){
   if(anexosCtrl.length)ctrlEnviarAnexos(ctrlRes.id,notaId,anexosCtrl);
   toast(`Entrada em ${esc(obraName(obra))} · ${n} item(ns).`,'ok'); alerts.forEach(a=>toast('⚠ '+a,'warn'));
   if(_nfRepos){ const ctx=_nfRepos; _nfRepos=null; reposAposNota(ctx,obra,movsNota); return; }
+  reposAutoAposNota(obra,movsNota);
   if(apd){ requisicaoAplicacaoDireta({obra,itens:notaItens,numero,forn,aplic:apd.aplic,os:apd.os}); return; }
   go('produtos');
 }
@@ -6799,6 +6800,7 @@ async function drawReposicao(){ const box=$('#comprasBody'); if(!box)return;
   if(!box.querySelector('#reposWrap'))box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
   await loadReposAbertas();
   if(!_reposErro&&_reposRecebOk!==true){ const t=await sb.from('reposicoes_recebimentos').select('id',{head:true,count:'exact'}).limit(1); _reposRecebOk=!t.error; }
+  if(!_reposErro&&_reposRecebOk)await reposAutoVincular(); /* notas já lançadas e ainda sem vínculo abatem a solicitação sozinhas */
   const hist=_reposErro?{data:[]}:await sb.from('reposicoes_estoque').select('*').neq('status','solicitada').order('finalizado_em',{ascending:false,nullsFirst:false}).limit(30);
   const cpRes=await sb.from('compras_pendentes').select('code,requisicao_id,status,numero_solicitacao_sienge').in('status',['pendente','solicitada']);
   if(activeTab!=='compras'||_comprasAba!=='reposicao'||!$('#comprasBody'))return;
@@ -6906,7 +6908,7 @@ async function reposSalvar(sel){ const sienge=($('#rpSienge').value||'').trim();
   }finally{ _reposSalvando=false; } }
 /* ===== Recebimento da reposição: só por nota fiscal VINCULADA à solicitação =====
    Entregue = soma das notas vinculadas (reposicoes_recebimentos, mantido pelo banco em quantidade_recebida).
-   Nota lançada direto na Entrada não abate nada até ser vinculada. */
+   Nota lançada direto na Entrada é vinculada sozinha à solicitação aberta do mesmo produto/obra (reposAutoVincular). */
 function reposUn(r){ const p=findProduct(r.code); return r.unidade||(p?p.unit:'')||''; }
 function reposPend(r){ return Math.max(Number(r.quantidade)-(Number(r.quantidade_recebida)||0),0); }
 function reposItem(gi,id){ const g=_reposGrupos[gi]; return g?{g,r:g.itens.find(x=>x.id===id)}:{}; }
@@ -6944,6 +6946,47 @@ async function reposVincularModal(gi,id){ const {g,r}=reposItem(gi,id); if(!r)re
     toast(aberta&&aberta.id===r.id?`Nota vinculada · pendente ${numf(reposPend(aberta))} ${un}.`:'Nota vinculada · item recebido por completo.','ok');
     try{ await sb.rpc('log_event',{p_acao:'reposicao_nota_vinculada',p_entidade:'reposicoes_estoque',p_entidade_id:String(r.id),p_detalhes:{sienge:g.sienge,code:r.code,notas:sel.map(m=>m.doc)}}); }catch(e){}
     await drawReposicao(); refreshTelaAtual(); }; }
+/* ===== Vínculo automático nota → solicitação de reposição =====
+   Toda entrada por nota fiscal de um produto que tem solicitação de reposição em aberto na mesma obra,
+   lançada depois da solicitação e ainda sem vínculo, abate a solicitação sozinha (não precisa mais de
+   Receber › Vincular nota já lançada). Roda após lançar a nota e ao abrir a tela de reposição (pega também
+   notas lançadas por outros caminhos). O banco valida cada vínculo e encerra o item quando chega tudo.
+   filtro: {obra, codes} limita a busca (ex.: só os itens da nota recém-lançada). Retorna quantos vínculos gravou. */
+let _reposAutoRodando=null;
+async function reposAutoVincular(filtro){
+  if(!session||!podeSolicitarRepos()||_reposRecebOk===false)return 0;
+  if(_reposAutoRodando){ try{ await _reposAutoRodando; }catch(e){} }
+  const run=(async()=>{
+    if(!_reposAbertas||filtro)await loadReposAbertas();
+    if(_reposErro||!_reposAbertas)return 0;
+    const codes=filtro&&filtro.codes?new Set(filtro.codes.map(String)):null;
+    const abertas=[..._reposAbertas.values()].filter(r=>(!filtro||!filtro.obra||String(r.obra_id)===String(filtro.obra))&&(!codes||codes.has(String(r.code))));
+    if(!abertas.length)return 0;
+    const desde=Math.min(...abertas.map(r=>new Date(r.criado_em).getTime()));
+    const obras=[...new Set(abertas.map(r=>r.obra_id))], cods=[...new Set(abertas.map(r=>String(r.code)))];
+    const {data:mv,error:e1}=await fetchAllRows(()=>sb.from('movimentos_estoque').select('id,qty,doc,nota_id,ts,obra,code').eq('tipo','entrada').in('obra',obras).in('code',cods).not('nota_id','is',null).gte('ts',desde).order('ts',{ascending:true}));
+    if(e1||!(mv||[]).length)return 0;
+    const cand=mv.filter(m=>{ const r=_reposAbertas.get(String(m.obra)+'|'+String(m.code)); return r&&Number(m.qty)>0&&Number(m.ts)>=new Date(r.criado_em).getTime(); });
+    if(!cand.length)return 0;
+    const usados=new Set();
+    for(let i=0;i<cand.length;i+=200){ const {data:lk,error:e2}=await sb.from('reposicoes_recebimentos').select('movimento_id').in('movimento_id',cand.slice(i,i+200).map(m=>String(m.id)));
+      if(e2)return 0; (lk||[]).forEach(x=>usados.add(String(x.movimento_id))); }
+    const rows=cand.filter(m=>!usados.has(String(m.id))).map(m=>{ const r=_reposAbertas.get(String(m.obra)+'|'+String(m.code));
+      return {reposicao_id:r.id,movimento_id:String(m.id),nota_id:m.nota_id,doc:m.doc||null,quantidade:Number(m.qty),criado_por_nome:'automático · '+(profile.nome||profile.email)}; });
+    if(!rows.length)return 0;
+    let ok=[]; const {error}=await sb.from('reposicoes_recebimentos').insert(rows);
+    if(!error)ok=rows;
+    else for(const x of rows){ const {error:e3}=await sb.from('reposicoes_recebimentos').insert(x); if(!e3)ok.push(x); } /* um a um: outro usuário pode ter vinculado agora, ou a solicitação já encerrou */
+    if(!ok.length)return 0;
+    const antes=new Map([..._reposAbertas.values()].map(r=>[r.id,r]));
+    await loadReposAbertas();
+    [...new Set(ok.map(x=>x.reposicao_id))].forEach(id=>{ const r=antes.get(id); if(!r)return; const ab=[..._reposAbertas.values()].find(x=>x.id===id);
+      const docs=[...new Set(ok.filter(x=>x.reposicao_id===id).map(x=>x.doc||'NF'))].join(', ');
+      toast(`🔗 ${esc(docs)} vinculada automaticamente à solicitação Sienge ${esc(r.numero_solicitacao_sienge)} · ${esc(r.descricao||r.code)}`+(ab?` — pendente ${numf(reposPend(ab))} ${esc(reposUn(ab))}.`:' — item recebido por completo.'),ab?'warn':'ok'); });
+    try{ await sb.rpc('log_event',{p_acao:'reposicao_nota_vinculada_auto',p_entidade:'reposicoes_estoque',p_entidade_id:null,p_detalhes:{itens:ok.map(x=>({id:x.reposicao_id,doc:x.doc,qtd:x.quantidade}))}}); }catch(e){}
+    return ok.length; })();
+  _reposAutoRodando=run;
+  try{ return await run; }catch(e){ return 0; }finally{ if(_reposAutoRodando===run)_reposAutoRodando=null; } }
 function reposAtualizarRv(){ const n=document.querySelectorAll('.rvChk:checked').length; const b=$('#rvOk'); if(b){ b.disabled=!n; b.textContent=n?'Vincular ('+n+')':'Vincular'; } }
 /* Encerrar parcial: grava o que não foi entregue e o motivo */
 function reposEncerrarModal(gi,id){ const {g,r}=reposItem(gi,id); if(!r)return; const un=esc(reposUn(r)); const pen=reposPend(r);
@@ -6987,7 +7030,14 @@ async function reposAposNota(ctx,obraNota,movs){
       } }
     if(fora.length)toast(`${fora.length} item(ns) da solicitação não estavam na nota e continuam pendentes.`,'warn');
   }catch(e){ toast('Nota lançada, mas houve um erro ao vincular à solicitação: '+esc(e.message||String(e)),'err'); }
-  abrir(); }
+  abrir(); reposAutoAposNota(obraNota,movs); }
+/* Depois de qualquer entrada por nota: itens da nota com solicitação de reposição aberta são vinculados sozinhos */
+async function reposAutoAposNota(obra,movs){ try{
+  const codes=[...new Set((movs||[]).filter(m=>Number(m.qty)>0).map(m=>String(m.code)))]; if(!codes.length||!podeSolicitarRepos())return;
+  await aguardarMovs();
+  const n=await reposAutoVincular({obra,codes});
+  if(n&&activeTab==='compras'&&_comprasAba==='reposicao')drawReposicao(); if(n)refreshTelaAtual();
+}catch(e){} }
 function reposCancelar(id){ const r=_reposAbertas&&[..._reposAbertas.values()].find(x=>x.id===id); if(!r)return;
   if(Number(r.quantidade_recebida)>0){ toast('Este item já tem nota vinculada — use Receber › Encerrar com saldo não entregue.','err'); return; }
   modal(`<h3>Cancelar solicitação de reposição</h3><p class="mp">${esc(r.descricao||'')} · ${numf(r.quantidade)} · Sienge ${esc(r.numero_solicitacao_sienge)}</p>
