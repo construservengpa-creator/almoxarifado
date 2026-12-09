@@ -2962,9 +2962,9 @@ function renderEmpresas(){
   if(!state.empresas)state.empresas=[];
   let html=`<div class="panel"><h3>🏢 Empresas</h3><p class="desc">Razão social, CNPJ e endereço — usados no cabeçalho de emitente/destinatário das etiquetas de volume e no controle de mútuo. Vincule cada obra a uma empresa no cadastro de Obras.</p></div>`;
   if(!state.empresas.length){ html+=`<div class="tbl-wrap"><div class="empty"><div class="ico">🏢</div>Nenhuma empresa cadastrada.<br><button class="btn primary" onclick="empresaModal()">+ Cadastrar primeira empresa</button></div></div>`; $('#view').innerHTML=html; return; }
-  html+=`<div class="tbl-wrap"><table><thead><tr><th>Razão social</th><th>CNPJ</th><th>Endereço</th><th class="num">Obras vinculadas</th><th></th></tr></thead><tbody>`;
+  html+=`<div class="tbl-wrap"><table><thead><tr><th>Razão social</th><th>CNPJ</th><th>Endereço</th><th>IBS/CBS</th><th class="num">Obras vinculadas</th><th></th></tr></thead><tbody>`;
   state.empresas.forEach(e=>{ const nObras=state.obras.filter(o=>o.empresaId===e.id).length;
-    html+=`<tr><td><b>${esc(e.razaoSocial)}</b></td><td class="mono">${esc(e.cnpj||'—')}</td><td class="muted" style="font-size:12.5px">${esc(e.endereco||'—')}</td><td class="num">${nObras}</td>
+    html+=`<tr><td><b>${esc(e.razaoSocial)}</b></td><td class="mono">${esc(e.cnpj||'—')}</td><td class="muted" style="font-size:12.5px">${esc(e.endereco||'—')}</td><td style="font-size:12px">${e.ibsCbsCusto?'<span class="pill high">no custo</span>':'<span class="pill good">crédito</span>'}</td><td class="num">${nObras}</td>
     <td class="num" style="white-space:nowrap"><button class="btn ghost sm" onclick="empresaModal('${e.id}')">✎</button> <button class="btn danger sm" onclick="delEmpresa('${e.id}')">✕</button></td></tr>`; });
   html+=`</tbody></table></div>`;
   $('#view').innerHTML=html;
@@ -2974,14 +2974,17 @@ function empresaModal(id){ const e=id?state.empresas.find(x=>x.id===id):null;
     <div class="field"><label>Razão social</label><input id="emRazao" value="${e?esc(e.razaoSocial):''}" placeholder="Ex.: Construtora Exemplo Ltda"></div>
     <div class="field"><label>CNPJ</label><input id="emCnpj" value="${e?esc(e.cnpj||''):''}" placeholder="00.000.000/0000-00"></div>
     <div class="field"><label>Endereço completo</label><textarea id="emEndereco" rows="2" placeholder="Rua, número, bairro, cidade/UF, CEP">${e?esc(e.endereco||''):''}</textarea></div>
+    <div class="field"><label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font-weight:500"><input type="checkbox" id="emIbsCbs" style="width:auto;margin-top:3px" ${e&&e.ibsCbsCusto?'checked':''}>
+      <span>IBS/CBS entram no custo do material (empresa <b>sem crédito</b> de IBS/CBS — ex.: Simples Nacional sem opção pelo regime regular)</span></label>
+      <div class="muted" style="font-size:11.5px;margin-top:4px">Desmarcado (padrão): o IBS e a CBS das notas desta empresa são registrados, mas ficam fora do custo, pois viram crédito (LC 214/2025). Vale para notas emitidas a partir de 01/01/2027; confirme o regime com a contabilidade.</div></div>
     <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="saveEmpresa('${id||''}')">Salvar</button></div>`);
 }
 function saveEmpresa(id){ const razaoSocial=$('#emRazao').value.trim(); if(!razaoSocial){toast('Informe a razão social.','err');return;}
-  const cnpj=$('#emCnpj').value.trim(); const endereco=$('#emEndereco').value.trim();
+  const cnpj=$('#emCnpj').value.trim(); const endereco=$('#emEndereco').value.trim(); const ibsCbsCusto=!!($('#emIbsCbs')&&$('#emIbsCbs').checked);
   if(!state.empresas)state.empresas=[];
-  if(id){ const e=state.empresas.find(x=>x.id===id); e.razaoSocial=razaoSocial; e.cnpj=cnpj; e.endereco=endereco;
+  if(id){ const e=state.empresas.find(x=>x.id===id); e.razaoSocial=razaoSocial; e.cnpj=cnpj; e.endereco=endereco; e.ibsCbsCusto=ibsCbsCusto;
     state.obras.filter(o=>o.empresaId===id).forEach(o=>o.empresa=razaoSocial);
-  } else { state.empresas.push({id:uid(),razaoSocial,cnpj,endereco}); }
+  } else { state.empresas.push({id:uid(),razaoSocial,cnpj,endereco,ibsCbsCusto}); }
   save(); closeModal(); renderEmpresas(); toast('Empresa salva.','ok'); }
 function delEmpresa(id){ const nObras=state.obras.filter(o=>o.empresaId===id).length;
   if(nObras>0){ toast('Existem obras vinculadas a essa empresa. Desvincule antes de excluir.','err'); return; }
@@ -3234,6 +3237,7 @@ function notaDetalhe(id){ const n=state.notas.find(x=>x.id===id); if(!n)return;
     return `<tr><td class="mono">${esc(it.code)}</td><td>${esc(it.desc)}
       ${it.xmlDesc?`<div class="refline">NF: ${esc(it.xmlCod||'')} · ${esc(it.xmlDesc)}${it.xmlQty!=null?` · ${numf(it.xmlQty)} ${esc(it.xmlUnit||'')}`:''}${it.fator&&it.fator!==1?` · fator ${numf(it.fator)}`:''}</div>`:''}
       ${it.ncm||it.cst||ex.length?`<div class="refline">${[it.ncm?'NCM '+esc(it.ncm):'',it.cst?'CST '+esc(it.cst):'',...ex.map(e=>(e.neg?'− ':'+ ')+e.l.toLowerCase()+' '+money(e.v))].filter(Boolean).join(' · ')}${ex.length?' (no custo)':''}</div>`:''}
+      ${it.ibsCbs&&!(it.ibs||it.cbs)?`<div class="refline">${esc(ibsCbsTxt(it.ibsCbs))} (crédito — fora do custo)</div>`:''}
       ${it.lotes&&it.lotes.length?`<div class="refline">Lotes: ${esc(lotesTxt(it.lotes,it.unit))}</div>`:''}
       ${comp.length?`<div class="refline">${comp.join(' · ')}</div>`:''}</td>
       <td class="num">${numf(it.qty)} ${esc(it.unit||'')}</td><td class="num">${money(it.custo)}</td><td class="num">${money(it.qty*it.custo)}</td></tr>`; }).join('');
@@ -3246,6 +3250,7 @@ function notaDetalhe(id){ const n=state.notas.find(x=>x.id===id); if(!n)return;
     ${campo('Emissão',dt(n.dataEmissao))}
     ${campo('Obra (estoque)',esc(obraName(n.obra)))}
     ${campo('Valor da NF',money(n.valorNF>0?n.valorNF:(n.valor||0)-(n.freteCteValor||0)),true)}
+    ${n.ibsCbs&&(n.ibsCbs.vIBS||n.ibsCbs.vCBS)?campo('IBS / CBS da nota',money(n.ibsCbs.vIBS||0)+' / '+money(n.ibsCbs.vCBS||0)+(n.ibsCbs.noCusto?' · no custo':' · crédito'),true):''}
     ${campo('Total de entrada',money(n.valor||0),true)}
   </div>
   <div class="nfd-s">Emitente e destinatário</div>
@@ -3329,7 +3334,7 @@ function importXml(content){
     const emitCnpjX=emit?txt(emit,'CNPJ')||txt(emit,'CPF'):'';
     let add=0, auto=0;
     nfItems=nfItems.filter(i=>!i.reposPre); /* o XML substitui os itens pré-carregados da solicitação */
-    const itensX=nfeItensCusto(doc); const acresTotal=itensX.reduce((t,x)=>t+x.acres,0);
+    const itensX=nfeItensCusto(doc,$('#nfObra')?$('#nfObra').value:null); const acresTotal=itensX.reduce((t,x)=>t+x.acres,0);
     itensX.forEach(x=>{ const {cProd,cEAN,qty,custo,custoNF,ex,xProd,uCom,ncm,cst,rastro}=x; const eanOk=!!cEAN;
       const code=eanOk?cEAN:(cProd||genCode());
       const it={code, desc:xProd, unit:uCom, qty, custo, preco:0,
@@ -3341,7 +3346,7 @@ function importXml(content){
     const emitCnpj=emit?txt(emit,'CNPJ'):''; if(emitCnpj&&$('#nfCnpjEmit'))$('#nfCnpjEmit').value=emitCnpj;
     { const dest=tagsOf(doc,'dest')[0];
       const tot=tagsOf(doc,'ICMSTot')[0]; const vNF=tot?parseFloat(txt(tot,'vNF'))||0:0;
-      _nfXmlExtra={chave:nfeChave(doc),dest:dest?txt(dest,'xNome'):'',vNF}; }
+      _nfXmlExtra={chave:nfeChave(doc),dest:dest?txt(dest,'xNome'):'',vNF,ibsCbs:nfeIbsCbsTot(doc)}; }
     ctrlPreencherDoXml(doc);
     const dest=tagsOf(doc,'dest')[0]; const destDoc=dest?(txt(dest,'CNPJ')||txt(dest,'CPF')):''; if(destDoc&&$('#nfCnpjTom'))$('#nfCnpjTom').value=destDoc;
     if($('#xmlText'))$('#xmlText').value='';
@@ -3351,7 +3356,8 @@ function importXml(content){
 /* Itens da NF-e com o custo de entrada = valor unitário da NF + frete, seguro, outras despesas, IPI e ICMS-ST do item − desconto.
    Frete/seguro/outras/desconto: usa o valor de cada item quando o emitente já rateou; senão rateia o total da nota
    (ICMSTot) proporcionalmente ao valor dos produtos. IPI e ICMS-ST (+ FCP-ST) vêm sempre por item. */
-function nfeItensCusto(doc){
+function nfeItensCusto(doc,obraId){
+  const noCusto=ibsCbsNoCustoDoc(doc,obraId);
   const detsP=[...tagsOf(doc,'det')].map(det=>({det,prod:tagsOf(det,'prod')[0]})).filter(d=>d.prod);
   const vProdOf=d=>parseFloat(txt(d.prod,'vProd'))||0; const somaVProd=detsP.reduce((t,d)=>t+vProdOf(d),0);
   const totX=tagsOf(doc,'ICMSTot')[0];
@@ -3368,12 +3374,48 @@ function nfeItensCusto(doc){
     const ipiG=tagsOf(det,'IPI')[0]; const ipi=ipiG?parseFloat(txt(ipiG,'vIPI'))||0:0;
     const st=(parseFloat(txt(det,'vICMSST'))||0)+(parseFloat(txt(det,'vFCPST'))||0);
     const ex={frete:rat.frete[di]||0,seg:rat.seg[di]||0,outro:rat.outro[di]||0,ipi,st,descto:rat.descto[di]||0};
-    const acres=ex.frete+ex.seg+ex.outro+ex.ipi+ex.st-ex.descto;
+    const trib=nfeIbsCbsItem(det); if(trib){ ex.ibsCbs=trib; if(noCusto){ ex.ibs=trib.vIBS; ex.cbs=trib.vCBS; } }
+    const acres=ex.frete+ex.seg+ex.outro+ex.ipi+ex.st+(ex.ibs||0)+(ex.cbs||0)-ex.descto;
     const custo=acres&&qty>0?Math.max(0,+(custoNF+acres/qty).toFixed(6)):custoNF;
     return {cProd,cEAN,qty,custoNF,custo,ex,acres,rastro:nfeRastro(prod),xProd:txt(prod,'xProd'),uCom:(txt(prod,'uCom')||'UN').toUpperCase(),ncm:onlyDigits(txt(prod,'NCM')),cst:cstIcmsDoDet(det)}; }); }
+/* ===== IBS e CBS (Reforma Tributária — LC 214/2025, leiaute NF-e da NT 2025.002) =====
+   Tributos "por fora": vêm no grupo IBSCBS de cada item e no IBSCBSTot da nota, fora do valor do produto.
+   Sempre são registrados (item e nota). Só entram no custo do material quando a empresa tomadora está marcada
+   em Cadastros › Empresas como "sem crédito de IBS/CBS" e a nota é emitida a partir de 01/01/2027
+   (2026 é ano de teste: o destaque é compensado com PIS/COFINS e nunca vira custo).
+   Regra contábil (CPC 16): tributo recuperável não compõe o custo de aquisição; o não recuperável compõe. */
+const IBSCBS_INICIO_CUSTO='2027-01-01';
+const _num=v=>{ const n=parseFloat(v); return isFinite(n)?n:0; };
+function nfeIbsCbsItem(det){ const g=tagsOf(det,'IBSCBS')[0]; if(!g)return null;
+  const mono=tagsOf(g,'gIBSCBSMono')[0];
+  const r={cst:txt(g,'CST'),cClassTrib:txt(g,'cClassTrib'),vBC:_num(txt(g,'vBC')),
+    pIBSUF:_num(txt(g,'pIBSUF')),vIBSUF:_num(txt(g,'vIBSUF')),pIBSMun:_num(txt(g,'pIBSMun')),vIBSMun:_num(txt(g,'vIBSMun')),
+    pCBS:_num(txt(g,'pCBS')),vCBS:_num(txt(g,'vCBS'))};
+  r.vIBS=_num(txt(g,'vIBS'))||+(r.vIBSUF+r.vIBSMun).toFixed(2);
+  if(mono){ /* combustíveis (monofásico): valores por quantidade */
+    r.mono=true; r.vIBS=r.vIBS||_num(txt(mono,'vTotIBSMonoItem')); r.vCBS=r.vCBS||_num(txt(mono,'vTotCBSMonoItem')); }
+  r.vIBS=+r.vIBS.toFixed(2); r.vCBS=+r.vCBS.toFixed(2);
+  return (r.vIBS||r.vCBS||r.cst||r.cClassTrib)?r:null; }
+function nfeIbsCbsTot(doc){ const t=tagsOf(doc,'IBSCBSTot')[0]; const tot=tagsOf(doc,'total')[0]; if(!t)return null;
+  const gI=tagsOf(t,'gIBS')[0], gC=tagsOf(t,'gCBS')[0];
+  return {vBC:_num(txt(t,'vBCIBSCBS')),vIBS:_num(gI?txt(gI,'vIBS'):txt(t,'vIBS')),vCBS:_num(gC?txt(gC,'vCBS'):txt(t,'vCBS')),vNFTot:tot?_num(txt(tot,'vNFTot')):0}; }
+/* Empresa tomadora da nota: pelo CNPJ (raiz) do destinatário; sem cadastro, pela empresa da obra de destino */
+function empresaDaNota(cnpjTom,obraId){ const d=onlyDigits(cnpjTom), raiz=d.slice(0,8);
+  const es=state.empresas||[];
+  let e=d?es.find(x=>onlyDigits(x.cnpj)===d)||(raiz.length===8?es.find(x=>onlyDigits(x.cnpj).slice(0,8)===raiz):null):null;
+  if(!e&&obraId){ const o=state.obras.find(x=>x.id===obraId); if(o&&o.empresaId)e=es.find(x=>x.id===o.empresaId)||null; }
+  return e||null; }
+function ibsCbsNoCusto(cnpjTom,dataEmissao,obraId){ if(!dataEmissao||String(dataEmissao).slice(0,10)<IBSCBS_INICIO_CUSTO)return false;
+  const e=empresaDaNota(cnpjTom,obraId); return !!(e&&e.ibsCbsCusto); }
+function ibsCbsNoCustoDoc(doc,obraId){ const ide=tagsOf(doc,'ide')[0]; const dh=ide?(txt(ide,'dhEmi')||txt(ide,'dEmi')):'';
+  const dest=tagsOf(doc,'dest')[0]; return ibsCbsNoCusto(dest?(txt(dest,'CNPJ')||txt(dest,'CPF')):'',dh,obraId); }
+/* Texto curto do IBS/CBS registrado (fora do custo) para as telas de nota e de composição do custo */
+function ibsCbsTxt(t){ if(!t)return ''; const pc=v=>numf(v)+'%';
+  return [t.vIBS?'IBS '+money(t.vIBS)+(t.pIBSUF||t.pIBSMun?' ('+[t.pIBSUF?'UF '+pc(t.pIBSUF):'',t.pIBSMun?'mun. '+pc(t.pIBSMun):''].filter(Boolean).join(' + ')+')':''):'',
+    t.vCBS?'CBS '+money(t.vCBS)+(t.pCBS?' ('+pc(t.pCBS)+')':''):'',t.cst?'CST '+t.cst:'',t.cClassTrib?'cClassTrib '+t.cClassTrib:''].filter(Boolean).join(' · '); }
 function nfeChave(doc){ const inf=tagsOf(doc,'infNFe')[0]; const ch=onlyDigits((inf&&inf.getAttribute('Id'))||txt(doc,'chNFe')||''); return ch.length===44?ch:''; }
 /* Valores da NF-e que compõem o custo de entrada além do valor unitário (em R$ do item; desconto subtrai) */
-const NF_EXTRAS=[['frete','Frete'],['cte','Frete CT-e'],['seg','Seguro'],['outro','Outras despesas'],['ipi','IPI'],['st','ICMS-ST'],['descto','Desconto']];
+const NF_EXTRAS=[['frete','Frete'],['cte','Frete CT-e'],['seg','Seguro'],['outro','Outras despesas'],['ipi','IPI'],['st','ICMS-ST'],['ibs','IBS'],['cbs','CBS'],['descto','Desconto']];
 function nfExtrasLista(o){ return NF_EXTRAS.filter(([k])=>Number(o&&o[k])>0).map(([k,l])=>({k,l,v:Number(o[k]),neg:k==='descto'})); }
 /* Custo médio ponderado de uma entrada: base = saldo total do produto (todas as obras); saldo negativo conta como zero,
    para não distorcer a média. Devolve o saldo/custo usados e o novo custo médio. */
@@ -3405,7 +3447,7 @@ function autoVincular(it){ const x=it.xml;
   it.link=null; }
 const VINC_ORIG={memoria:'vínculo salvo',ean:'mesmo EAN',codigo:'mesmo código',manual:'manual'};
 function vincCellHTML(it,i){ const x=it.xml;
-  const orig=`<div class="refline">NF: <span class="mono">${esc(x.cProd||'—')}</span> · ${esc(x.xProd)} · ${numf(x.qty)} ${esc(x.uCom)} × ${money(x.custoNF!=null?x.custoNF:x.custo)}${nfExtrasLista(x).map(e=>` ${e.neg?'−':'+'} ${e.l.toLowerCase()} ${money(e.v)}`).join('')}${x.ncm?` · NCM <span class="mono">${esc(x.ncm)}</span>`:''}${x.cst?` · CST <span class="mono">${esc(x.cst)}</span>`:''}</div>`;
+  const orig=`<div class="refline">NF: <span class="mono">${esc(x.cProd||'—')}</span> · ${esc(x.xProd)} · ${numf(x.qty)} ${esc(x.uCom)} × ${money(x.custoNF!=null?x.custoNF:x.custo)}${nfExtrasLista(x).map(e=>` ${e.neg?'−':'+'} ${e.l.toLowerCase()} ${money(e.v)}`).join('')}${x.ncm?` · NCM <span class="mono">${esc(x.ncm)}</span>`:''}${x.cst?` · CST <span class="mono">${esc(x.cst)}</span>`:''}</div>${x.ibsCbs&&!(x.ibs||x.cbs)?`<div class="refline">${esc(ibsCbsTxt(x.ibsCbs))} (crédito — fora do custo)</div>`:''}`;
   if(it.link){ return orig+`<div style="margin-top:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="pill good" style="font-size:10px">🔗 vinculado · ${VINC_ORIG[it.origem]||'manual'}</span>${it.fator!==1?`<span class="pill tr" style="font-size:10px">1 ${esc(x.uCom)} = ${numf(it.fator)} ${esc(it.unit)}</span>`:''}<button class="btn ghost sm" style="padding:2px 8px;font-size:11px" onclick="vincModal(${i})">Alterar</button></div>`; }
   const sug=sugestoesVinc(it,1)[0];
   return orig+`<div style="margin-top:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="pill high" style="font-size:10px">+ será cadastrado como novo</span><button class="btn dark sm" style="padding:2px 8px;font-size:11px" onclick="vincModal(${i})">🔗 Vincular a insumo existente</button>${sug?`<span class="muted" style="font-size:11px">sugestão: ${esc(sug.p.desc)}</span>`:''}</div>`; }
@@ -3488,6 +3530,13 @@ function drawNfItems(){ const b=$('#nfBody'); if(!b)return;
   let tot=0; b.innerHTML=nfItems.map((it,i)=>{const t=(it.qty||0)*(it.custo||0);tot+=t;const ex=it.code&&findProduct(it.code);
     return `<tr><td class="mono">${it.code?esc(it.code):'<span class="muted">auto</span>'}${it.xml?'':(ex?' <span class="pill good" style="font-size:9px">existe</span>':'')}</td><td>${esc(it.desc)}${it.reposPre?' <span class="pill solicitada" style="font-size:9px">da solicitação</span>':''}${it.xml?vincCellHTML(it,i):''}${nfLoteCellHTML(it,i)}</td><td class="num"><input class="inline-edit" type="number" step="any" min="0" value="${it.qty}" oninput="setNfQty(${i},this.value)"></td><td class="num"><input class="inline-edit" type="number" step="any" min="0" value="${it.custo}" oninput="setNfCusto(${i},this.value)"></td><td class="num" id="nft_${i}">${money(t)}</td><td class="num"><button class="btn danger sm" onclick="rmNfItem(${i})">✕</button></td></tr>`;}).join('');
   $('#nfTotal').textContent=money(tot); drawVincResumo(); nfCteInfo(); }
+/* Confere, com o tomador, a data e a obra finais da tela, se o IBS/CBS do XML entra no custo; acerta o custo do item
+   (soma ou tira o IBS+CBS por unidade) quando a decisão mudou desde a leitura do XML. */
+function nfAjustarIbsCbs(cnpjTom,dataEmissao,obra){ const quer=ibsCbsNoCusto(cnpjTom,dataEmissao,obra);
+  nfItems.forEach(it=>{ const x=it.xml, t=x&&x.ibsCbs; if(!t||!(it.qty>0))return;
+    const tem=(x.ibs||0)+(x.cbs||0)>0; if(quer===tem)return; const v=(t.vIBS||0)+(t.vCBS||0); if(!v)return;
+    it.custo=Math.max(0,+((it.custo||0)+(quer?v:-v)/it.qty).toFixed(6));
+    if(quer){ x.ibs=t.vIBS; x.cbs=t.vCBS; } else { x.ibs=0; x.cbs=0; } }); }
 function setNfQty(i,v){ const it=nfItems[i]; if(it){ it.qty=parseFloat(v)||0; if(it.lotes&&it.lotes.length===1)it.lotes[0].qty=it.qty; } refreshNfTotals(); }
 function setNfCusto(i,v){ if(nfItems[i])nfItems[i].custo=parseFloat(v)||0; refreshNfTotals(); }
 function refreshNfTotals(){ let tot=0; nfItems.forEach((it,i)=>{const t=(it.qty||0)*(it.custo||0);tot+=t;const c=$('#nft_'+i);if(c)c.textContent=money(t);}); if($('#nfTotal'))$('#nfTotal').textContent=money(tot); }
@@ -3503,6 +3552,7 @@ async function processNf(force){
   { const sem=nfItems.filter(it=>!(Number(it.custo)>0)); if(sem.length){ toast('Entrada bloqueada: '+sem.length+' item(ns) sem valor (custo R$ 0,00) — '+sem.slice(0,5).map(it=>esc(it.desc||it.code||'')).join(', ')+(sem.length>5?'…':'')+'. Informe o custo unitário de cada item.','err'); return; } }
   const obra=$('#nfObra').value; const numero=$('#nfNum').value.trim(); const forn=$('#nfForn').value.trim(); const dataEmissao=$('#nfData').value||'';
   const cnpjTom=$('#nfCnpjTom')?$('#nfCnpjTom').value.trim():''; const cnpjEmit=$('#nfCnpjEmit')?$('#nfCnpjEmit').value.trim():'';
+  nfAjustarIbsCbs(cnpjTom,dataEmissao,obra);
   const totalCheck=nfItems.reduce((s,it)=>s+it.qty*it.custo,0);
   const dup=state.notas.find(n=>n.numero===numero && (n.forn||'')===forn && (n.cnpjTomador||'')===cnpjTom && (n.dataEmissao||'')===dataEmissao && Math.abs((n.valor||0)-(n.freteCteValor||0)-totalCheck)<0.01);
   if(dup && !force){ modal(`<h3>⚠ Possível nota duplicada</h3><p class="mp">Já existe uma nota com <b>mesmo número, fornecedor, CNPJ do tomador, data de emissão e valor</b> (lançada em ${fmtDate(dup.ts)}, obra ${esc(obraName(dup.obra))}). Lançar mesmo assim?</p><div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn danger" onclick="closeModal();processNf(true)">Lançar assim mesmo</button></div>`); return; }
@@ -3538,14 +3588,14 @@ async function processNf(force){
     const ltIn=lotesAtivos()&&it.lotes&&it.lotes.length?it.lotes:null;
     if(ltIn&&!p.controlaLote&&ltIn.some(l=>l.validade))p.controlaLote=true; /* recebeu com validade: passa a controlar lote */
     const lt=addSaldo(obra,p.code,it.qty,ltIn); total+=it.qty*it.custo;
-    notaItens.push(Object.assign({code:p.code,desc:p.desc,qty:it.qty,custo:it.custo,unit:p.unit},lt?{lotes:lt}:{}, it.xml?{xmlCod:it.xml.cProd,xmlDesc:it.xml.xProd,xmlUnit:it.xml.uCom,xmlQty:it.xml.qty,fator:it.fator||1,ncm:it.xml.ncm||'',cst:it.xml.cst||'',frete:it.xml.frete||0,seg:it.xml.seg||0,outro:it.xml.outro||0,ipi:it.xml.ipi||0,st:it.xml.st||0,descto:it.xml.descto||0,custoNF:+((it.xml.custoNF!=null?it.xml.custoNF:it.xml.custo)/(it.fator||1)).toFixed(6)}:{},
+    notaItens.push(Object.assign({code:p.code,desc:p.desc,qty:it.qty,custo:it.custo,unit:p.unit},lt?{lotes:lt}:{}, it.xml&&it.xml.ibsCbs?{ibsCbs:it.xml.ibsCbs}:{}, it.xml?{xmlCod:it.xml.cProd,xmlDesc:it.xml.xProd,xmlUnit:it.xml.uCom,xmlQty:it.xml.qty,fator:it.fator||1,ncm:it.xml.ncm||'',cst:it.xml.cst||'',frete:it.xml.frete||0,seg:it.xml.seg||0,outro:it.xml.outro||0,ipi:it.xml.ipi||0,st:it.xml.st||0,ibs:it.xml.ibs||0,cbs:it.xml.cbs||0,descto:it.xml.descto||0,custoNF:+((it.xml.custoNF!=null?it.xml.custoNF:it.xml.custo)/(it.fator||1)).toFixed(6)}:{},
       cteIt>0?{cte:cteIt}:{},{qAnt,custoAnt,custoMedio:p.custo||0})); /* composição do custo: saldo e custo médio antes da entrada e o custo médio resultante */
     movsNota.push(pushMov({id:uid(),ts,tipo:'entrada',obra,notaId,code:p.code,desc:p.desc,qty:it.qty,valorUnit:it.custo,valorTotal:it.qty*it.custo,doc,saldo:saldoContabilOf(obra,p.code),lotes:lt||undefined}));
     { const Lm=limDe(p,obra); if(!Lm.off&&Lm.max>0&&saldoContabilOf(obra,p.code)>Lm.max)alerts.push(`${p.desc}: ${numf(saldoContabilOf(obra,p.code))} acima do máximo`); }
   });
   const ctrl=Object.assign({},ctrlNf,{controleId:ctrlRes.id,enviadoEm:Date.now()}); const anexosCtrl=ctrlLerAnexos('nf'); const totCte=cteRat.reduce((a,b)=>a+(b||0),0);
   if(ctrl.obraId){ if(!state.obraControleMap)state.obraControleMap={}; state.obraControleMap[obra]=ctrl.obraId; } /* lembra a obra do Controle para esta obra do estoque */
-  state.notas.unshift(Object.assign({id:notaId,numero,forn,dataEmissao,cnpjTomador:cnpjTom,cnpjEmit,obra,valor:total,itens:notaItens,ts,controle:ctrl},session?{porId:session.user.id,porNome:(profile&&(profile.nome||profile.email))||''}:{},totCte>0?{freteCteValor:+totCte.toFixed(2)}:{},xmlExtra.chave?{chave:xmlExtra.chave}:{},xmlExtra.dest?{destinatario:xmlExtra.dest}:{},xmlExtra.vNF>0?{valorNF:xmlExtra.vNF}:{}));
+  state.notas.unshift(Object.assign({id:notaId,numero,forn,dataEmissao,cnpjTomador:cnpjTom,cnpjEmit,obra,valor:total,itens:notaItens,ts,controle:ctrl},session?{porId:session.user.id,porNome:(profile&&(profile.nome||profile.email))||''}:{},totCte>0?{freteCteValor:+totCte.toFixed(2)}:{},xmlExtra.chave?{chave:xmlExtra.chave}:{},xmlExtra.dest?{destinatario:xmlExtra.dest}:{},xmlExtra.vNF>0?{valorNF:xmlExtra.vNF}:{},xmlExtra.ibsCbs?{ibsCbs:Object.assign({},xmlExtra.ibsCbs,{noCusto:notaItens.some(i=>i.ibs>0||i.cbs>0)})}:{}));
   save('Entrada NF '+numero+' em '+obraName(obra)); const n=nfItems.length; nfItems=[];
   if(anexosCtrl.length)ctrlEnviarAnexos(ctrlRes.id,notaId,anexosCtrl);
   toast(`Entrada em ${esc(obraName(obra))} · ${n} item(ns).`,'ok'); alerts.forEach(a=>toast('⚠ '+a,'warn'));
@@ -3900,7 +3950,7 @@ function composicaoCustoHTML(p){ const u=esc(p.unit||'UN');
       <span>Valor unitário na NF</span><span class="mono" style="text-align:right">${money(un(i0))}</span>
       ${nfExtrasLista(i0).map(e=>`<span>${e.neg?'−':'+'} ${e.l} (${money(e.v)} ÷ ${numf(q0)} ${u})</span><span class="mono" style="text-align:right">${e.neg?'−':''}${money(e.v/q0)}</span>`).join('')||`<span class="muted">Sem frete, impostos ou despesas adicionais na nota</span><span></span>`}
       <span style="border-top:1px solid #e4dfd4;font-weight:700">= Custo unitário de entrada</span><span class="mono" style="text-align:right;border-top:1px solid #e4dfd4;font-weight:700">${money(i0.custo||0)}</span>
-    </div>`;
+    </div>${i0.ibsCbs&&!(i0.ibs||i0.cbs)?`<div class="muted" style="font-size:12px;margin-top:6px">IBS/CBS destacados na nota: ${esc(ibsCbsTxt(i0.ibsCbs))} — crédito da empresa, não entram no custo.</div>`:''}`;
   if(i0.qAnt!=null){ const q=i0.qAnt;
     det+=`<div style="margin-top:10px;padding-top:8px;border-top:1px dashed #e4dfd4">
       <div><b>Custo médio ponderado</b> = (saldo anterior × custo anterior + qtd. entrada × custo de entrada) ÷ (saldo anterior + qtd. entrada)</div>
@@ -3909,7 +3959,7 @@ function composicaoCustoHTML(p){ const u=esc(p.unit||'UN');
   else det+=`<div class="muted" style="font-size:12px;margin-top:8px">O cálculo do custo médio desta entrada não foi guardado (nota lançada antes desse registro ou com XML reprocessado). Use "Recalcular custo médio deste produto" abaixo.</div>`;
   det+=`</div>`;
   const linhas=ents.slice(0,15).map(({n,it})=>`<tr><td style="white-space:nowrap">${dt(n)}</td><td><span class="mono">NF ${esc(n.numero)}</span><div class="muted" style="font-size:11px">${esc(n.forn||'—')}${it.ncm?' · NCM '+esc(it.ncm):''}${it.cst?' · CST '+esc(it.cst):''}</div></td><td class="num">${numf(it.qty)}</td><td class="num">${money(un(it))}</td><td class="num">${acr(it)?money(acr(it)/(it.qty||1)):'—'}</td><td class="num"><b>${money(it.custo||0)}</b></td><td class="num">${it.custoMedio!=null?money(it.custoMedio):'—'}</td></tr>`).join('');
-  return head+det+`<div class="tbl-wrap"><table class="comp-custo" style="font-size:12px"><thead><tr><th>Data</th><th>Nota</th><th class="num">Qtd (${u})</th><th class="num">Un. NF</th><th class="num" title="Frete, seguro, outras despesas, IPI e ICMS-ST, menos desconto, por unidade">Acrésc. un.</th><th class="num">Custo entrada</th><th class="num">Custo médio após</th></tr></thead><tbody>${linhas}</tbody></table></div>${ents.length>15?`<p class="muted" style="font-size:11.5px;margin-top:6px">Mostrando as 15 entradas mais recentes de ${ents.length}.</p>`:''}`;
+  return head+det+`<div class="tbl-wrap"><table class="comp-custo" style="font-size:12px"><thead><tr><th>Data</th><th>Nota</th><th class="num">Qtd (${u})</th><th class="num">Un. NF</th><th class="num" title="Frete, seguro, outras despesas, IPI, ICMS-ST e IBS/CBS sem crédito, menos desconto, por unidade">Acrésc. un.</th><th class="num">Custo entrada</th><th class="num">Custo médio após</th></tr></thead><tbody>${linhas}</tbody></table></div>${ents.length>15?`<p class="muted" style="font-size:11.5px;margin-top:6px">Mostrando as 15 entradas mais recentes de ${ents.length}.</p>`:''}`;
 }
 function saveEditProduct(code){ const p=findProduct(code); if(!p)return; const d=$('#epDesc').value.trim(); if(!d){toast('Descrição obrigatória.','err');return;}
   if($('#epFab')){ const fl=fabNormalizar($('#epFab').value); const cf=fabConflito(fl,code); if(cf){ toast(esc(cf.msg),'err'); return; } if(fl.some(c=>c.length<4||c.length>60)){ toast('Código de barras do fabricante inválido (de 4 a 60 caracteres).','err'); return; } p.fab=fl.join(', '); }
@@ -7686,14 +7736,14 @@ function reprocXmlLer(id,content){ const n=state.notas.find(x=>x.id===id); const
   const chave=nfeChave(doc); const ide=tagsOf(doc,'ide')[0]; const nNF=ide?onlyDigits(txt(ide,'nNF')):'';
   if(n.chave&&chave&&n.chave!==chave)return erro('Este XML é de outra nota: a chave de acesso não confere.');
   if(!n.chave&&nNF&&String(Number(nNF))!==String(Number(onlyDigits(n.numero))))return erro(`Este XML é da NF ${nNF}, não da NF ${n.numero}.`);
-  const xs=nfeItensCusto(doc); const usados=new Set();
+  const xs=nfeItensCusto(doc,n.obra); const usados=new Set();
   const plano=(n.itens||[]).map((it,ii)=>{ if(!it.xmlCod)return {ii,it,erro:'item lançado sem XML (manual)'};
     let k=xs.findIndex((x,xi)=>!usados.has(xi)&&x.cProd===it.xmlCod&&Math.abs(x.qty-(Number(it.xmlQty)||0))<1e-6);
     if(k<0)k=xs.findIndex((x,xi)=>!usados.has(xi)&&x.cProd===it.xmlCod);
     if(k<0)return {ii,it,erro:'não encontrado no XML'}; usados.add(k); const x=xs[k]; const f=Number(it.fator)||1;
     return {ii,it,x,custo:+(x.custo/f+(Number(it.cte)>0&&it.qty>0?it.cte/it.qty:0)).toFixed(6),custoNF:+(x.custoNF/f).toFixed(6)}; }); /* o frete do CT-e rateado continua no custo */
   const tot=tagsOf(doc,'ICMSTot')[0]; const vNF=tot?parseFloat(txt(tot,'vNF'))||0:0;
-  _reproc={id,plano,vNF,chave};
+  _reproc={id,plano,vNF,chave,ibsCbs:nfeIbsCbsTot(doc)};
   const ok=plano.filter(pl=>pl.x); const novoTot=(n.itens||[]).reduce((t,it,ii)=>{ const pl=plano[ii]; return t+(it.qty||0)*(pl.x?pl.custo:(it.custo||0)); },0);
   box.innerHTML=`<div class="tbl-wrap"><table style="font-size:12.5px"><thead><tr><th>Item</th><th class="num">Qtd</th><th class="num">Custo atual</th><th class="num">Novo custo</th></tr></thead><tbody>${plano.map(pl=>`<tr><td>${esc(pl.it.desc)}${pl.x?`<div class="refline">${money(pl.custoNF)} NF${nfExtrasLista(pl.x.ex).map(e=>` ${e.neg?'−':'+'} ${e.l.toLowerCase()} ${money(e.v)}`).join('')}</div>`:`<div class="refline" style="color:#b03030">${esc(pl.erro)} — mantido</div>`}</td><td class="num">${numf(pl.it.qty)} ${esc(pl.it.unit||'')}</td><td class="num">${money(pl.it.custo||0)}</td><td class="num"><b>${pl.x?money(pl.custo):'—'}</b></td></tr>`).join('')}</tbody></table></div>
     <div style="text-align:right;margin-top:8px;font-size:13px">Total dos itens: ${money(n.valor||0)} → <b>${money(novoTot)}</b>${vNF?` · valor da NF no XML: ${money(vNF)}`:''}</div>`;
@@ -7701,10 +7751,11 @@ function reprocXmlLer(id,content){ const n=state.notas.find(x=>x.id===id); const
 async function reprocXmlAplicar(){ const R=_reproc; if(!R)return; const n=state.notas.find(x=>x.id===R.id); if(!n)return;
   requireSupervisor(`Reprocessar o XML da NF ${n.numero}`,async()=>{
     const codes=new Set();
-    R.plano.forEach(pl=>{ if(!pl.x)return; const it=pl.it; Object.assign(it,{custo:pl.custo,custoNF:pl.custoNF,ncm:pl.x.ncm||it.ncm||'',cst:pl.x.cst||it.cst||''},pl.x.ex);
+    R.plano.forEach(pl=>{ if(!pl.x)return; const it=pl.it; Object.assign(it,{custo:pl.custo,custoNF:pl.custoNF,ncm:pl.x.ncm||it.ncm||'',cst:pl.x.cst||it.cst||'',ibs:0,cbs:0},pl.x.ex);
       delete it.qAnt; delete it.custoAnt; delete it.custoMedio; it.reprocessado=Date.now(); codes.add(it.code); /* o custo médio daquela época deixa de valer: o recálculo refaz */
       const p=findProduct(it.code); if(p){ if(pl.x.ncm&&!p.ncm)p.ncm=pl.x.ncm; if(pl.x.cst&&!p.cst)p.cst=pl.x.cst; } });
     n.valor=+(n.itens||[]).reduce((t,it)=>t+(it.qty||0)*(it.custo||0),0).toFixed(2); if(R.vNF>0)n.valorNF=R.vNF; if(R.chave&&!n.chave)n.chave=R.chave;
+    if(R.ibsCbs)n.ibsCbs=Object.assign({},R.ibsCbs,{noCusto:(n.itens||[]).some(i=>i.ibs>0||i.cbs>0)});
     await save('XML reprocessado: NF '+n.numero); _reproc=null;
     /* Valor das movimentações da nota (relatórios): melhor esforço — o recálculo usa o custo gravado na nota */
     try{ const {data:mv}=await sb.from('movimentos_estoque').select('id,code,qty').eq('nota_id',n.id);
