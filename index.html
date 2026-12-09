@@ -9033,7 +9033,17 @@ async function pneuRelatorioRequisicao(reqId,win){ reqId=Number(reqId); const w=
       <td>${ret.length?ret.map(x=>`<span class="mono">${esc(x.numero_fogo||'s/ nº')}</span> → ${esc(PNEU_DEST[x.destino]||x.destino||'—')}${x.destino==='estoque'?' ('+esc((PNEU_RET_ST[x.status]||[x.status])[0])+')':''}`).join('<br>'):'<i>posição vazia</i>'}</td>
       <td>${esc((PNEU_AP_ST[a.status]||[a.status])[0])}</td><td>${esc(a.informado_por_nome||'—')}<br><span class="mono" style="font-size:10px">${esc(codigos[k]||'')}</span></td></tr>`; }).join('');
   const obsLst=aps.filter(a=>a.observacao).map(a=>`<div><b class="mono">${esc(a.codigo_posicao||'')}</b> (nº ${esc(a.numero_fogo||'')}): ${esc(a.observacao)}</div>`).join('');
-  const resp=[...new Set(aps.map(a=>a.informado_por_nome).filter(Boolean))];
+  const resp=[...new Set(aps.map(a=>a.informado_por||a.informado_por_nome||'?'))];
+  /* assinatura de quem realizou a aplicação: um bloco por usuário (login individual), com as posições, data/hora gravadas pelo servidor e os códigos */
+  const assin=resp.map(u=>{ const m=aps.map((a,k)=>({a,c:codigos[k]})).filter(x=>(x.a.informado_por||x.a.informado_por_nome||'?')===u); const nome=m[0].a.informado_por_nome||'—';
+    const email=session&&session.user&&m[0].a.informado_por===session.user.id?(session.user.email||(profile&&profile.email)||''):'';
+    const t0=dt(m[0].a.aplicado_em), t1=dt(m[m.length-1].a.aplicado_em);
+    return `<div class="box"><div style="font-family:'Brush Script MT','Segoe Script',cursive;font-size:26px;line-height:1.2">${esc(nome)}</div>
+      <div style="border-top:1px solid #333;margin-top:2px;padding-top:4px"><b>${esc(nome)}</b>${email?' · '+esc(email):''} — responsável pela aplicação</div>
+      <div style="margin-top:6px">Assinado eletronicamente ao finalizar a aplicação no sistema de estoque, com login individual, em <b>${esc(t0===t1?t0:t0+' a '+t1)}</b> (data e hora gravadas pelo servidor).</div>
+      <div>Posições: ${m.map(x=>'<b class="mono">'+esc(x.a.codigo_posicao||pneuCodPos(x.a.eixo,x.a.lado,x.a.posicao))+'</b> (nº '+esc(x.a.numero_fogo||'')+')').join(', ')}</div>
+      <div>Registros: ${m.map(x=>'<span class="mono">PN-'+String(x.a.id).padStart(6,'0')+'</span>'+(x.c?' · código <b class="mono">'+x.c+'</b>':'')).join('; ')}</div></div>`; }).join('')
+    +`<div style="font-size:10.5px;color:#555;margin-top:6px">Dispensa assinatura em papel: a autoria é comprovada pelo login de quem informou cada aplicação. O código de verificação de cada registro é o mesmo do relatório individual (PN-…) e muda se qualquer dado for alterado.</div>`;
   const html=`<div class="noprint barra"><button onclick="window.print()">🖨 Imprimir / salvar PDF</button><span>Relatório de aplicação da requisição ${reqN}</span></div>
     <style>${pneuVisualCSS()}</style>
     <div class="hd"><div><h1>Relatório de Aplicação — Requisição do Almoxarifado</h1><div class="sub">${aps.length} pneu(s) aplicado(s)${canc.length?' · '+canc.length+' aplicação(ões) cancelada(s) não constam':''}</div></div><div class="numbox"><div class="l">Requisição Nº</div><div class="n">${reqN}</div></div></div>
@@ -9042,8 +9052,7 @@ async function pneuRelatorioRequisicao(reqId,win){ reqId=Number(reqId); const w=
     <h2>Imagem da aplicação</h2>${figs||'<div class="box">Sem equipamento informado.</div>'}
     <h2>Aplicações informadas</h2><table><thead><tr><th>Registro</th><th>Data</th><th>Equipamento</th><th>Posição</th><th>Nº de fogo</th><th>DOT</th><th>Recapado</th><th>Pneu retirado → destino</th><th>Situação atual</th><th>Informado por · código de verificação</th></tr></thead><tbody>${linhas}</tbody></table>
     ${obsLst?'<h2>Observações</h2><div class="box">'+obsLst+'</div>':''}
-    <h2>Assinatura eletrônica</h2>
-    <div class="box">Cada aplicação foi assinada eletronicamente por quem a informou, com login individual, na data e hora gravadas pelo servidor: <b>${resp.map(esc).join(', ')||'—'}</b>. O código de verificação de cada registro é o mesmo do relatório individual (PN-…) e muda se qualquer dado for alterado.</div>
+    <h2>Assinatura eletrônica</h2>${assin}
     <div class="nota">Documento gerado a partir da requisição ${reqN} e dos registros eletrônicos de aplicação de pneus. A imagem mostra o equipamento como ficou ao terminar as aplicações desta requisição; trocas posteriores aparecem na coluna "Situação atual". Emitido em ${esc(new Date().toLocaleString('pt-BR'))}${profile&&(profile.nome||profile.email)?' por '+esc(profile.nome||profile.email):''}.</div>`;
   comprovPrintFim(w,html,'Relatório de Aplicação '+reqN); }
 async function salvarAplicacaoPneu(){ if(_pneuSalvando)return; const c=_pneuCtx; if(!c)return; const x=c.x;
