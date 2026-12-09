@@ -4173,8 +4173,13 @@ async function verRequisicaoModal(id,motivo){
     }</tbody></table></div>
     ${r.ordem_servico?`<div class="field" style="margin-top:10px"><label>Ordem de Serviço</label><input value="${esc(r.ordem_servico)}" disabled></div>`:''}
     ${r.observacao?`<div class="field"><label>Observação</label><textarea rows="2" disabled>${esc(r.observacao)}</textarea></div>`:''}
-    <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn ghost" onclick="closeModal()">Fechar</button></div>`);
+    <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:14px"><span id="vrPneuRel"></span><button class="btn ghost" onclick="closeModal()">Fechar</button></div>`);
+  pneuRelBotaoReq(id,'vrPneuRel');
 }
+/* botão "Relatório de aplicação" no detalhe da requisição — só aparece se a REQ já tem pneu aplicado */
+async function pneuRelBotaoReq(reqId,boxId){ try{ if(_pneuOk===null)await checkPneuTabela(); if(!_pneuOk)return;
+    const {data}=await sb.from('pneus_aplicacoes').select('id').eq('requisicao_id',reqId).neq('status','cancelado').limit(1);
+    const b=document.getElementById(boxId); if(b&&data&&data.length)b.innerHTML=`<button class="btn ghost" title="Relatório de aplicação da requisição (com a imagem da aplicação)" onclick="pneuRelatorioRequisicao(${Number(reqId)})">📄 Relatório de aplicação</button>`; }catch(e){} }
 async function drawMinhasEmAndamento(){ const box=$('#minhasAndamento'); if(!box)return;
   if(!isOnline){ box.innerHTML='<div class="empty">Sem conexão — indisponível no momento.</div>'; return; }
   const {data,error}=await sb.from('requisicoes').select('*').eq('solicitante_id',session.user.id).in('status',['em_separacao','aguardando_compra','separado','embalado','faturado','embarcado']).order('criado_em',{ascending:false}).limit(30);
@@ -8873,7 +8878,7 @@ async function drawPneuPendentes(){ const body=$('#pneuBody'); if(!body)return;
   const porReq=new Map(); lista.forEach((x,i)=>{ x.i=i; if(!porReq.has(x.r.id))porReq.set(x.r.id,[]); porReq.get(x.r.id).push(x); });
   porReq.forEach(itens=>{ const r=itens[0].r; const semEqp=!pneuEqpValido(r.aplicacao_id);
     h+=`<div class="panel" style="margin-bottom:10px;padding:12px 16px">
-      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>${pneuReqN(r.id)} · ${esc(r.obra_nome||obraName(r.obra_id))}</b><span class="pill ${esc(r.status)}">${esc(reqStatusLabel(r.status))}</span></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>${pneuReqN(r.id)} · ${esc(r.obra_nome||obraName(r.obra_id))}</b><span style="display:flex;gap:6px;align-items:center">${itens.some(x=>x.usados>0)?`<button class="btn ghost sm" title="Relatório de aplicação da requisição (com a imagem da aplicação)" onclick="pneuRelatorioRequisicao(${Number(r.id)})">📄 Relatório de aplicação</button>`:''}<span class="pill ${esc(r.status)}">${esc(reqStatusLabel(r.status))}</span></span></div>
       <div class="muted" style="font-size:12px">${semEqp?(r.aplicacao_id?'Aplicação da requisição: <b>'+esc(r.aplicacao_nome||aplicName(r.aplicacao_id))+'</b> <span style="color:#b9770e">(não é equipamento — escolha o equipamento ao informar)</span>':'<span style="color:#b9770e">Requisição sem equipamento — escolha o equipamento ao informar</span>'):'Equipamento: <b>'+esc(r.aplicacao_nome||aplicName(r.aplicacao_id))+'</b>'}${r.ordem_servico?' · O.S. '+esc(r.ordem_servico):''}${r.solicitante_nome?' · solicitante '+esc(r.solicitante_nome):''}${r.criado_em?' · '+fmtTs(r.criado_em):''}</div>
       <div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>Item</th><th class="num">Entregue</th><th class="num">Informado</th><th class="num">Falta</th><th></th></tr></thead><tbody>${itens.map(x=>`<tr><td>${esc(x.desc)}${(findProduct(x.code)||{}).recapado?' <span class="pill tr">recapado</span>':''}<div class="muted mono" style="font-size:10.5px">${esc(x.code)}</div></td><td class="num">${numf(x.lib)}</td><td class="num">${numf(x.usados)}</td><td class="num"><b>${numf(x.pend)}</b></td>
         <td class="num">${podeInformarPneu()?`<button class="btn primary sm" onclick="pneuAplicarModal(${x.i})">Informar</button>`:''}</td></tr>`).join('')}</tbody></table></div></div>`; });
@@ -8983,6 +8988,64 @@ async function pneuRelatorioAplicacao(id,win){ const w=win||window.open('','_bla
       <div>Registro nº <b class="mono">${numero}</b>${codigo?' · Código de verificação: <b class="mono">'+codigo+'</b>':''}</div></div>
     <div class="nota">Documento gerado a partir do registro eletrônico da aplicação. Dispensa assinatura em papel: a autoria é comprovada pelo login de quem informou a aplicação. O código de verificação muda se qualquer dado do registro for alterado. Emitido em ${esc(new Date().toLocaleString('pt-BR'))}${profile&&(profile.nome||profile.email)?' por '+esc(profile.nome||profile.email):''}.</div>`;
   comprovPrintFim(w,html,'Relatório de Aplicação de Pneu '+numero); }
+/* ===== Relatório de aplicação da requisição (com a imagem da aplicação) =====
+   Parte da requisição do almoxarifado: dados da REQ, pneus da requisição (solicitado × aplicado), cada aplicação informada
+   (posição, nº de fogo, DOT, recapagem, pneu retirado e destino, quem informou e código de verificação) e a IMAGEM da
+   aplicação — o visualizador do equipamento (vista de cima) como ficou ao terminar as aplicações desta REQ, com as posições
+   desta requisição destacadas. Emitido em Aplicação de Pneus (Pendentes / Aplicados / registro) e no detalhe da requisição. */
+function pneuVisualCSS(){ let s='';
+  for(const sh of Array.from(document.styleSheets)){ let rs; try{ rs=sh.cssRules; }catch(e){ continue; }
+    for(const r of Array.from(rs||[])){ if(r.selectorText&&/(^|[\s,>])\.pv(-[a-z]+)?\b/.test(r.selectorText)&&!/:hover/.test(r.selectorText))s+=r.cssText; } }
+  return s+'.pv,.pv *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.pv-pn{cursor:default;font-family:Arial,Helvetica,sans-serif}.pv-pn.hl{outline:3px solid #f39c12;outline-offset:3px;animation:none}.pv-est .muted{color:#777}h2{page-break-after:avoid;break-after:avoid}.pv-fig{border:1px solid #999;border-radius:6px;padding:10px 12px;margin-top:8px;page-break-inside:avoid}.pv-fig .tt{font-weight:bold;margin-bottom:4px}.pv-leg{color:#555}.pv-lg-p{background:#2b2d30}.pv-lg-v{border:2px dashed #c9c3b8;background:#f6f4ef}'; }
+/* pneus montados no equipamento num instante (ignora cancelados): aplicado até t e não removido até t */
+function pneuMontadosEm(rows,t){ return rows.filter(a=>a.status!=='cancelado'&&a.aplicado_em&&new Date(a.aplicado_em).getTime()<=t&&(!a.removido_em||new Date(a.removido_em).getTime()>t)); }
+async function pneuRelatorioRequisicao(reqId,win){ reqId=Number(reqId); const w=win||window.open('','_blank'); if(!w){ toast('Permita pop-ups para gerar o relatório de aplicação.','err'); return; }
+  try{ w.document.open(); w.document.write('<p style="font:14px Arial,sans-serif;padding:24px">Gerando o relatório de aplicação da requisição...</p>'); }catch(e){}
+  const falha=m=>{ try{ w.close(); }catch(e){} toast('Não foi possível gerar o relatório: '+esc(m),'err'); };
+  const [rq,ra]=await Promise.all([sb.from('requisicoes').select('*').eq('id',reqId).maybeSingle(),
+    sb.from('pneus_aplicacoes').select('*').eq('requisicao_id',reqId).order('aplicado_em',{ascending:true}).order('id',{ascending:true})]);
+  if(rq.error||!rq.data)return falha(rq.error?rq.error.message:'requisição não encontrada');
+  if(ra.error)return falha(ra.error.message);
+  const r=rq.data, todas=ra.data||[], aps=todas.filter(a=>a.status!=='cancelado'), canc=todas.filter(a=>a.status==='cancelado');
+  if(!todas.length)return falha('nenhuma aplicação de pneu informada para '+pneuReqN(reqId));
+  const ids=aps.map(a=>a.id), eqIds=[...new Set(aps.map(a=>a.aplicacao_id).filter(Boolean))];
+  const [rr,re]=await Promise.all([ids.length?sb.from('pneus_retirados').select('*').in('substituido_por_id',ids).neq('status','cancelado').order('id',{ascending:true}):Promise.resolve({data:[]}),
+    eqIds.length?sb.from('pneus_aplicacoes').select('*').in('aplicacao_id',eqIds).neq('status','cancelado').limit(5000):Promise.resolve({data:[]})]);
+  if(re.error)return falha(re.error.message);
+  const rets=rr.data||[], doEq=re.data||[];
+  const codigos=await Promise.all(aps.map(a=>pneuRelCodigo(a)));
+  const L=(l,v)=>`<b>${l}:</b> ${v}<br>`; const dt=s=>s?new Date(s).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+  const reqN=pneuReqN(r.id); const eqReq=r.aplicacao_id?state.aplicacoes.find(x=>x.id===r.aplicacao_id):null;
+  /* itens de pneu da requisição: solicitado × aplicado */
+  const nAp=new Map(); aps.forEach(a=>nAp.set(a.item_code,(nAp.get(a.item_code)||0)+1));
+  const itensPn=(r.itens||[]).filter(i=>nAp.has(i.code)||produtoEhPneu(i.code));
+  const itensHtml=itensPn.length?`<table><thead><tr><th>Código</th><th>Descrição</th><th style="text-align:right">Solicitado</th><th style="text-align:right">Aplicado</th></tr></thead><tbody>${itensPn.map(i=>`<tr><td class="mono">${esc(i.code||'')}</td><td>${esc(i.desc||'')}</td><td style="text-align:right">${numf(i.qty)} ${esc(i.unit||'')}</td><td style="text-align:right"><b>${numf(nAp.get(i.code)||0)}</b></td></tr>`).join('')}</tbody></table>`:'';
+  /* imagem da aplicação: um visualizador por equipamento, no estado ao terminar as aplicações desta REQ */
+  const figs=eqIds.map(id=>{ const meus=aps.filter(a=>a.aplicacao_id===id); const t=Math.max(...meus.map(a=>new Date(a.aplicado_em).getTime()));
+    const eq=state.aplicacoes.find(x=>x.id===id)||{id,nome:meus[0].aplicacao_nome||aplicName(id)||id};
+    const at=pneuMontadosEm(doEq.filter(a=>a.aplicacao_id===id),t); meus.forEach(a=>{ if(!at.some(y=>y.id===a.id))at.push(a); });
+    const hl=new Set(meus.map(a=>a.codigo_posicao||pneuCodPos(a.eixo,a.lado,a.posicao)));
+    return `<div class="pv-fig"><div class="tt">🛞 ${eq.tag?'<span class="mono">'+esc(eq.tag)+'</span> · ':''}${esc(eq.nome||'')}</div><div style="font-size:11px;color:#555;margin-bottom:4px">Vista de cima, frente no alto · situação em ${esc(dt(t))} (ao terminar as aplicações desta requisição) · <b style="color:#b9770e">contorno laranja</b> = pneu aplicado nesta requisição</div>
+      ${pneuVisualHTML(eq,at,{hlSet:hl,print:true})}
+      <div class="pv-leg"><span><i class="pv-lg-p"></i> pneu montado</span><span><i class="pv-lg-v"></i> posição sem pneu informado</span><span>♻ recapado</span><span>E = esquerdo (motorista) · D = direito · I = interno · E final = externo</span></div></div>`; }).join('');
+  const linhas=aps.map((a,k)=>{ const ret=rets.filter(x=>x.substituido_por_id===a.id); const cod=a.codigo_posicao||pneuCodPos(a.eixo,a.lado,a.posicao);
+    return `<tr><td class="mono">PN-${String(a.id).padStart(6,'0')}</td><td>${esc(dt(a.aplicado_em))}</td><td>${esc(a.aplicacao_nome||aplicName(a.aplicacao_id)||'—')}</td><td class="mono"><b>${esc(cod)}</b></td><td class="mono"><b>${esc(a.numero_fogo||'')}</b></td><td class="mono">${esc(a.dot||'')}</td><td>${a.recapado?'Sim — '+esc(a.modelo_recapagem||'—'):'Não'}</td>
+      <td>${ret.length?ret.map(x=>`<span class="mono">${esc(x.numero_fogo||'s/ nº')}</span> → ${esc(PNEU_DEST[x.destino]||x.destino||'—')}${x.destino==='estoque'?' ('+esc((PNEU_RET_ST[x.status]||[x.status])[0])+')':''}`).join('<br>'):'<i>posição vazia</i>'}</td>
+      <td>${esc((PNEU_AP_ST[a.status]||[a.status])[0])}</td><td>${esc(a.informado_por_nome||'—')}<br><span class="mono" style="font-size:10px">${esc(codigos[k]||'')}</span></td></tr>`; }).join('');
+  const obsLst=aps.filter(a=>a.observacao).map(a=>`<div><b class="mono">${esc(a.codigo_posicao||'')}</b> (nº ${esc(a.numero_fogo||'')}): ${esc(a.observacao)}</div>`).join('');
+  const resp=[...new Set(aps.map(a=>a.informado_por_nome).filter(Boolean))];
+  const html=`<div class="noprint barra"><button onclick="window.print()">🖨 Imprimir / salvar PDF</button><span>Relatório de aplicação da requisição ${reqN}</span></div>
+    <style>${pneuVisualCSS()}</style>
+    <div class="hd"><div><h1>Relatório de Aplicação — Requisição do Almoxarifado</h1><div class="sub">${aps.length} pneu(s) aplicado(s)${canc.length?' · '+canc.length+' aplicação(ões) cancelada(s) não constam':''}</div></div><div class="numbox"><div class="l">Requisição Nº</div><div class="n">${reqN}</div></div></div>
+    <div class="meta">${L('Obra',esc(r.obra_nome||obraName(r.obra_id)||'—'))}${L('Equipamento da REQ',(eqReq&&eqReq.tag?'<span class="mono" style="font-weight:bold">'+esc(eqReq.tag)+'</span> · ':'')+esc(r.aplicacao_nome||aplicName(r.aplicacao_id)||'—'))}${L('Ordem de serviço',esc(r.ordem_servico||'—'))}${L('Solicitada em',esc(dt(r.criado_em))+(r.solicitante_nome?' por '+esc(r.solicitante_nome):''))}${r.decidido_por_nome?L('Aprovada por',esc(r.decidido_por_nome)):''}${L('Situação da REQ',esc(reqStatusLabel(r.status)))}</div>
+    ${itensHtml?'<h2>Pneus da requisição</h2>'+itensHtml:''}
+    <h2>Imagem da aplicação</h2>${figs||'<div class="box">Sem equipamento informado.</div>'}
+    <h2>Aplicações informadas</h2><table><thead><tr><th>Registro</th><th>Data</th><th>Equipamento</th><th>Posição</th><th>Nº de fogo</th><th>DOT</th><th>Recapado</th><th>Pneu retirado → destino</th><th>Situação atual</th><th>Informado por · código de verificação</th></tr></thead><tbody>${linhas}</tbody></table>
+    ${obsLst?'<h2>Observações</h2><div class="box">'+obsLst+'</div>':''}
+    <h2>Assinatura eletrônica</h2>
+    <div class="box">Cada aplicação foi assinada eletronicamente por quem a informou, com login individual, na data e hora gravadas pelo servidor: <b>${resp.map(esc).join(', ')||'—'}</b>. O código de verificação de cada registro é o mesmo do relatório individual (PN-…) e muda se qualquer dado for alterado.</div>
+    <div class="nota">Documento gerado a partir da requisição ${reqN} e dos registros eletrônicos de aplicação de pneus. A imagem mostra o equipamento como ficou ao terminar as aplicações desta requisição; trocas posteriores aparecem na coluna "Situação atual". Emitido em ${esc(new Date().toLocaleString('pt-BR'))}${profile&&(profile.nome||profile.email)?' por '+esc(profile.nome||profile.email):''}.</div>`;
+  comprovPrintFim(w,html,'Relatório de Aplicação '+reqN); }
 async function salvarAplicacaoPneu(){ if(_pneuSalvando)return; const c=_pneuCtx; if(!c)return; const x=c.x;
   const fogo=$('#pnFogo').value.trim().toUpperCase(), dot=$('#pnDot').value.trim(), recap=$('#pnRecap').checked, modelo=$('#pnModelo').value.trim();
   const {pos,eixo,lado}=pneuPosLer();
@@ -9029,7 +9092,7 @@ function drawPneuAplicadosLista(){ const box=$('#pnLista'); if(!box)return; cons
   box.innerHTML=`<table><thead><tr><th>Data</th><th>Equipamento</th><th>Posição</th><th>Nº de fogo</th><th>DOT</th><th>Recapado</th><th>Produto</th><th>REQ / O.S.</th><th>Situação</th><th></th></tr></thead><tbody>${lst.slice(0,500).map(a=>`<tr>
     <td style="white-space:nowrap">${fmtTs(a.aplicado_em)}<div class="muted" style="font-size:10.5px">${esc(a.informado_por_nome||'')}</div></td><td>${esc(a.aplicacao_nome||aplicName(a.aplicacao_id))}</td>
     <td class="mono"><b>${esc(a.codigo_posicao||'')}</b> <button class="btn ghost sm" style="padding:1px 6px" title="Ver o registro como foi informado" onclick="pneuVerRegistro(${a.id})">👁</button> <button class="btn ghost sm" style="padding:1px 6px" title="Relatório de aplicação assinado" onclick="pneuRelatorioAplicacao(${a.id})">🖨</button></td><td class="mono"><b>${esc(a.numero_fogo)}</b></td><td class="mono">${esc(a.dot)}</td><td>${a.recapado?esc(a.modelo_recapagem||'sim'):'<span class="muted">não</span>'}</td>
-    <td style="font-size:12px">${esc(a.descricao||a.item_code)}</td><td style="white-space:nowrap;font-size:12px">${pneuReqN(a.requisicao_id)}${a.ordem_servico?'<div class="muted">O.S. '+esc(a.ordem_servico)+'</div>':''}</td>
+    <td style="font-size:12px">${esc(a.descricao||a.item_code)}</td><td style="white-space:nowrap;font-size:12px">${pneuReqN(a.requisicao_id)} <button class="btn ghost sm" style="padding:1px 6px" title="Relatório de aplicação da requisição (com a imagem da aplicação)" onclick="pneuRelatorioRequisicao(${Number(a.requisicao_id)})">📄</button>${a.ordem_servico?'<div class="muted">O.S. '+esc(a.ordem_servico)+'</div>':''}</td>
     <td>${pneuPill(PNEU_AP_ST,a.status)}${a.status==='cancelado'&&a.motivo_cancelamento?'<div class="muted" style="font-size:10.5px">'+esc(a.motivo_cancelamento)+'</div>':''}${a.removido_em?'<div class="muted" style="font-size:10.5px">em '+fmtTs(a.removido_em)+'</div>':''}</td>
     <td class="num">${a.status==='ativo'&&podeInformarPneu()?`<button class="btn danger sm" title="Informado errado: cancela e devolve à posição o pneu que estava antes" onclick="pneuCancelarModal(${a.id})">Cancelar</button>`:''}</td></tr>`).join('')}</tbody></table>${lst.length>500?'<div class="muted" style="padding:8px 12px;font-size:12px">Mostrando 500 de '+lst.length+' — refine a busca.</div>':''}`; }
 /* visualização do registro: o mesmo formulário da aplicação, preenchido e somente leitura */
@@ -9050,7 +9113,7 @@ async function pneuVerRegistro(id){ const a=_pneuAplic.find(y=>y.id===id); if(!a
     ${pneuCampoRO('Observação',a.observacao)}
     <div class="sechead" style="margin-top:6px"><h3 style="font-size:13px">↩ Pneu retirado desta posição</h3></div>
     <div id="pvRet" class="mp" style="font-size:12.5px">Carregando...</div>
-    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap">${a.aplicacao_id?`<button class="btn ghost" data-eq="${esc(a.aplicacao_id)}" data-cod="${esc(a.status==='ativo'?cod:'')}" onclick="closeModal();pneuIrEquip(this.dataset.eq,this.dataset.cod)">🚚 Ver no equipamento</button>`:''}<button class="btn ghost" onclick="pneuRelatorioAplicacao(${a.id})">🖨 Relatório de aplicação</button><button class="btn primary" onclick="closeModal()">Fechar</button></div>`);
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap">${a.aplicacao_id?`<button class="btn ghost" data-eq="${esc(a.aplicacao_id)}" data-cod="${esc(a.status==='ativo'?cod:'')}" onclick="closeModal();pneuIrEquip(this.dataset.eq,this.dataset.cod)">🚚 Ver no equipamento</button>`:''}<button class="btn ghost" onclick="pneuRelatorioAplicacao(${a.id})">🖨 Relatório de aplicação</button><button class="btn ghost" onclick="pneuRelatorioRequisicao(${Number(a.requisicao_id)})">📄 Relatório da ${pneuReqN(a.requisicao_id)}</button><button class="btn primary" onclick="closeModal()">Fechar</button></div>`);
   const {data,error}=await sb.from('pneus_retirados').select('*').eq('substituido_por_id',id).order('id',{ascending:false}).limit(5);
   const box=$('#pvRet'); if(!box)return;
   if(error){ box.innerHTML='<span style="color:#c0392b">Erro ao consultar: '+esc(error.message)+'</span>'; return; }
@@ -9128,9 +9191,11 @@ function pneuLayout(eq,at){ const m=String((eq&&eq.nome)||'').match(/(\d{1,2})\s
   const diant=rodas>=8?2:1; const eixos=[];
   for(let e=1;e<=n;e++){ const d=at.filter(a=>a.eixo===e&&a.posicao!=='ESTEPE'); eixos.push({n:e,duplo:d.length?d.some(a=>a.posicao!=='UNICO'):e>diant,dir:e<=diant}); }
   return {eixos,diant}; }
-function pneuPneuHTML(a,cod,eqId,o){ const cls='pv-pn'+(a?'':' vazio')+(o.hl&&o.hl===cod?' hl':'');
+function pneuPneuHTML(a,cod,eqId,o){ const cls='pv-pn'+(a?'':' vazio')+((o.hl&&o.hl===cod)||(o.hlSet&&o.hlSet.has(cod))?' hl':'');
   const tit=a?'Nº de fogo '+a.numero_fogo+' · DOT '+a.dot+(a.recapado?' · recapado '+(a.modelo_recapagem||''):'')+' · '+(a.descricao||a.item_code||''):'Posição '+cod+' — sem pneu informado';
-  return `<button type="button" class="${cls}" data-eq="${esc(eqId)}" data-cod="${esc(cod)}" onclick="pneuPosModal(this.dataset.eq,this.dataset.cod)" title="${esc(tit)}"><span class="pc">${esc(cod)}</span>${a?`<b>${esc(a.numero_fogo)}</b>${o.compact?'':'<span class="pd">DOT '+esc(a.dot)+'</span>'}${a.recapado?'<span class="pr" title="Recapado">♻</span>':''}`:'<span class="pd">—</span>'}</button>`; }
+  const dentro=`<span class="pc">${esc(cod)}</span>${a?`<b>${esc(a.numero_fogo)}</b>${o.compact?'':'<span class="pd">DOT '+esc(a.dot)+'</span>'}${a.recapado?'<span class="pr" title="Recapado">♻</span>':''}`:'<span class="pd">—</span>'}`;
+  if(o.print)return `<div class="${cls}" title="${esc(tit)}">${dentro}</div>`; /* relatório impresso: sem clique */
+  return `<button type="button" class="${cls}" data-eq="${esc(eqId)}" data-cod="${esc(cod)}" onclick="pneuPosModal(this.dataset.eq,this.dataset.cod)" title="${esc(tit)}">${dentro}</button>`; }
 function pneuVisualHTML(eq,at,o){ o=o||{}; const {eixos,diant}=pneuLayout(eq,at); const usados=new Set();
   const T=(e,l,p)=>{ const a=at.find(y=>y.eixo===e&&(y.lado||null)===(l||null)&&y.posicao===p); if(a)usados.add(a.id); return pneuPneuHTML(a,pneuCodPos(e,l,p),eq.id,o); };
   let h=`<div class="pv${o.compact?' cp':''}"><div class="pv-cab">▲ FRENTE${o.compact?'':' · cabine'}</div><div class="pv-chassi">`;
