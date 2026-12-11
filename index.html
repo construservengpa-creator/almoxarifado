@@ -763,6 +763,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   .toast.ok{border-color:var(--green)} .toast.err{border-color:var(--red)} .toast.warn{border-color:var(--amber)}
   @keyframes slidein{from{transform:translateX(40px);opacity:0}to{transform:translateX(0);opacity:1}}
   .ovl{position:fixed;inset:0;background:rgba(15,20,25,.6);display:flex;align-items:center;justify-content:center;z-index:90;padding:20px}
+  .ef-ficha .ff-campo>span:first-child{opacity:1} .ef-ficha .ff-chk>span,.ef-ficha .ff-dica{text-transform:none;letter-spacing:0;font-weight:500} .ef-ficha .ff-dica{color:#8a8377;font-weight:400} .ef-ficha .ff-sec legend{font-size:13.5px;color:#1c1c1c} .ef-ficha .ff-nota{color:#5a544a} .ef-ficha .ff-btn{background:#fff;border:1px solid #d8d2c4;border-radius:8px;padding:0 12px;font:600 13px inherit;color:#1c1c1c} .ef-ficha .ff-btn:hover{border-color:#f5a623}
   .modal{background:#fff;border-radius:14px;padding:26px;max-width:460px;width:100%;color:#1c1c1c;max-height:90vh;overflow:auto}
   .modal h3{font-size:17px;margin-bottom:6px} .modal .mp{font-size:13px;color:#8a8377;margin-bottom:16px}
   .scan-box{background:linear-gradient(135deg,#1a2129,#222b35);border-radius:14px;padding:26px;color:#fff;margin-bottom:20px}
@@ -9407,49 +9408,85 @@ function scLiq(r,conv,aprovPct){ const p=Number(r.valor_unitario); if(r.valor_un
   const t=((Number(r.aliq_cbs)||0)+(Number(r.aliq_ibs)||0))/100, porFora=reg==='regular'||reg==='simples_por_fora';
   return (porFora?p*(1+t):p)-p*t*(aprovPct==null?1:Number(aprovPct)/100); }
 
-/* ======================= FORNECEDORES ======================= */
+/* ======================= FORNECEDORES =======================
+   Ficha cadastral no mesmo padrão da cotação do Painel de Suprimentos: fornecedor-ficha.js (cópia do Painel)
+   define os campos (identificação, endereço com código IBGE, IBS/CBS, pagamento e declaração), busca CNPJ
+   (BrasilAPI) e CEP (ViaCEP), valida e imprime. O comprador preenche aqui ou manda pelo WhatsApp o link
+   cadastro-fornecedor/?t=<ficha_token> para o próprio fornecedor preencher. Banco: scripts/compras_fornecedor_ficha.sql. */
+let _scFornFicha='';
+const SC_REG_CURTO={regular:'Regular',simples:'Simples (DAS)',simples_por_fora:'Simples por fora',nao_contribuinte:'Não contribuinte'};
+async function scFichaPronta(){ if(!window.FICHA_FORN) await loadScriptOnce('fornecedor-ficha.js'); window.FICHA_FORN.instalarCss(); return window.FICHA_FORN; }
+function scFichaTemColunas(){ return (_scForn||[]).length===0||(_scForn||[]).some(f=>'ficha_token' in f); }
+function scFichaLink(f){ return new URL('cadastro-fornecedor/?t='+f.ficha_token,location.href).href; }
+function scFichaMsg(f){ return [`Olá${f.contato?', '+f.contato:''}! Tudo bem?`,'',
+  `Com a reforma tributária, a nota fiscal passa a ter *IBS* e *CBS*. Para manter a *${f.nome}* no nosso cadastro de fornecedores e calcular corretamente os créditos, pedimos que preencha a *ficha cadastral* (uns 5 minutos, com o CNPJ em mãos):`,'',
+  scFichaLink(f),'','Se o regime tributário da empresa mudar, use o mesmo link para atualizar.',(profile&&profile.nome)?`\nObrigado! ${profile.nome}`:'\nObrigado!'].join('\n'); }
+function scFichaWhats(id){ const f=(_scForn||[]).find(x=>x.id===id); if(!f)return; const tel=String(f.telefone||'').replace(/\D/g,'');
+  if(!tel){ toast('Cadastre o WhatsApp do fornecedor.','err'); return; }
+  window.open('https://wa.me/'+tel+'?text='+encodeURIComponent(scFichaMsg(f)),'_blank','noopener'); }
+async function scFichaCopiar(id){ const f=(_scForn||[]).find(x=>x.id===id); if(!f)return;
+  try{ await navigator.clipboard.writeText(scFichaLink(f)); toast('Link da ficha copiado.','ok'); }catch(e){ prompt('Copie o link da ficha:',scFichaLink(f)); } }
+async function scFichaImprimir(id){ const FF=await scFichaPronta(); FF.imprimir(id?(_scForn||[]).find(x=>x.id===id)||{}:{}); }
+function scFichaSt(f){ const FF=window.FICHA_FORN; if(!FF)return {t:'—',cls:'cancelada',completa:false};
+  const st=FF.status(f); return {...st,cls:!f.ficha_atualizada_em&&!f.regime_ibs_cbs?'cancelada':!st.completa||/Revisar/.test(st.t)?'high':'good'}; }
 async function scDrawForn(){ const box=$('#scBody'); if(!box)return; if(!await sc2Pronto(box))return;
-  $('#topActions').innerHTML=`<button class="btn ghost sm" onclick="scFornImportar()">Importar planilha</button><button class="btn primary sm" onclick="scFornEditar(null)">+ Novo fornecedor</button>`;
+  $('#topActions').innerHTML=`<button class="btn ghost sm" onclick="scFichaImprimir(null)" title="Ficha cadastral em branco para imprimir ou enviar em PDF">🖨 Ficha em branco</button><button class="btn ghost sm" onclick="scFornImportar()">Importar planilha</button><button class="btn primary sm" onclick="scFornEditar(null)">+ Novo fornecedor</button>`;
   box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
-  try{ await scLoadForn(true); }catch(e){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(e)}</div></div>`; return; }
+  try{ await Promise.all([scLoadForn(true),scFichaPronta()]); }catch(e){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(e)}</div></div>`; return; }
   if(_scAba!=='fornecedores'||!$('#scBody'))return;
-  box.innerHTML=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+  box.innerHTML=`${scFichaTemColunas()?'':`<div class="tbl-wrap" style="padding:12px 14px;margin-bottom:10px;background:#fff8e6;border-color:#f0d9a8;font-size:13px">A ficha cadastral (IBS/CBS) ainda não está no banco. ${isAdmin()?`Rode <b>scripts/compras_fornecedor_ficha.sql</b> no SQL Editor do Supabase. <button class="btn ghost sm" onclick="copiarScSQL('compras_fornecedor_ficha.sql')">Copiar script</button>`:'Peça ao administrador para rodar o script da ficha do fornecedor.'}</div>`}
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
       <div class="field" style="margin:0;flex:1;min-width:200px"><label>Buscar</label><div class="search" style="max-width:none"><span class="si">⌕</span><input value="${esc(_scFornQ)}" placeholder="Nome, CNPJ, cidade ou o que fornece (use % para busca composta)" autocomplete="off" oninput="_scFornQ=this.value;scDrawFornLinhas()"></div></div>
+      <div class="field" style="margin:0"><label>Ficha</label><select style="width:auto" onchange="_scFornFicha=this.value;scDrawFornLinhas()">${[['','Todas as fichas'],['pend','Pendente / incompleta'],['rev','A revisar'],['ok','Completa']].map(([k,t])=>`<option value="${k}"${_scFornFicha===k?' selected':''}>${t}</option>`).join('')}</select></div>
       <div class="muted" style="font-size:12px;padding-bottom:8px">${_scForn.filter(f=>f.ativo).length} ativo(s) de ${_scForn.length}</div></div>
-    <div class="tbl-wrap"><table><thead><tr><th>Fornecedor</th><th>CNPJ</th><th>Contato</th><th>Cidade</th><th>IBS/CBS</th><th>Fornece</th><th>Situação</th></tr></thead><tbody id="scfoBody"></tbody></table></div>`;
+    <p class="muted" style="font-size:12.5px;margin:0 0 10px">A <b>ficha cadastral</b> traz os dados fiscais e o enquadramento no <b>IBS/CBS</b>. Use <b>📲</b> para pedir que o próprio fornecedor preencha pelo WhatsApp; o regime informado já vem preenchido nas cotações.</p>
+    <div class="tbl-wrap"><table><thead><tr><th>Fornecedor</th><th>CNPJ</th><th>Contato</th><th>Cidade/UF</th><th>IBS/CBS</th><th>Ficha</th><th>Fornece</th><th></th></tr></thead><tbody id="scfoBody"></tbody></table></div>`;
   scDrawFornLinhas(); }
-function scDrawFornLinhas(){ const tb=$('#scfoBody'); if(!tb)return; const q=(_scFornQ||'').trim(), m=buscaTexto(q);
-  const l=(_scForn||[]).filter(f=>!q||[f.nome,f.cnpj,f.cidade,f.uf,f.insumos,f.contato].some(m));
-  tb.innerHTML=l.map(f=>`<tr style="cursor:pointer" onclick="scFornEditar(${f.id})"><td><b>${esc(f.nome)}</b></td><td class="mono" style="font-size:12px">${esc(f.cnpj||'—')}</td>
-      <td style="font-size:12.5px">${esc(f.contato||'')}${f.telefone?`<div class="muted">📱 ${esc(f.telefone)}</div>`:''}${f.email?`<div class="muted">${esc(f.email)}</div>`:''}</td>
+function scDrawFornLinhas(){ const tb=$('#scfoBody'); if(!tb)return; const q=(_scFornQ||'').trim(), m=buscaTexto(q), qd=q.replace(/\D/g,''), FF=window.FICHA_FORN, fil=_scFornFicha;
+  const l=(_scForn||[]).filter(f=>{ const st=scFichaSt(f);
+    if(fil==='pend'&&st.completa)return false; if(fil==='rev'&&!(st.completa&&/Revisar/.test(st.t)))return false; if(fil==='ok'&&!(st.completa&&!/Revisar/.test(st.t)))return false;
+    return !q||[f.nome,f.nome_fantasia,f.cnpj,f.cidade,f.uf,f.insumos,f.contato].some(m)||(qd.length>=4&&String(f.cnpj||'').replace(/\D/g,'').includes(qd)); });
+  tb.innerHTML=l.map(f=>{ const st=scFichaSt(f), tem=!!f.ficha_token&&f.ativo;
+    return `<tr style="cursor:pointer" onclick="scFornEditar(${f.id})"><td><b>${esc(f.nome)}</b>${f.ativo?'':' <span class="pill cancelada">Inativo</span>'}${f.nome_fantasia?`<div class="muted" style="font-size:11.5px">${esc(f.nome_fantasia)}</div>`:''}</td>
+      <td class="mono" style="font-size:12px;white-space:nowrap">${esc(f.cnpj?(FF?FF.fmtDoc(f.cnpj):f.cnpj):'—')}</td>
+      <td style="font-size:12.5px">${esc(f.contato||'')}${f.telefone?`<div class="muted" style="white-space:nowrap">📱 ${esc(FF?FF.fmtFone(f.telefone):f.telefone)}</div>`:''}${f.email?`<div class="muted">${esc(f.email)}</div>`:''}</td>
       <td style="font-size:12.5px">${esc([f.cidade,f.uf].filter(Boolean).join('/')||'—')}</td>
-      <td style="font-size:12px">${esc(SC_REGIME[f.regime_ibs_cbs]||'—')}${f.aliq_cbs_padrao!=null||f.aliq_ibs_padrao!=null?`<div class="muted">CBS ${numf(f.aliq_cbs_padrao)}% · IBS ${numf(f.aliq_ibs_padrao)}%</div>`:''}</td>
-      <td style="font-size:12px;max-width:260px">${esc(f.insumos||'')}</td><td>${f.ativo?'<span class="pill aprovada">Ativo</span>':'<span class="pill cancelada">Inativo</span>'}</td></tr>`).join('')
-    ||`<tr><td colspan="7" class="empty" style="padding:20px">${(_scForn||[]).length?'Nenhum fornecedor com esta busca.':'Nenhum fornecedor cadastrado. Cadastre ou importe a planilha exportada do Painel.'}</td></tr>`; }
-function scFornEditar(id){ const f=id?(_scForn||[]).find(x=>x.id===id)||{}:{ativo:true};
-  const inp=(k,l,ph,ex)=>`<div class="field" style="margin:0"><label>${l}</label><input id="scfo_${k}" value="${esc(f[k]==null?'':(k.startsWith('aliq')?scNumOut(f[k]):f[k]))}" placeholder="${esc(ph||'')}" ${ex||''}></div>`;
-  modal(`<h3>${id?'Fornecedor':'Novo fornecedor'}</h3>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-      <div style="grid-column:1/-1">${inp('nome','Nome / razão social *','','autofocus')}</div>
-      ${inp('cnpj','CNPJ','00.000.000/0000-00')}${inp('contato','Contato (pessoa)')}
-      ${inp('telefone','WhatsApp (com DDD)','91 99999-9999','inputmode="tel"')}${inp('email','E-mail','','type="email"')}
-      ${inp('cidade','Cidade')}${inp('uf','UF','PA','maxlength="2"')}
-      <div class="field" style="margin:0;grid-column:1/-1"><label>Regime de IBS/CBS</label><select id="scfo_regime_ibs_cbs"><option value="">Não informado</option>${Object.entries(SC_REGIME).map(([k,t])=>`<option value="${k}"${f.regime_ibs_cbs===k?' selected':''}>${esc(t)}</option>`).join('')}</select></div>
-      ${inp('aliq_cbs_padrao','CBS padrão (%)','ex.: 0,9','inputmode="decimal"')}${inp('aliq_ibs_padrao','IBS padrão (%)','ex.: 0,1','inputmode="decimal"')}
-      <div class="field" style="margin:0;grid-column:1/-1"><label>O que fornece</label><input id="scfo_insumos" value="${esc(f.insumos||'')}" placeholder="Ex.: material elétrico, tintas"></div>
-      <div class="field" style="margin:0;grid-column:1/-1"><label>Observação</label><input id="scfo_observacao" value="${esc(f.observacao||'')}"></div>
-      <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="scfo_ativo" ${f.ativo!==false?'checked':''}> Ativo (pode ser convidado)</label></div>
-    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" id="scfoOk">Salvar</button></div>`);
-  $('#scfoOk').onclick=async()=>{ const v=k=>$('#scfo_'+k).value.trim();
-    const row={nome:v('nome'),cnpj:v('cnpj')||null,contato:v('contato')||null,telefone:v('telefone').replace(/\D/g,'')||null,email:v('email')||null,cidade:v('cidade')||null,
-      uf:v('uf').toUpperCase()||null,regime_ibs_cbs:$('#scfo_regime_ibs_cbs').value||null,insumos:v('insumos')||null,observacao:v('observacao')||null,ativo:$('#scfo_ativo').checked,atualizado_em:new Date().toISOString()};
-    if(!row.nome){ toast('Informe o nome.','err'); return; }
-    if(row.telefone&&row.telefone.length<=11)row.telefone='55'+row.telefone;
-    for(const k of ['aliq_cbs_padrao','aliq_ibs_padrao']){ const n=scNumIn(v(k)); if(n!=null&&(isNaN(n)||n<0||n>100)){ toast('Alíquota deve ficar entre 0 e 100.','err'); return; } row[k]=n; }
+      <td style="font-size:12px">${esc(SC_REG_CURTO[f.regime_ibs_cbs]||'—')}${f.aliq_cbs_padrao!=null||f.aliq_ibs_padrao!=null?`<div class="muted">CBS ${numf(f.aliq_cbs_padrao)}% · IBS ${numf(f.aliq_ibs_padrao)}%</div>`:''}</td>
+      <td style="font-size:12px"><span class="pill ${st.cls}" style="white-space:nowrap">${esc(st.t)}</span>${f.ficha_atualizada_em?`<div class="muted" style="font-size:11px">${f.ficha_atualizada_via==='link'?'pelo fornecedor':'no sistema'} · ${scQuando(f.ficha_atualizada_em)}</div>`:''}</td>
+      <td style="font-size:12px;max-width:170px">${esc(f.insumos||'')}</td>
+      <td onclick="event.stopPropagation()" style="white-space:nowrap">${tem?`<button class="btn ghost sm" style="padding:5px 8px" onclick="scFichaWhats(${f.id})" title="Enviar o link da ficha cadastral pelo WhatsApp">📲</button><button class="btn ghost sm" style="padding:5px 8px;margin-left:4px" onclick="scFichaCopiar(${f.id})" title="Copiar o link da ficha cadastral">🔗</button>`:''}<button class="btn ghost sm" style="padding:5px 8px;margin-left:4px" onclick="scFichaImprimir(${f.id})" title="Imprimir a ficha cadastral">🖨</button></td></tr>`; }).join('')
+    ||`<tr><td colspan="8" class="empty" style="padding:20px">${(_scForn||[]).length?'Nenhum fornecedor com esta busca.':'Nenhum fornecedor cadastrado. Cadastre com o número de WhatsApp para poder enviar as cotações e a ficha cadastral.'}</td></tr>`; }
+async function scFornEditar(id){ let FF; try{ FF=await scFichaPronta(); }catch(e){ toast('Não foi possível carregar a ficha cadastral. Recarregue a página.','err'); return; }
+  const f=id?(_scForn||[]).find(x=>x.id===id)||{}:{ativo:true}; const st=id?scFichaSt(f):null;
+  modal(`<h3>${id?'Ficha do fornecedor — '+esc(f.nome):'Novo fornecedor'}</h3>
+    ${st?`<p class="muted" style="font-size:12.5px;margin:0 0 10px"><span class="pill ${st.cls}">${esc(st.t)}</span> ${f.ficha_atualizada_em?`Última atualização ${f.ficha_atualizada_via==='link'?'pelo fornecedor (link)':'no sistema'}${f.ficha_atualizada_por_nome?' — '+esc(f.ficha_atualizada_por_nome):''} em ${scQuando(f.ficha_atualizada_em)}.`:'O fornecedor ainda não enviou a ficha.'}</p>`
+      :`<p class="muted" style="font-size:12.5px;margin:0 0 10px">Para salvar são obrigatórios a razão social, o CNPJ/CPF, a pessoa de contato e o WhatsApp. O restante da ficha pode ser preenchido aqui ou pelo próprio fornecedor, pelo link enviado no WhatsApp.</p>`}
+    <div id="scfoFicha" class="ef-ficha">${FF.formHtml(f,{painel:true})}
+      <fieldset class="ff-sec"><legend>Uso interno</legend><div class="ff-grid">
+        <label class="ff-campo"><span>Insumos que fornece</span><input id="scfo_insumos" value="${esc(f.insumos||'')}" placeholder="Ex.: material elétrico, tintas"></label>
+        <label class="ff-campo ff-chk" style="align-self:end"><input type="checkbox" id="scfo_ativo" ${f.ativo!==false?'checked':''}><span>Ativo (pode ser convidado)</span></label>
+        <label class="ff-campo ff-full"><span>Observação interna (o fornecedor não vê)</span><textarea id="scfo_observacao" rows="2">${esc(f.observacao||'')}</textarea></label>
+      </div></fieldset></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap"><button class="btn ghost" onclick="closeModal()">Cancelar</button>${id?'<button class="btn ghost" id="scfoPrint">🖨 Imprimir</button>':''}<button class="btn primary" id="scfoOk">Salvar</button></div>`);
+  const md=$('#modalRoot .modal'); if(md)md.style.maxWidth='760px';
+  const raiz=$('#scfoFicha'); ['email','email_nfe','pix_chave','contador_contato'].forEach(k=>{ const el=raiz.querySelector('[data-fk="'+k+'"]'); if(el)el.dataset.noupper=''; });
+  FF.ligar(raiz,m=>toast(m));
+  if(id)$('#scfoPrint').onclick=()=>FF.imprimir(Object.assign({},f,FF.ler(raiz)));
+  $('#scfoOk').onclick=async()=>{ const d=FF.ler(raiz);
+    const faltam=FF.faltasPainel(d); if(faltam.length){ FF.marcar(raiz,faltam); toast('Preencha: '+faltam.map(x=>x.t).join(', ')+'.','err'); return; }
+    const formato=FF.problemas(d,true); if(formato.length){ FF.marcar(raiz,formato); toast('Confira: '+formato.map(x=>x.t+' — '+x.msg).join('; ')+'.','err'); return; }
+    const row=Object.assign({},d,{insumos:$('#scfo_insumos').value.trim()||null,observacao:$('#scfo_observacao').value.trim()||null,ativo:$('#scfo_ativo').checked,atualizado_em:new Date().toISOString()});
+    if(!row.cnpj)row.tipo_pessoa=f.tipo_pessoa||'pj';
+    // carimbo da ficha só quando algum dado da ficha mudou
+    const nv=(v,c)=>v==null||v===false||v===''?'':String(c.tipo==='num'?Number(v):c.mask==='doc'?String(v).replace(/\D/g,''):v);
+    const mudou=FF.CAMPOS.some(c=>c.k!=='nome'&&c.k!=='telefone'&&nv(d[c.k],c)!==nv(f[c.k],c));
+    if(mudou)Object.assign(row,{ficha_atualizada_em:new Date().toISOString(),ficha_atualizada_via:'painel',ficha_atualizada_por_nome:profile.nome||profile.email||null});
     $('#scfoOk').disabled=true;
-    const {error}=id?await sb.from('compras_fornecedores').update(row).eq('id',id):await sb.from('compras_fornecedores').insert({...row,criado_por_nome:profile.nome||profile.email});
-    if(error){ $('#scfoOk').disabled=false; toast(error.code==='23505'?'Já existe fornecedor com este CNPJ.':'Erro: '+scErr(error),'err'); return; }
-    closeModal(); toast('Fornecedor salvo.','ok'); _scForn=null; if(_scAba==='fornecedores')scDrawForn(); }; }
+    const {data,error}=id?await sb.from('compras_fornecedores').update(row).eq('id',id).select().single():await sb.from('compras_fornecedores').insert({...row,criado_por_nome:profile.nome||profile.email}).select().single();
+    if(error){ $('#scfoOk').disabled=false; toast(error.code==='23505'?'Já existe fornecedor com este CNPJ.':/column|coluna|schema cache/i.test(error.message||'')?'Rode scripts/compras_fornecedor_ficha.sql no banco (ficha cadastral).':'Erro: '+scErr(error),'err'); return; }
+    closeModal(); toast('Fornecedor salvo.','ok');
+    _scForn=null; if(_scAba==='fornecedores')await scDrawForn();
+    if(!id&&data&&data.ficha_token&&data.telefone&&!FF.status(data).completa&&confirm('Fornecedor cadastrado. Enviar agora o link da ficha cadastral (IBS/CBS) pelo WhatsApp?')){ if(!(_scForn||[]).some(x=>x.id===data.id))(_scForn=_scForn||[]).push(data); scFichaWhats(data.id); } }; }
 /* Importa planilha (xlsx/csv) — aceita a exportação de fornecedores do Painel. Mesmo CNPJ atualiza; novo insere. */
 function scFornImportar(){ const inp=document.createElement('input'); inp.type='file'; inp.accept='.xlsx,.xls,.csv';
   inp.onchange=async()=>{ const file=inp.files[0]; if(!file)return;
@@ -9462,7 +9499,7 @@ function scFornImportar(){ const inp=document.createElement('input'); inp.type='
         const reg=(pick(r,'regimeibscbs','regime','regimetributario')||'').toLowerCase();
         const row={nome,cnpj:pick(r,'cnpj','cnpjcpf','documento'),contato:pick(r,'contato','responsavel','vendedor'),telefone:(pick(r,'telefone','whatsapp','celular','fone')||'').replace(/\D/g,'')||null,
           email:pick(r,'email','email1'),cidade:pick(r,'cidade','municipio'),uf:(pick(r,'uf','estado')||'').toUpperCase().slice(0,2)||null,insumos:pick(r,'insumos','produtos','categoria','categorias','fornece'),
-          observacao:pick(r,'observacao','obs'),regime_ibs_cbs:['regular','simples','simples_por_fora'].includes(reg)?reg:null,painel_id:Number(pick(r,'id'))||null};
+          observacao:pick(r,'observacao','obs'),regime_ibs_cbs:['regular','simples','simples_por_fora','nao_contribuinte'].includes(reg)?reg:null,painel_id:Number(pick(r,'id'))||null};
         const ac=scNumIn(pick(r,'aliqcbspadrao','aliqcbs','cbs')), ai=scNumIn(pick(r,'aliqibspadrao','aliqibs','ibs'));
         if(ac!=null&&!isNaN(ac)&&ac>=0&&ac<=100)row.aliq_cbs_padrao=ac; if(ai!=null&&!isNaN(ai)&&ai>=0&&ai<=100)row.aliq_ibs_padrao=ai;
         if(row.telefone&&row.telefone.length<=11)row.telefone='55'+row.telefone;
