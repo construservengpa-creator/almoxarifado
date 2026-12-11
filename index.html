@@ -8862,11 +8862,11 @@ async function scDrawLista(){ const box=$('#scBody'); if(!box)return; _scDet=nul
       <div class="field" style="margin:0"><label>Situação</label><select id="scfSt" onchange="_scFiltro.st=this.value;scDrawLista()" style="width:auto">
         ${[['andamento','Em andamento'],['aprovadas','Aprovadas'],['encerradas','Reprovadas e canceladas'],['todas','Todas']].map(([k,t])=>`<option value="${k}"${f.st===k?' selected':''}>${t}</option>`).join('')}</select></div>
       <div class="field" style="margin:0"><label>Obra (centro de custo)</label><select id="scfOb" onchange="_scFiltro.obra=this.value;scDrawLista()" style="width:auto;max-width:260px"><option value="">Todas</option>${state.obras.map(o=>`<option value="${esc(o.id)}"${f.obra===o.id?' selected':''}>${esc(o.nome)}</option>`).join('')}</select></div>
-      <div class="field" style="margin:0;flex:1;min-width:180px"><label>Buscar</label><input id="scfQ" value="${esc(f.q)}" placeholder="Nº, obra, solicitante ou justificativa" oninput="_scFiltro.q=this.value;scDrawListaLinhas()"></div></div>
+      <div class="field" style="margin:0;flex:1;min-width:180px"><label>Buscar</label><div class="search" style="max-width:none"><span class="si">⌕</span><input id="scfQ" value="${esc(f.q)}" placeholder="Nº, obra, solicitante ou justificativa (use % para busca composta)" autocomplete="off" oninput="_scFiltro.q=this.value;scDrawListaLinhas()"></div></div></div>
     <div class="tbl-wrap"><table><thead><tr><th>Nº</th><th>Obra</th><th>Solicitante</th><th>Necessidade</th><th>Prioridade</th><th class="num">Itens</th><th class="num">Valor estimado</th><th>Situação</th></tr></thead><tbody id="scListBody"></tbody></table></div>`;
   scDrawListaLinhas(); }
-function scDrawListaLinhas(){ const tb=$('#scListBody'); if(!tb)return; const q=(_scFiltro.q||'').trim().toLowerCase(); const hoje=scHoje();
-  const l=_scLista.filter(s=>!q||[scNum(s.id),s.obra_nome,s.solicitado_por_nome,s.justificativa].some(x=>String(x||'').toLowerCase().includes(q)));
+function scDrawListaLinhas(){ const tb=$('#scListBody'); if(!tb)return; const q=(_scFiltro.q||'').trim(), m=buscaTexto(q); const hoje=scHoje();
+  const l=_scLista.filter(s=>!q||[scNum(s.id),s.obra_nome,s.solicitado_por_nome,s.justificativa].some(m));
   tb.innerHTML=l.map(s=>{ const its=(s.compras_solicitacao_itens||[]); const vivo=['rascunho','aguardando_aprovacao','devolvida'].includes(s.status);
     const atras=vivo&&s.data_necessidade&&s.data_necessidade<hoje;
     return `<tr style="cursor:pointer" onclick="scAbrir(${s.id})"><td class="mono"><b>${scNum(s.id)}</b></td><td>${esc(s.obra_nome||s.obra_id)}</td>
@@ -8941,7 +8941,7 @@ function scDrawForm(){ const box=$('#scBody'), F=_scForm; if(!box||!F)return; $(
         <div class="field"><label>Necessário em</label><input id="scfData" type="date" min="${scHoje()}" value="${esc(F.data_necessidade||'')}"></div></div>
       <div class="field" style="margin-bottom:0"><label>Justificativa</label><textarea id="scfJust" rows="2" placeholder="Para que o material é necessário">${esc(F.justificativa||'')}</textarea></div></div>
     <div class="panel"><h3>Itens</h3>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 4px"><input id="scfBusca" style="flex:1;min-width:220px" placeholder="Buscar produto por nome, código, código auxiliar ou grupo" oninput="scFormBusca(this.value)">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 4px"><div class="search" style="max-width:none;flex:1;min-width:220px"><span class="si">⌕</span><input id="scfBusca" placeholder="Nome, código, auxiliar ou grupo... (ex.: pneu%275)" title="Use % entre as partes para busca composta: pneu%275" autocomplete="off" oninput="scFormBusca(this.value)"></div>
         <button class="btn ghost sm" onclick="scTrazerFaltantes()">↓ Faltantes de requisições</button><button class="btn ghost sm" onclick="scTrazerReposicao()">↓ Reposição abaixo do mínimo</button></div>
       <div id="scfRes"></div><div id="scfItens" style="margin-top:12px"></div></div>
     <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap"><button class="btn ghost" id="scfRasc" onclick="scSalvar(false)">Salvar rascunho</button><button class="btn primary" id="scfEnv" onclick="scSalvar(true)">Enviar para aprovação</button></div>`;
@@ -8952,9 +8952,9 @@ function scFormObra(v){ const F=_scForm; if(!F)return; scFormLer(); F.obra_id=v;
   scDrawFormItens(); }
 function scFormBusca(q){ const box=$('#scfRes'); if(!box)return; q=String(q||'').trim(); const F=_scForm;
   const res=!q?[]:searchProducts(q).filter(p=>!F.itens.some(i=>!i.origem_tipo&&String(i.code)===String(p.code))).slice(0,8);
-  if(!q||!res.length){ box.innerHTML=q?'<div class="muted" style="font-size:12px;padding:6px 2px">Nenhum produto encontrado.</div>':''; return; }
-  box.innerHTML=`<div class="tbl-wrap" style="margin-top:6px"><table><tbody>${res.map(p=>`<tr><td>${esc(p.desc)}<div class="muted" style="font-size:11px">${esc(p.code)}${p.grupo?' · '+esc(p.grupo):''}${F.obra_id?' · saldo na obra '+numf(saldoOf(F.obra_id,p.code))+' '+esc(p.unit||''):''}</div></td>
-    <td class="num" style="width:80px"><button class="btn ghost sm" data-code="${esc(String(p.code))}" onclick="scFormAdd(this.dataset.code)">+ Incluir</button></td></tr>`).join('')}</tbody></table></div>`; }
+  if(!q||!res.length){ box.innerHTML=q?'<div class="muted" style="font-size:12px;padding:8px 2px">Nenhum item encontrado.</div>':''; return; }
+  box.innerHTML=`<div class="tbl-wrap" style="margin-top:10px"><table><tbody>${res.map(p=>`<tr><td>${esc(p.desc)}<br><span class="muted" style="font-size:11px">${esc(p.code)}${p.aux?' · aux '+esc(p.aux):''}${p.grupo?' · '+esc(p.grupo):''}${F.obra_id?' · saldo '+numf(saldoOf(F.obra_id,p.code))+' '+esc(p.unit||''):''}</span></td>
+    <td class="num" style="width:80px"><button class="btn ghost sm" style="white-space:nowrap" data-code="${esc(String(p.code))}" onclick="scFormAdd(this.dataset.code)">+ Add</button></td></tr>`).join('')}</tbody></table></div>`; }
 function scFormAdd(code){ const p=findProduct(code), F=_scForm; if(!p||!F)return; scFormLer();
   if(F.itens.some(i=>!i.origem_tipo&&String(i.code)===String(p.code))){ toast('Este produto já está na lista.','warn'); return; }
   F.itens.push({code:String(p.code),descricao:p.desc,unidade:p.unit||'',grupo:p.grupo||'',quantidade:1,valor_unit_estimado:Number(p.custo)||0,observacao:''});
@@ -9089,7 +9089,7 @@ async function scDrawMesa(){ const box=$('#scBody'); if(!box)return; box.innerHT
       <div class="card neutral"><div class="stripe"></div><div class="lbl">Carga por comprador</div><div style="font-size:12.5px;margin-top:8px">${Object.entries(carga).sort((a,b)=>b[1]-a[1]).map(([n,c])=>`<div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(n)}</span><b>${c}</b></div>`).join('')||'<span class="muted">nenhum item distribuído</span>'}</div></div></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
       <div class="field" style="margin:0"><label>Comprador</label><select id="scmF" onchange="_scMesaFiltro.comp=this.value;scDrawMesaLinhas()" style="width:auto"><option value="">Todos</option><option value="__sem"${f.comp==='__sem'?' selected':''}>Sem comprador</option>${comps.map(u=>`<option value="${u.id}"${f.comp===u.id?' selected':''}>${esc(u.rot)}</option>`).join('')}</select></div>
-      <div class="field" style="margin:0;flex:1;min-width:180px"><label>Buscar</label><input id="scmQ" value="${esc(f.q)}" placeholder="Produto, código, grupo, obra ou SC" oninput="_scMesaFiltro.q=this.value;scDrawMesaLinhas()"></div>
+      <div class="field" style="margin:0;flex:1;min-width:180px"><label>Buscar</label><div class="search" style="max-width:none"><span class="si">⌕</span><input id="scmQ" value="${esc(f.q)}" placeholder="Produto, código, grupo, obra ou SC (use % para busca composta)" autocomplete="off" oninput="_scMesaFiltro.q=this.value;scDrawMesaLinhas()"></div></div>
       <button class="btn ghost sm" onclick="scDistribuirAuto()">Distribuir pelas regras de grupo</button></div>
     <div id="scmBulk" style="display:none;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;background:#f7f5f0;border-radius:10px;margin-bottom:10px">
       <b id="scmN"></b><button class="btn primary sm" onclick="scCotNova()">💬 Nova cotação</button><button class="btn ghost sm" onclick="scCompraDireta()">Compra direta</button>
@@ -9097,8 +9097,8 @@ async function scDrawMesa(){ const box=$('#scBody'); if(!box)return; box.innerHT
       <button class="btn danger sm" onclick="scCancelarSel()">Cancelar itens</button></div>
     <div class="tbl-wrap"><table><thead><tr><th style="width:30px"><input type="checkbox" style="width:auto" id="scmAll" onchange="scMesaTodos(this.checked)"></th><th>SC</th><th>Obra</th><th>Produto</th><th class="num">Qtd</th><th class="num">Valor est.</th><th>Necessário em</th><th class="num">Na mesa</th><th>Comprador</th></tr></thead><tbody id="scmBody"></tbody></table></div>`;
   scDrawMesaLinhas(); }
-function scMesaVisiveis(){ const f=_scMesaFiltro, q=(f.q||'').trim().toLowerCase();
-  return _scMesa.filter(i=>(!f.comp||(f.comp==='__sem'?!i.comprador_id:i.comprador_id===f.comp))&&(!q||[i.descricao,i.code,i.grupo,(i.compras_solicitacoes||{}).obra_nome,scNum(i.solicitacao_id)].some(x=>String(x||'').toLowerCase().includes(q)))); }
+function scMesaVisiveis(){ const f=_scMesaFiltro, q=(f.q||'').trim(), m=buscaTexto(q);
+  return _scMesa.filter(i=>(!f.comp||(f.comp==='__sem'?!i.comprador_id:i.comprador_id===f.comp))&&(!q||[i.descricao,i.code,i.grupo,(i.compras_solicitacoes||{}).obra_nome,scNum(i.solicitacao_id)].some(m))); }
 function scDrawMesaLinhas(){ const tb=$('#scmBody'); if(!tb)return; const hoje=scHoje(), comps=scCompradores();
   const l=scMesaVisiveis();
   tb.innerHTML=l.map(i=>{ const s=i.compras_solicitacoes||{}, qa=Number(i.quantidade_aprovada!=null?i.quantidade_aprovada:i.quantidade); const atras=s.data_necessidade&&s.data_necessidade<hoje;
@@ -9213,12 +9213,12 @@ async function scDrawForn(){ const box=$('#scBody'); if(!box)return; if(!await s
   try{ await scLoadForn(true); }catch(e){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(e)}</div></div>`; return; }
   if(_scAba!=='fornecedores'||!$('#scBody'))return;
   box.innerHTML=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
-      <div class="field" style="margin:0;flex:1;min-width:200px"><label>Buscar</label><input value="${esc(_scFornQ)}" placeholder="Nome, CNPJ, cidade ou o que fornece" oninput="_scFornQ=this.value;scDrawFornLinhas()"></div>
+      <div class="field" style="margin:0;flex:1;min-width:200px"><label>Buscar</label><div class="search" style="max-width:none"><span class="si">⌕</span><input value="${esc(_scFornQ)}" placeholder="Nome, CNPJ, cidade ou o que fornece (use % para busca composta)" autocomplete="off" oninput="_scFornQ=this.value;scDrawFornLinhas()"></div></div>
       <div class="muted" style="font-size:12px;padding-bottom:8px">${_scForn.filter(f=>f.ativo).length} ativo(s) de ${_scForn.length}</div></div>
     <div class="tbl-wrap"><table><thead><tr><th>Fornecedor</th><th>CNPJ</th><th>Contato</th><th>Cidade</th><th>IBS/CBS</th><th>Fornece</th><th>Situação</th></tr></thead><tbody id="scfoBody"></tbody></table></div>`;
   scDrawFornLinhas(); }
-function scDrawFornLinhas(){ const tb=$('#scfoBody'); if(!tb)return; const q=(_scFornQ||'').trim().toLowerCase();
-  const l=(_scForn||[]).filter(f=>!q||[f.nome,f.cnpj,f.cidade,f.uf,f.insumos,f.contato].some(x=>String(x||'').toLowerCase().includes(q)));
+function scDrawFornLinhas(){ const tb=$('#scfoBody'); if(!tb)return; const q=(_scFornQ||'').trim(), m=buscaTexto(q);
+  const l=(_scForn||[]).filter(f=>!q||[f.nome,f.cnpj,f.cidade,f.uf,f.insumos,f.contato].some(m));
   tb.innerHTML=l.map(f=>`<tr style="cursor:pointer" onclick="scFornEditar(${f.id})"><td><b>${esc(f.nome)}</b></td><td class="mono" style="font-size:12px">${esc(f.cnpj||'—')}</td>
       <td style="font-size:12.5px">${esc(f.contato||'')}${f.telefone?`<div class="muted">📱 ${esc(f.telefone)}</div>`:''}${f.email?`<div class="muted">${esc(f.email)}</div>`:''}</td>
       <td style="font-size:12.5px">${esc([f.cidade,f.uf].filter(Boolean).join('/')||'—')}</td>
@@ -9434,7 +9434,7 @@ async function scCotTirarItem(item){ const {error}=await sb.rpc('compras_cot_rem
   toast('Item retirado; voltou para a mesa.','ok'); scCotAbrir(_scCotDet); }
 async function scCotConvidar(id){ let forn; try{ forn=await scLoadForn(true); }catch(e){ toast('Erro: '+scErr(e),'err'); return; }
   const ja=new Set(((_scCot&&_scCot.cot.id===id)?_scCot.convites:[]).map(v=>v.fornecedor_id)); const l=forn.filter(f=>f.ativo&&!ja.has(f.id));
-  modal(`<h3>Convidar fornecedores · ${scCotNum(id)}</h3>${l.length?`<div class="field"><input id="sccvQ" placeholder="Buscar por nome, cidade ou o que fornece" oninput="scCotConvFiltro()"></div>
+  modal(`<h3>Convidar fornecedores · ${scCotNum(id)}</h3>${l.length?`<div class="field"><div class="search" style="max-width:none"><span class="si">⌕</span><input id="sccvQ" placeholder="Nome, cidade ou o que fornece (use % para busca composta)" autocomplete="off" oninput="scCotConvFiltro()"></div></div>
     <div id="sccvL" style="max-height:50vh;overflow:auto;border:1px solid #e4dfd4;border-radius:8px">${l.map(f=>`<label data-t="${esc([f.nome,f.cidade,f.insumos].join(' ').toLowerCase())}" style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid #f0ece4;font-size:13px">
       <input type="checkbox" value="${f.id}" style="width:auto"><span style="flex:1"><b>${esc(f.nome)}</b><span class="muted" style="font-size:11.5px">${f.insumos?' · '+esc(f.insumos):''}${f.cidade?' · '+esc(f.cidade):''}</span>${f.telefone?'':' <span style="color:#b9770e;font-size:11px">sem WhatsApp</span>'}</span></label>`).join('')}</div>`
     :`<p class="mp">Todos os fornecedores ativos já foram convidados${forn.length?'':', ou não há fornecedor cadastrado'}. Cadastre em <a href="javascript:void(0)" onclick="closeModal();scSetAba('fornecedores')">Fornecedores</a>.</p>`}
@@ -9442,7 +9442,7 @@ async function scCotConvidar(id){ let forn; try{ forn=await scLoadForn(true); }c
   const ok=$('#sccvOk'); if(ok)ok.onclick=async()=>{ const ids=[...document.querySelectorAll('#sccvL input:checked')].map(x=>Number(x.value)); if(!ids.length){ toast('Marque os fornecedores.','err'); return; }
     ok.disabled=true; const {data,error}=await sb.rpc('compras_cot_convidar',{p_cot:id,p_fornecedores:ids}); if(error){ ok.disabled=false; toast('Erro: '+scErr(error),'err'); return; }
     closeModal(); toast((data||0)+' fornecedor(es) convidado(s). '+(_scCot&&_scCot.cot.status==='rascunho'?'Abra a cotação e envie os links.':'Envie os links pelo WhatsApp.'),'ok'); scCotAbrir(id); }; }
-function scCotConvFiltro(){ const q=($('#sccvQ').value||'').trim().toLowerCase(); document.querySelectorAll('#sccvL label').forEach(l=>l.style.display=!q||l.dataset.t.includes(q)?'':'none'); }
+function scCotConvFiltro(){ const q=($('#sccvQ').value||'').trim(), m=buscaTexto(q); document.querySelectorAll('#sccvL label').forEach(l=>l.style.display=!q||m(l.dataset.t)?'':'none'); }
 function scConvDe(id){ return (_scCot&&_scCot.convites||[]).find(v=>v.id===id); }
 async function scConvCopiar(id){ const v=scConvDe(id); if(!v)return; if(_scCot.cot.status==='rascunho')toast('Atenção: o link só funciona depois de "Abrir para propostas".','warn');
   try{ await navigator.clipboard.writeText(scLinkConvite(v.token)); toast('Link copiado.','ok'); }catch(e){ prompt('Copie o link:',scLinkConvite(v.token)); }
