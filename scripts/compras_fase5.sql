@@ -85,7 +85,7 @@ declare v_nome text := public.compras_distribuidor(); v_n int; r record;
 begin
   if v_nome is null then raise exception 'Só quem distribui a mesa pode aplicar as regras de grupo.' using errcode = 'P0001'; end if;
   create temp table if not exists _compras_dist (id bigint, solicitacao_id bigint, comprador_nome text) on commit drop;
-  delete from _compras_dist;
+  delete from _compras_dist where true;
   with alvo as (
     update public.compras_solicitacao_itens i
        set comprador_id = g.comprador_id, comprador_nome = g.comprador_nome, distribuido_em = now(), distribuido_auto = true, atualizado_em = now()

@@ -684,7 +684,7 @@ begin
   if c.pedidos_gerados_em is not null then raise exception 'Os pedidos desta cotação já foram gerados.' using errcode = 'P0001'; end if;
 
   create temp table if not exists _pc_map (convite_id bigint, obra_id text, pedido_id bigint) on commit drop;
-  delete from _pc_map;
+  delete from _pc_map where true;
 
   for it in select * from public.compras_cotacao_itens where cotacao_id = p_cot order by ordem loop
     v_disp := 0;
