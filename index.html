@@ -8839,7 +8839,11 @@ async function renderSuprimentos(){
   scLoadUsers().catch(()=>{});
   scSetAba(_scAba);
 }
-function scSetAba(a){ if(_scPerm&&!scAbasPermitidas().some(x=>x[0]===a)){ a=(scAbasPermitidas()[0]||['solicitacoes'])[0]; } _scAba=a;
+function scSetAba(a){ if(_scPerm&&!scAbasPermitidas().some(x=>x[0]===a)){ a=(scAbasPermitidas()[0]||['solicitacoes'])[0]; }
+  // o comprador entra na mesa já vendo só os itens dele (o admin, que distribui, entra vendo todos); o filtro continua livre
+  const eu=profile&&profile.id;
+  if(a==='mesa'&&(_scAba!=='mesa'||_scMesaFiltro.dono!==eu)){ _scMesaFiltro.comp=(!scPode('admin')&&eu)?eu:''; _scMesaFiltro.dono=eu; _scMesaSel.clear(); }
+  _scAba=a;
   document.querySelectorAll('#view .tabs button[id^="scTab_"]').forEach(b=>b.classList.toggle('on',b.id==='scTab_'+a));
   $('#topActions').innerHTML='';
   if(a==='solicitacoes'){ if(_scForm)scDrawForm(); else if(_scDet)scAbrir(_scDet); else scDrawLista(); }
@@ -9857,7 +9861,8 @@ function sc4Falta(box){ box.innerHTML=isAdmin()?`<div class="panel" style="borde
 async function scCarregarAlertas(){ const {data,error}=await sb.rpc('compras_alertas'); if(error){ if(scSemTabela(error)||/compras_alertas/.test(error.message||''))_sc4Ok=false; throw error; }
   _sc4Ok=true; _scAlertas=(data||[]).sort((a,b)=>SC_ALERTA_ORD[a.nivel]-SC_ALERTA_ORD[b.nivel]||(b.dias||0)-(a.dias||0)); return _scAlertas; }
 async function scContaAlertas(){ if(_sc4Ok===false||!scPode('comprador'))return 0; try{ await scCarregarAlertas(); }catch(e){ return 0; } return _scAlertas.filter(a=>a.nivel==='alto').length; }
-function scAlertaAbrir(a){ if(a.ref==='pc'){ _scPcDet=a.id; scSetAba('pedidos'); } else if(a.ref==='sc'){ scAbrir(a.id); } else if(a.ref==='cot'){ _scCotDet=a.id; scSetAba('cotacoes'); } else scSetAba('mesa'); }
+function scAlertaAbrir(a){ if(a.ref==='pc'){ _scPcDet=a.id; scSetAba('pedidos'); } else if(a.ref==='sc'){ scAbrir(a.id); } else if(a.ref==='cot'){ _scCotDet=a.id; scSetAba('cotacoes'); } else { scSetAba('mesa'); // abre a mesa filtrada no comprador do alerta (ou nos itens sem comprador)
+    const u=a.comprador?(_scUsers||[]).find(x=>x.rot===a.comprador):null; _scMesaFiltro.comp=!a.comprador?'__sem':(u?u.id:''); } }
 function scCobrar(ix){ const a=(_scAlertas||[])[ix]; if(!a)return;
   const txt=a.tipo==='pc_atrasado'?`Olá! O pedido ${scPcNum(a.id)} estava previsto para ${(a.detalhe.match(/previsão (\S+)/)||[])[1]||'uma data já vencida'} e ainda não chegou completo em ${a.obra||'obra'}. Pode nos informar a nova previsão de entrega? Pedido: ${scLinkPedido(a.token)}`
     :`Olá! Enviamos o pedido de compra ${scPcNum(a.id)} e ainda não tivemos a confirmação. Pode confirmar o pedido e a previsão de entrega pelo link? ${scLinkPedido(a.token)}`;
