@@ -8821,7 +8821,7 @@ async function refreshSupBadge(){ if(!scVeModulo())return; const b=$('#navBadgeS
   const nal=_scAba==='acompanhamento'&&activeTab==='suprimentos'?(_scAlertas||[]).filter(a=>a.nivel==='alto').length:await scContaAlertas().catch(()=>0);
   if(b){ const t=na+nm+np+nal; b.textContent=t; b.style.display=t?'':'none'; }
   const set=(id,n)=>{ const e=document.getElementById(id); if(e){ e.textContent=n; e.style.display=n?'':'none'; } };
-  set('scTabN_aprovacao',na); set('scTabN_mesa',nm); set('scTabN_aprovpc',np); set('scTabN_acompanhamento',nal); }
+  set('scTabN_aprovacao',na); set('scTabN_mesa',nm); set('scTabN_aprovpc',np); set('scTabN_acompanhamento',nal); scPainelAuto(); }
 
 async function renderSuprimentos(){
   $('#view').innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
@@ -9845,7 +9845,8 @@ function scPcPainelEntrega(d){ const p=d.pc, id=p.id; if(_sc3Ok===false||!['apro
    atrasado ou sem confirmação, cobrar o fornecedor pelo WhatsApp. Os prazos de alerta ficam em Configuração.
    Indicadores do período (compras_indicadores): valor comprado, tempos de cada etapa, entrega no prazo,
    confirmação do fornecedor e economia na cotação. "Exportar relatório" gera o .xlsx nas colunas do relatório
-   do Sienge (compras_relatorio), o mesmo formato que o Painel de Suprimentos importa. Banco: scripts/compras_fase4.sql. */
+   do Sienge (compras_relatorio), o mesmo formato que o Painel de Suprimentos importa. O Painel também recebe essas linhas
+   sozinho (scPainelSync, abaixo), sem importar arquivo. Banco: scripts/compras_fase4.sql. */
 let _sc4Ok=null, _scAlertas=null, _scIndPer='90', _scInd=null;
 const SC_ALERTA_ORD={alto:0,medio:1};
 function sc4Falta(box){ box.innerHTML=isAdmin()?`<div class="panel" style="border-left:4px solid #f5a623;background:#fffaf0"><h3 style="margin-top:0">🛍 Fase 4 — falta rodar o script do banco</h3>
@@ -9900,7 +9901,8 @@ async function scDrawInd(){ const box=$('#scBody'); if(!box)return; box.innerHTM
   $('#topActions').innerHTML=`<button class="btn ghost sm" onclick="scExportarRelatorio()">⬇ Exportar relatório (formato Sienge)</button>`;
   box.innerHTML=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
       <div class="field" style="margin:0"><label>Período (aprovação do pedido)</label><select onchange="_scIndPer=this.value;scDrawInd()" style="width:auto">${[['30','Últimos 30 dias'],['90','Últimos 90 dias'],['180','Últimos 180 dias'],['365','Últimos 12 meses'],['ano','Este ano']].map(([v,t])=>`<option value="${v}"${_scIndPer===v?' selected':''}>${t}</option>`).join('')}</select></div>
-      <div class="muted" style="font-size:12px;padding-bottom:8px">${scData(k.periodo&&k.periodo.desde)} a ${scData(k.periodo&&k.periodo.ate)}</div></div>
+      <div class="muted" style="font-size:12px;padding-bottom:8px">${scData(k.periodo&&k.periodo.desde)} a ${scData(k.periodo&&k.periodo.ate)}</div>
+      ${scPode('comprador')?`<div class="muted" id="scPainelSt" style="font-size:12px;padding-bottom:8px;margin-left:auto">${scPainelStHtml()}</div>`:''}</div>
     <div class="cards">${card('neutral','Comprado (pedidos aprovados)',money(k.valor),`${k.pedidos||0} pedido(s)`)}
       ${card('neutral','Compra direta (sem cotação)',pct(Number(k.valor_direta)||0,Number(k.valor)||0),`${money(k.valor_direta)} · ${k.pedidos_direta||0} pedido(s)`)}
       ${card(econ>=0?'ok':'alert','Economia na cotação',money(econ),`vs. média das propostas · ${k.itens_cotados||0} item(ns) · vs. maior: ${money(k.economia_maior)}`)}
@@ -9929,6 +9931,25 @@ async function scExportarRelatorio(){ const {data,error}=await sb.rpc('compras_r
   const aoa=[SC_REL_COLS.map(c=>c[1]),...l.map(r=>SC_REL_COLS.map(c=>r[c[0]]==null?'':r[c[0]]))];
   const ws=XLSX.utils.aoa_to_sheet(aoa), wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Relatorio');
   XLSX.writeFile(wb,'compras_estoque_relatorio-'+scHoje().replace(/-/g,'')+'.xlsx'); toast(l.length+' linha(s) exportada(s).','ok'); }
+
+/* ---------- Painel de Suprimentos: foto das compras ----------
+   A função compras-estoque-sync do Painel (projeto xuukjnpkltvgzjfgivnd) confere este login, lê compras_relatorio
+   com ele e troca a foto das compras do estoque no Painel, que as junta ao relatório do Sienge. Roda sozinha depois
+   das ações no módulo (no máximo uma vez por minuto, só para compradores) e pelo botão em Indicadores. */
+const PAINEL_COMPRAS_SYNC='https://xuukjnpkltvgzjfgivnd.supabase.co/functions/v1/compras-estoque-sync';
+let _scPainelT=null, _scPainelInfo=null;
+function scPainelAuto(){ if(!scPode('comprador')||_sc4Ok===false)return; const ult=Number(localStorage.getItem('scPainelEm')||0);
+  clearTimeout(_scPainelT); _scPainelT=setTimeout(()=>scPainelSync(false),Date.now()-ult>60000?10000:60000-(Date.now()-ult)+10000); }
+async function scPainelSync(manual){ clearTimeout(_scPainelT);
+  try{ const {data:sd}=await sb.auth.getSession(); const tk=sd&&sd.session&&sd.session.access_token; if(!tk)throw new Error('sessão expirada');
+    const res=await fetch(PAINEL_COMPRAS_SYNC,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:'{}'});
+    const r=await res.json().catch(()=>({})); if(!res.ok)throw new Error(r.error||('HTTP '+res.status));
+    localStorage.setItem('scPainelEm',String(Date.now())); _scPainelInfo={ok:true,linhas:r.linhas,em:Date.now()};
+    if(manual)toast(`Painel de Suprimentos atualizado: ${r.linhas} linha(s) de compras.`,'ok');
+  }catch(e){ _scPainelInfo={ok:false,erro:(e&&e.message)||String(e),em:Date.now()}; if(manual)toast('Não foi possível atualizar o Painel: '+esc(_scPainelInfo.erro),'err'); else console.warn('Painel (compras):',e); }
+  const el=$('#scPainelSt'); if(el)el.innerHTML=scPainelStHtml(); }
+function scPainelStHtml(){ const i=_scPainelInfo, ult=Number(localStorage.getItem('scPainelEm')||0);
+  return `Painel de Suprimentos: ${i&&!i.ok?`<span style="color:#c0392b">falhou (${esc(i.erro)})</span>`:ult?'compras enviadas '+fmtDate(ult)+(i&&i.ok?` · ${i.linhas} linha(s)`:''):'ainda não enviado deste aparelho'} · <a href="javascript:void(0)" onclick="scPainelSync(true)">Atualizar agora</a>`; }
 
 /* ---------- Configuração: prazos dos alertas ---------- */
 function scPrazosHtml(){ if(_sc4Ok===false||!_scCfg||_scCfg.alerta_dias_aprovacao==null)return '';
