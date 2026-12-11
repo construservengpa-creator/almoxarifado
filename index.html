@@ -2587,7 +2587,7 @@ const titles={ painel:['Painel','Visão por obra'],entrada:['Entrada / Nota Fisc
   mutuo:['Mútuo entre Empresas','Controle de valores entre empresas e fechamento por período'],
   devolucao:['Devolução de Materiais','Ao fornecedor (nota de devolução) e de requisição (retorno ao estoque)'],
   compras:['Compras','Faltantes de requisições e reposição de estoque'],
-  suprimentos:['Compras (novo fluxo)','Solicitação, aprovação, mesa, cotação, pedido de compra, alçadas e recebimento'],
+  suprimentos:['Compras (novo fluxo)','Solicitação, aprovação, cotação, pedido, recebimento, acompanhamento e indicadores'],
   transfer:['Transferência entre Obras','Mover saldo de uma obra para outra'],consulta:['Consulta','Buscar por nome, código ou equipamento'],
   obras:['Obras','Cadastro de obras'],aplic:['Aplicações','Equipamentos e veículos (placa/tag)'],tiposetor:['Tipos & Setores','Opções de tipo e setor usadas em Aplicações'],produtos:['Produtos & Etiquetas','Catálogo e códigos de barras'],importar:['Importar Planilha','Carga inicial por obra'],empresas:['Empresas','Razão social, CNPJ e endereço'],admin:['Administração','Usuários e exclusões protegidas'],relatorios:['Relatórios','Consumo por aplicação, tipo, obra e produto'],
   patrimonio:['Bens Patrimoniais','Cadastro, plaqueta, valor contábil e histórico de cada equipamento'],patlocal:['Localização por Obra','Onde está cada equipamento agora'],patmov:['Envios e Retornos','Guias de remessa para as obras, transferências e recebimento'],patdeprec:['Depreciação','Mapa mensal, rateio por obra e por categoria'],auditoria:['Auditoria','Histórico de ações no sistema'] };
@@ -8818,9 +8818,10 @@ async function refreshSupBadge(){ if(!scVeModulo())return; const b=$('#navBadgeS
       scPode('comprador')?sb.from('compras_solicitacao_itens').select('id',{count:'exact',head:true}).eq('status','aprovado').is('comprador_id',null):{count:0}]);
     if(a.error||m.error){ if(b)b.style.display='none'; return; } na=a.count||0; nm=m.count||0; }catch(e){ return; }
   const np=scPode('aprov_pc')||scPode('comprador')?await scContaAprovPc().catch(()=>0):0;
-  if(b){ const t=na+nm+np; b.textContent=t; b.style.display=t?'':'none'; }
+  const nal=_scAba==='acompanhamento'&&activeTab==='suprimentos'?(_scAlertas||[]).filter(a=>a.nivel==='alto').length:await scContaAlertas().catch(()=>0);
+  if(b){ const t=na+nm+np+nal; b.textContent=t; b.style.display=t?'':'none'; }
   const set=(id,n)=>{ const e=document.getElementById(id); if(e){ e.textContent=n; e.style.display=n?'':'none'; } };
-  set('scTabN_aprovacao',na); set('scTabN_mesa',nm); set('scTabN_aprovpc',np); }
+  set('scTabN_aprovacao',na); set('scTabN_mesa',nm); set('scTabN_aprovpc',np); set('scTabN_acompanhamento',nal); }
 
 async function renderSuprimentos(){
   $('#view').innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
@@ -8843,7 +8844,7 @@ function scSetAba(a){ if(_scPerm&&!scAbasPermitidas().some(x=>x[0]===a)){ a=(scA
   $('#topActions').innerHTML='';
   if(a==='solicitacoes'){ if(_scForm)scDrawForm(); else if(_scDet)scAbrir(_scDet); else scDrawLista(); }
   else if(a==='aprovacao')scDrawAprov(); else if(a==='mesa')scDrawMesa(); else if(a==='cotacoes')scDrawCots(); else if(a==='pedidos')scDrawPcs();
-  else if(a==='aprovpc')scDrawAprovPc(); else if(a==='fornecedores')scDrawForn(); else scDrawConfig();
+  else if(a==='aprovpc')scDrawAprovPc(); else if(a==='fornecedores')scDrawForn(); else if(a==='acompanhamento')scDrawAcomp(); else if(a==='indicadores')scDrawInd(); else scDrawConfig();
   refreshSupBadge(); }
 
 /* ---------- Solicitações: lista ---------- */
@@ -9142,7 +9143,7 @@ async function scDrawConfig(){ const box=$('#scBody'); if(!box)return; box.inner
   const semGrupo=state.products.filter(p=>!String(p.grupo||'').trim()).length;
   const users=_scUsers||[], comps=scCompradores();
   await scLoadAlc().catch(()=>{}); if(_scAba!=='config'||!$('#scBody'))return;
-  box.innerHTML=scLiberarHtml()+`<div class="panel"><h3>Aprovadores por centro de custo</h3><p class="desc">Quem aprova as solicitações de compra de cada obra. É separado de quem aprova requisições. O administrador aprova qualquer obra; uma obra sem aprovador só pode ser aprovada pelo administrador.</p>
+  box.innerHTML=scLiberarHtml()+scPrazosHtml()+`<div class="panel"><h3>Aprovadores por centro de custo</h3><p class="desc">Quem aprova as solicitações de compra de cada obra. É separado de quem aprova requisições. O administrador aprova qualquer obra; uma obra sem aprovador só pode ser aprovada pelo administrador.</p>
       <div class="tbl-wrap"><table><thead><tr><th>Obra (centro de custo)</th><th>Aprovadores</th><th>Incluir</th></tr></thead><tbody>
       ${state.obras.map(o=>{ const l=ap[o.id]||[]; return `<tr><td>${esc(o.nome)}</td>
         <td>${l.map(a=>`<span class="pill tr" style="margin:2px 4px 2px 0;display:inline-flex;gap:6px;align-items:center">${esc(a.usuario_nome||'—')}<a href="javascript:void(0)" title="Tirar" style="color:inherit;text-decoration:none" data-o="${esc(o.id)}" data-u="${a.usuario_id}" onclick="scAprovDel(this.dataset.o,this.dataset.u)">✕</a></span>`).join('')||'<span class="muted" style="font-size:12px">só o administrador</span>'}</td>
@@ -9714,8 +9715,8 @@ async function scPermCarregar(){
 function scPode(k){ if(!_scPerm)return isAdmin(); return !!(_scPerm.admin||_scPerm[k]); }
 function scVeModulo(){ return scPode('comprador')||scPode('aprov_sc')||scPode('aprov_pc'); }
 function scAbasPermitidas(){ const c=scPode('comprador');
-  return [['solicitacoes','📝 Solicitações',c||scPode('aprov_sc')],['aprovacao','✔ Aprovação de SC',scPode('aprov_sc')],['mesa','🛒 Mesa de compras',c],['cotacoes','💬 Cotações',c],
-    ['pedidos','📄 Pedidos',c||scPode('aprov_pc')],['aprovpc','✅ Aprovação de pedidos',c||scPode('aprov_pc')],['fornecedores','🏪 Fornecedores',c],['config','⚙ Configuração',scPode('admin')]]
+  return [['acompanhamento','🔔 Acompanhamento',c],['solicitacoes','📝 Solicitações',c||scPode('aprov_sc')],['aprovacao','✔ Aprovação de SC',scPode('aprov_sc')],['mesa','🛒 Mesa de compras',c],['cotacoes','💬 Cotações',c],
+    ['pedidos','📄 Pedidos',c||scPode('aprov_pc')],['aprovpc','✅ Aprovação de pedidos',c||scPode('aprov_pc')],['fornecedores','🏪 Fornecedores',c],['indicadores','📊 Indicadores',c||scPode('aprov_sc')||scPode('aprov_pc')],['config','⚙ Configuração',scPode('admin')]]
     .filter(a=>a[2]).map(a=>[a[0],a[1]]); }
 function sc3Aviso(){ if(_sc3Ok!==false||!isAdmin())return '';
   return `<div class="panel" style="border-left:4px solid #f5a623;background:#fffaf0"><h3 style="margin-top:0">🛍 Fase 3 — falta rodar o script do banco</h3>
@@ -9838,6 +9839,105 @@ function scPcPainelEntrega(d){ const p=d.pc, id=p.id; if(_sc3Ok===false||!['apro
     ${rc.length?`<div class="tbl-wrap" style="margin-bottom:10px"><table><thead><tr><th>Nota</th><th>Item</th><th class="num">Qtd</th><th>Lançado por</th></tr></thead><tbody>
       ${rc.map(r=>{ const it=d.itens.find(i=>i.id===r.pedido_item_id)||{}; return `<tr><td class="mono">${esc(r.doc||'—')}</td><td style="font-size:12.5px">${esc(it.descricao||it.code||'')}</td><td class="num">${numf(r.quantidade)} ${esc(it.unidade||'')}</td><td style="font-size:12px">${esc(r.criado_por_nome||'')} <span class="muted">${scQuando(r.criado_em)}</span></td></tr>`; }).join('')}</tbody></table></div>`:''}
     ${btn.length?`<div style="display:flex;gap:8px;flex-wrap:wrap">${btn.join('')}</div>`:''}</div>`; }
+
+/* ===== COMPRAS · FASE 4: ACOMPANHAMENTO, INDICADORES E RELATÓRIO PARA O PAINEL =====
+   Acompanhamento: o que está atrasado ou parado (compras_alertas), com o atalho para abrir e, no pedido
+   atrasado ou sem confirmação, cobrar o fornecedor pelo WhatsApp. Os prazos de alerta ficam em Configuração.
+   Indicadores do período (compras_indicadores): valor comprado, tempos de cada etapa, entrega no prazo,
+   confirmação do fornecedor e economia na cotação. "Exportar relatório" gera o .xlsx nas colunas do relatório
+   do Sienge (compras_relatorio), o mesmo formato que o Painel de Suprimentos importa. Banco: scripts/compras_fase4.sql. */
+let _sc4Ok=null, _scAlertas=null, _scIndPer='90', _scInd=null;
+const SC_ALERTA_ORD={alto:0,medio:1};
+function sc4Falta(box){ box.innerHTML=isAdmin()?`<div class="panel" style="border-left:4px solid #f5a623;background:#fffaf0"><h3 style="margin-top:0">🛍 Fase 4 — falta rodar o script do banco</h3>
+    <p class="desc">Acompanhamento, indicadores e o relatório para o Painel usam funções novas. Rode uma vez no <b>SQL Editor</b> do Supabase (projeto Estoque) e clique em Atualizar.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary sm" onclick="copiarScSQL('compras_fase4.sql')">Copiar script SQL</button><button class="btn ghost sm" onclick="_sc4Ok=null;scSetAba(_scAba)">Atualizar</button></div>
+    <p class="muted" style="font-size:12px;margin-top:10px">Arquivo no repositório: scripts/compras_fase4.sql</p></div>`
+    :'<div class="tbl-wrap"><div class="empty" style="padding:24px">Ainda não disponível. Peça ao administrador para concluir a configuração do banco.</div></div>'; }
+async function scCarregarAlertas(){ const {data,error}=await sb.rpc('compras_alertas'); if(error){ if(scSemTabela(error)||/compras_alertas/.test(error.message||''))_sc4Ok=false; throw error; }
+  _sc4Ok=true; _scAlertas=(data||[]).sort((a,b)=>SC_ALERTA_ORD[a.nivel]-SC_ALERTA_ORD[b.nivel]||(b.dias||0)-(a.dias||0)); return _scAlertas; }
+async function scContaAlertas(){ if(_sc4Ok===false||!scPode('comprador'))return 0; try{ await scCarregarAlertas(); }catch(e){ return 0; } return _scAlertas.filter(a=>a.nivel==='alto').length; }
+function scAlertaAbrir(a){ if(a.ref==='pc'){ _scPcDet=a.id; scSetAba('pedidos'); } else if(a.ref==='sc'){ scAbrir(a.id); } else if(a.ref==='cot'){ _scCotDet=a.id; scSetAba('cotacoes'); } else scSetAba('mesa'); }
+function scCobrar(ix){ const a=(_scAlertas||[])[ix]; if(!a)return;
+  const txt=a.tipo==='pc_atrasado'?`Olá! O pedido ${scPcNum(a.id)} estava previsto para ${(a.detalhe.match(/previsão (\S+)/)||[])[1]||'uma data já vencida'} e ainda não chegou completo em ${a.obra||'obra'}. Pode nos informar a nova previsão de entrega? Pedido: ${scLinkPedido(a.token)}`
+    :`Olá! Enviamos o pedido de compra ${scPcNum(a.id)} e ainda não tivemos a confirmação. Pode confirmar o pedido e a previsão de entrega pelo link? ${scLinkPedido(a.token)}`;
+  window.open('https://wa.me/'+String(a.telefone||'').replace(/\D/g,'')+'?text='+encodeURIComponent(txt),'_blank','noopener'); }
+async function scDrawAcomp(){ const box=$('#scBody'); if(!box)return; box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  try{ await scCarregarAlertas(); }catch(e){ if(_scAba!=='acompanhamento')return; if(_sc4Ok===false)return sc4Falta(box); box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(e)}</div></div>`; return; }
+  if(_scAba!=='acompanhamento'||!$('#scBody'))return;
+  const l=_scAlertas, alto=l.filter(a=>a.nivel==='alto').length;
+  const set=(id,n)=>{ const e=document.getElementById(id); if(e){ e.textContent=n; e.style.display=n?'':'none'; } }; set('scTabN_acompanhamento',alto);
+  if(!l.length){ box.innerHTML='<div class="tbl-wrap"><div class="empty" style="padding:28px">✔ Nada atrasado ou parado nas compras agora.</div></div>'; return; }
+  const grupos=[...new Set(l.map(a=>a.titulo))];
+  box.innerHTML=`<p class="desc">O que está atrasado ou parado além do prazo. <b>Atenção</b> (vermelho) é entrega atrasada ou obra que já precisava do material; o resto é andamento parado. Os prazos ficam em Configuração.</p>`+
+    grupos.map(g=>{ const its=l.filter(a=>a.titulo===g), al=its[0].nivel==='alto';
+      return `<div class="panel" style="border-left:4px solid ${al?'#c0392b':'#f5a623'}"><h3 style="margin:0 0 8px">${al?'⚠ ':''}${esc(g)} <span class="muted" style="font-size:13px;font-weight:400">· ${its.length}</span></h3>
+        <div class="tbl-wrap"><table><tbody>${its.map(a=>{ const ix=l.indexOf(a), num=a.ref==='pc'?scPcNum(a.id):a.ref==='sc'?scNum(a.id):a.ref==='cot'?scCotNum(a.id):'Mesa';
+          const cob=(a.tipo==='pc_atrasado'||a.tipo==='pc_sem_confirmacao')&&a.token?`<button class="btn ghost sm" onclick="scCobrar(${ix})">📲 Cobrar fornecedor</button>`:'';
+          return `<tr><td class="mono" style="white-space:nowrap"><a href="javascript:void(0)" onclick="scAlertaAbrir(_scAlertas[${ix}])"><b>${num}</b></a></td>
+            <td style="font-size:12.5px">${a.obra?'<b>'+esc(a.obra)+'</b> · ':''}${esc(a.detalhe||'')}${a.comprador?`<div class="muted" style="font-size:11px">comprador: ${esc(a.comprador)}</div>`:''}</td>
+            <td class="num" style="white-space:nowrap">${a.valor?money(a.valor):''}</td>
+            <td style="white-space:nowrap;font-size:12.5px;${al?'color:#c0392b;font-weight:700':''}">${a.dias>0?a.dias+' dia(s)':'hoje'}</td>
+            <td style="text-align:right;white-space:nowrap">${cob}<button class="btn ghost sm" onclick="scAlertaAbrir(_scAlertas[${ix}])">Abrir</button></td></tr>`; }).join('')}</tbody></table></div></div>`; }).join(''); }
+
+/* ---------- Indicadores ---------- */
+function scIndPeriodo(){ const h=scHoje(); if(_scIndPer==='ano')return [h.slice(0,4)+'-01-01',h];
+  const d=new Date(); d.setDate(d.getDate()-Number(_scIndPer)); return [d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),h]; }
+function scBarras(l,tit,max){ l=l||[]; if(!l.length)return `<div class="panel"><h3>${tit}</h3><div class="empty" style="padding:12px">Sem pedidos no período.</div></div>`;
+  const top=l.slice(0,max||10), resto=l.slice(max||10), mx=Math.max(...top.map(x=>Number(x.valor)||0),1), tot=l.reduce((t,x)=>t+(Number(x.valor)||0),0);
+  if(resto.length)top.push({nome:`Outros (${resto.length})`,valor:resto.reduce((t,x)=>t+(Number(x.valor)||0),0),n:resto.reduce((t,x)=>t+(x.n||0),0),outros:true});
+  return `<div class="panel"><h3>${tit}</h3><div class="tbl-wrap"><table style="min-width:0"><thead><tr><th>Nome</th><th class="num">Pedidos</th><th class="num">Valor</th><th class="num">%</th></tr></thead><tbody>
+    ${top.map(x=>{ const v=Number(x.valor)||0, pct=tot?v/tot*100:0; return `<tr title="${esc(x.nome)}: ${money(v)} em ${x.n} pedido(s)"><td style="font-size:12.5px;width:55%;white-space:normal;min-width:120px">${esc(x.nome)}<div style="height:8px;margin-top:4px;border-radius:0 4px 4px 0;background:${x.outros?'#c9c2b4':'#d9891c'};width:${Math.max(x.outros?0:1,Math.min(100,v/mx*100)).toFixed(1)}%"></div></td>
+      <td class="num">${x.n}</td><td class="num">${money(v)}</td><td class="num muted" style="font-size:12px">${pct.toLocaleString('pt-BR',{maximumFractionDigits:1})}%</td></tr>`; }).join('')}</tbody></table></div></div>`; }
+function scMesNome(m){ const [y,mm]=String(m).split('-'); return ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][Number(mm)-1]+'/'+y.slice(2); }
+async function scDrawInd(){ const box=$('#scBody'); if(!box)return; box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  const [d0,d1]=scIndPeriodo(); const {data,error}=await sb.rpc('compras_indicadores',{p_desde:d0,p_ate:d1});
+  if(_scAba!=='indicadores'||!$('#scBody'))return;
+  if(error){ if(scSemTabela(error)||/compras_indicadores/.test(error.message||'')){ _sc4Ok=false; return sc4Falta(box); } box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(error)}</div></div>`; return; }
+  _sc4Ok=true; const k=_scInd=data||{};
+  const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—', dias=v=>v==null?'—':Number(v).toLocaleString('pt-BR',{maximumFractionDigits:1})+' d';
+  const card=(cls,lbl,val,sub)=>`<div class="card ${cls}" style="flex:1;min-width:170px"><div class="stripe"></div><div class="lbl">${lbl}</div><div class="val" style="font-size:21px">${val}</div><div class="sub">${sub||''}</div></div>`;
+  const econ=Number(k.economia_media)||0;
+  $('#topActions').innerHTML=`<button class="btn ghost sm" onclick="scExportarRelatorio()">⬇ Exportar relatório (formato Sienge)</button>`;
+  box.innerHTML=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
+      <div class="field" style="margin:0"><label>Período (aprovação do pedido)</label><select onchange="_scIndPer=this.value;scDrawInd()" style="width:auto">${[['30','Últimos 30 dias'],['90','Últimos 90 dias'],['180','Últimos 180 dias'],['365','Últimos 12 meses'],['ano','Este ano']].map(([v,t])=>`<option value="${v}"${_scIndPer===v?' selected':''}>${t}</option>`).join('')}</select></div>
+      <div class="muted" style="font-size:12px;padding-bottom:8px">${scData(k.periodo&&k.periodo.desde)} a ${scData(k.periodo&&k.periodo.ate)}</div></div>
+    <div class="cards">${card('neutral','Comprado (pedidos aprovados)',money(k.valor),`${k.pedidos||0} pedido(s)`)}
+      ${card('neutral','Compra direta (sem cotação)',pct(Number(k.valor_direta)||0,Number(k.valor)||0),`${money(k.valor_direta)} · ${k.pedidos_direta||0} pedido(s)`)}
+      ${card(econ>=0?'ok':'alert','Economia na cotação',money(econ),`vs. média das propostas · ${k.itens_cotados||0} item(ns) · vs. maior: ${money(k.economia_maior)}`)}
+      ${card(k.abertos_atrasados?'alert':'ok','Entregas atrasadas agora',`${k.abertos_atrasados||0} de ${k.abertos||0}`,'pedidos aguardando entrega')}</div>
+    <div class="cards">${card('neutral','Entregue no prazo',pct(k.entregues_no_prazo||0,k.entregues_com_previsao||0),`${k.entregues_no_prazo||0} de ${k.entregues_com_previsao||0} com previsão confirmada`)}
+      ${card('neutral','Fornecedor confirmou',pct(k.confirmados||0,k.enviados||0),`${k.confirmados||0} de ${k.enviados||0} enviados`)}
+      ${card('neutral','Solicitações',String(k.scs_enviadas||0),`${k.itens_aprovados||0} item(ns) aprovado(s) · ${k.itens_reprovados||0} reprovado(s)`)}</div>
+    <div class="panel"><h3>Tempo médio de cada etapa</h3><div class="tbl-wrap"><table style="min-width:0"><tbody>
+      <tr><td style="white-space:normal">Aprovação da solicitação<div class="muted" style="font-size:11.5px">da SC enviada à decisão do aprovador</div></td><td class="num" style="white-space:nowrap"><b>${dias(k.dias_aprov_sc)}</b></td></tr>
+      <tr><td style="white-space:normal">Mesa até o pedido aprovado<div class="muted" style="font-size:11.5px">do item aprovado na SC ao pedido aprovado (cotação + alçadas)</div></td><td class="num" style="white-space:nowrap"><b>${dias(k.dias_mesa_ate_pc)}</b></td></tr>
+      <tr><td style="white-space:normal">Aprovação do pedido<div class="muted" style="font-size:11.5px">do envio para aprovação à última alçada</div></td><td class="num" style="white-space:nowrap"><b>${dias(k.dias_aprov_pc)}</b></td></tr>
+      <tr><td style="white-space:normal">Entrega<div class="muted" style="font-size:11.5px">do pedido aprovado ao recebimento completo</div></td><td class="num" style="white-space:nowrap"><b>${dias(k.dias_entrega)}</b></td></tr></tbody></table></div></div>
+    ${(k.por_mes||[]).length>1?scBarras((k.por_mes||[]).map(x=>({...x,nome:scMesNome(x.mes)})),'Comprado por mês',24):''}
+    ${scBarras(k.por_obra,'Por obra (centro de custo)')}${scBarras(k.por_fornecedor,'Por fornecedor')}${scBarras(k.por_comprador,'Por comprador')}
+    <p class="muted" style="font-size:11.5px">Economia na cotação: (média das propostas − proposta vencedora) × quantidade, pelo custo líquido (com IBS/CBS e o crédito), só nos itens com mais de uma proposta e cotações concluídas no período. Fica negativa quando o vencedor escolhido não foi o menor preço.</p>`; }
+/* relatório nas colunas do relatório do Sienge (o Painel de Suprimentos reconhece estes cabeçalhos) */
+const SC_REL_COLS=[['numSolicitacao','Nº da Solicitação'],['obra','Obra'],['descricaoInsumo','Descrição do Insumo'],['grupoInsumo','Grupo de Insumo'],['compradorDistribuido','Comprador Distribuído'],
+  ['detalhe','Detalhe'],['marca','Marca'],['qtdSolicitada','Quantidade Solicitada'],['unidadeMovimento','Unidade de Movimento'],['dataSolicitacao','Data da Solicitação'],['solicitante','Solicitante'],
+  ['situacaoSolicitacao','Situação da Solicitação'],['dataChegadaObra','Data para Chegada à Obra'],['dataAutorizacaoSolicitacao','Data Autorização da Solicitação'],['situacaoAutorizacaoItem','Situação Autorização do Item'],
+  ['alcadaSolicitacao','Alçada Solicitação'],['numPedido','Nº do Pedido'],['dataPedido','Data do Pedido'],['situacaoPedido','Situação do Pedido'],['comprador','Comprador'],['fornecedor','Fornecedor'],
+  ['previsaoEntrega','Previsão de Entrega'],['dataAutorizacaoPedido','Data Autorização do Pedido'],['situacaoAutorizacaoPedido','Situação Autorização do Pedido'],['alcadaPedido','Alçada Pedido'],
+  ['qtdEntregue','Quantidade Entregue'],['saldo','Saldo'],['dataNotaFiscal','Data da Nota Fiscal'],['numNotaFiscal','Nº da Nota Fiscal'],['valorNota','Valor da Nota'],['dataEntregaObra','Data Entrega na Obra'],['valorUnitario','Valor Unitário']];
+async function scExportarRelatorio(){ const {data,error}=await sb.rpc('compras_relatorio',{p_desde:null}); if(error){ toast('Erro: '+scErr(error),'err'); return; }
+  const l=data||[]; if(!l.length){ toast('Nenhuma solicitação para exportar.','warn'); return; }
+  try{ await ensureXLSX(); }catch(e){ toast('Não foi possível carregar o gerador de Excel (verifique a conexão).','err'); return; }
+  const aoa=[SC_REL_COLS.map(c=>c[1]),...l.map(r=>SC_REL_COLS.map(c=>r[c[0]]==null?'':r[c[0]]))];
+  const ws=XLSX.utils.aoa_to_sheet(aoa), wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Relatorio');
+  XLSX.writeFile(wb,'compras_estoque_relatorio-'+scHoje().replace(/-/g,'')+'.xlsx'); toast(l.length+' linha(s) exportada(s).','ok'); }
+
+/* ---------- Configuração: prazos dos alertas ---------- */
+function scPrazosHtml(){ if(_sc4Ok===false||!_scCfg||_scCfg.alerta_dias_aprovacao==null)return '';
+  const inp=(k,l)=>`<div class="field" style="margin:0"><label>${l}</label><input type="number" min="1" max="60" style="width:90px" value="${_scCfg[k]}" onchange="scPrazoSet('${k}',this.value)"></div>`;
+  return `<div class="panel"><h3>Prazos do acompanhamento</h3><p class="desc">Depois de quantos dias o item aparece em Acompanhamento. Entrega atrasada e necessidade da obra vencida aparecem logo no dia seguinte.</p>
+    <div style="display:flex;gap:14px;flex-wrap:wrap">${inp('alerta_dias_aprovacao','Aprovação parada (SC ou pedido), dias')}${inp('alerta_dias_mesa','Item parado na mesa, dias')}${inp('alerta_dias_confirmacao','Fornecedor sem confirmar, dias')}</div></div>`; }
+async function scPrazoSet(k,v){ const n=Math.round(Number(v)); if(!(n>=1&&n<=60)){ toast('Informe de 1 a 60 dias.','err'); scDrawConfig(); return; }
+  const {error}=await sb.from('compras_config').update({[k]:n,atualizado_em:new Date().toISOString()}).eq('id',1);
+  if(error){ toast('Erro: '+scErr(error),'err'); scDrawConfig(); return; } _scCfg[k]=n; toast('Prazo salvo.','ok'); }
 
 /* ===== APLICAÇÃO DE PNEUS =====
    Insumos dos grupos marcados na configuração (state.config.pneus.grupos) passam a exigir, depois da entrega da
