@@ -763,6 +763,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   .toast.ok{border-color:var(--green)} .toast.err{border-color:var(--red)} .toast.warn{border-color:var(--amber)}
   @keyframes slidein{from{transform:translateX(40px);opacity:0}to{transform:translateX(0);opacity:1}}
   .ovl{position:fixed;inset:0;background:rgba(15,20,25,.6);display:flex;align-items:center;justify-content:center;z-index:90;padding:20px}
+  .scm-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:4px 0 14px} .scm-kpi{background:#faf8f3;border:1px solid #ece6da;border-radius:10px;padding:12px 14px} .scm-kpi .k{font-size:11px;color:#8a8377;text-transform:uppercase;letter-spacing:.06em;font-weight:600} .scm-kpi .v{font-weight:700;font-size:19px;margin-top:4px;font-variant-numeric:tabular-nums} .scm-kpi .d{font-size:11.5px;color:#8a8377;margin-top:2px}
+  .scm-aviso{border:1px solid #f0c36d;background:#fff8e6;border-radius:8px;padding:10px 12px;font-size:12.5px;margin-bottom:12px}
+  .scm-mapa td{vertical-align:top} .scm-mapa .sub{display:block;font-size:11.5px;color:#8a8377;font-weight:400} .scm-mapa td.melhor{background:#e8f5e9;font-weight:600} .scm-mapa td.vence{outline:2px solid #f5a623;outline-offset:-2px} .scm-mapa td.semcot{color:#b0a99c}
+  .scm-mapa th.forn{min-width:150px;text-align:center;text-transform:none;letter-spacing:0;font-size:12px;color:#1c1c1c} .scm-mapa th.forn .sub{text-transform:none} .scm-mapa tfoot td{font-weight:600} .scm-mapa tfoot tr:first-child td{border-top:2px solid #e4dfd4} .scm-mapa tfoot td.leve{font-weight:400} .scm-mapa tfoot tr.forte td{background:#faf8f3}
+  .scm-mapa label.radio{display:inline-flex;gap:4px;align-items:center;font-size:11px;color:#8a8377;cursor:pointer;margin:4px 0 0;text-transform:none;letter-spacing:0;font-weight:500} .scm-mapa label.radio input{width:auto;margin:0} .scm-mapa td.wrap{min-width:180px}
   .ef-ficha .ff-campo>span:first-child{opacity:1} .ef-ficha .ff-chk>span,.ef-ficha .ff-dica{text-transform:none;letter-spacing:0;font-weight:500} .ef-ficha .ff-dica{color:#8a8377;font-weight:400} .ef-ficha .ff-sec legend{font-size:13.5px;color:#1c1c1c} .ef-ficha .ff-nota{color:#5a544a} .ef-ficha .ff-btn{background:#fff;border:1px solid #d8d2c4;border-radius:8px;padding:0 12px;font:600 13px inherit;color:#1c1c1c} .ef-ficha .ff-btn:hover{border-color:#f5a623}
   .modal{background:#fff;border-radius:14px;padding:26px;max-width:460px;width:100%;color:#1c1c1c;max-height:90vh;overflow:auto}
   .modal h3{font-size:17px;margin-bottom:6px} .modal .mp{font-size:13px;color:#8a8377;margin-bottom:16px}
@@ -9620,29 +9625,8 @@ async function scCotAbrir(id){ _scCotDet=id; if(_scAba!=='cotacoes'){ scSetAba('
         <td style="font-size:12px">${v.status==='respondido'?`Pagto: ${esc(v.condicao_pagamento||'—')}<br>Entrega: ${esc(v.prazo_entrega||'—')}<br>Validade: ${scData(v.validade_proposta)}${Number(v.frete_total)?'<br>Frete: '+money(v.frete_total):''}`:esc(v.observacao||'')}</td>
         <td class="num">${nota!=null?`<b>${money(nota)}</b><div class="muted" style="font-size:11px">${t.n}/${d.itens.length} itens · líquido ${money(t.total)}</div>`:'—'}</td>
         <td style="white-space:nowrap;text-align:right">${bts.join(' ')}</td></tr>`; }).join('')||'<tr><td colspan="5" class="empty" style="padding:16px">Nenhum fornecedor convidado ainda.</td></tr>'}</tbody></table></div></div>`;
-  // mapa comparativo
-  h+=`<div class="panel"><h3>Mapa comparativo</h3><p class="desc">Ordenado pelo <b>custo líquido</b>: preço + IBS/CBS destacado por fora − crédito aproveitado (${numf(c.credito_ibs_cbs_pct)}%). Em verde, o menor custo de cada item. ${c.criterio==='global'?'Critério global: escolha um fornecedor para todos os itens.':'Escolha o vencedor de cada item; quem não for o menor custo pede justificativa.'} Oferta parcial: o saldo volta para a mesa quando os pedidos forem gerados.</p>`;
-  if(!respondidos.length) h+='<div class="empty" style="padding:14px">Nenhuma proposta recebida ainda.</div>';
-  else { const cols=respondidos;
-    h+=`<div class="tbl-wrap"><table><thead><tr><th>Item</th><th class="num">Qtd</th>${cols.map(v=>`<th class="num" style="min-width:130px">${esc((v.compras_fornecedores||{}).nome||'—')}</th>`).join('')}${c.criterio==='item'?'<th>Vencedor</th>':''}</tr></thead><tbody>
-      ${d.itens.map(i=>{ const of=m.porItem[i.id], best=of[0];
-        return `<tr><td>${esc(i.insumo)}<div class="muted" style="font-size:11px">${esc(i.code||'')}${i.obras?' · '+esc(i.obras):''}${i.detalhe?' · '+esc(i.detalhe):''}</div></td><td class="num" style="white-space:nowrap">${numf(i.quantidade)} ${esc(i.unidade||'')}</td>
-          ${cols.map(v=>{ const r=d.resp.find(x=>x.convite_id===v.id&&x.item_id===i.id), o=of.find(x=>x.convite_id===v.id);
-            if(!o)return `<td class="num muted" style="font-size:12px">${r&&r.disponivel===false?'não fornece':'—'}</td>`;
-            const eBest=best&&o.convite_id===best.convite_id, parc=o.quantidade_ofertada!=null&&Number(o.quantidade_ofertada)<Number(i.quantidade);
-            return `<td class="num" style="${eBest?'background:#e8f5e9;':''}${_scVenc[i.id]===v.id&&c.criterio==='item'?'outline:2px solid var(--amber);outline-offset:-2px;':''}">${money(o.valor_unitario)}
-              ${Math.abs(o.liq-Number(o.valor_unitario))>0.004?`<div class="muted" style="font-size:11px">líq. ${money(o.liq)}</div>`:''}${parc?`<div style="font-size:11px;color:#b9770e">só ${numf(o.quantidade_ofertada)}</div>`:''}${o.marca?`<div class="muted" style="font-size:11px">${esc(o.marca)}</div>`:''}</td>`; }).join('')}
-          ${c.criterio==='item'?`<td style="min-width:200px">${podeDecidir?`<select style="width:100%;padding:5px 6px;font-size:12.5px" onchange="scVencItem(${i.id},this.value)"><option value="">— sem vencedor (volta para a mesa) —</option>${of.map(o=>`<option value="${o.convite_id}"${_scVenc[i.id]===o.convite_id?' selected':''}>${esc((m.conv[o.convite_id].compras_fornecedores||{}).nome)} · ${money(o.liq)}</option>`).join('')}</select>
-            <input id="scJust_${i.id}" placeholder="Justificativa (não é o menor custo)" value="${esc(_scJust[i.id]||'')}" oninput="_scJust[${i.id}]=this.value" style="margin-top:4px;padding:5px 6px;font-size:12.5px;${_scVenc[i.id]&&best&&_scVenc[i.id]!==best.convite_id?'':'display:none'}">`
-            :`${i.vencedor_convite_id?esc((m.conv[i.vencedor_convite_id]&&m.conv[i.vencedor_convite_id].compras_fornecedores||{}).nome||'—'):'<span class="muted">sem vencedor</span>'}${i.justificativa?`<div class="muted" style="font-size:11px">${esc(i.justificativa)}</div>`:''}`}</td>`:''}</tr>`; }).join('')}
-      <tr style="font-weight:600"><td>Total líquido + frete</td><td></td>${cols.map(v=>{ const t=m.tot[v.id]; const comp=t&&t.n===d.itens.length;
-        return `<td class="num" style="${v.id===m.sugestaoGlobal?'background:#e8f5e9;':''}">${t?money(t.total):'—'}<div class="muted" style="font-size:11px;font-weight:400">${comp?'cotou tudo':(t?t.n:0)+' de '+d.itens.length+' itens'}</div>
-          ${c.criterio==='global'&&podeDecidir?`<label style="display:flex;gap:4px;justify-content:flex-end;align-items:center;font-size:12px;font-weight:400;margin-top:4px"><input type="radio" name="scVg" style="width:auto" ${_scVencG===v.id?'checked':''} onchange="_scVencG=${v.id};scVencGlobal()"> vencedor</label>`:''}
-          ${c.criterio==='global'&&!podeDecidir&&c.vencedor_convite_id===v.id?'<div style="font-size:12px">🏆 vencedor</div>':''}</td>`; }).join('')}${c.criterio==='item'?'<td></td>':''}</tr></tbody></table></div>`;
-    if(c.criterio==='global'&&podeDecidir) h+=`<div class="field" id="scJustGBox" style="margin-top:8px;${_scVencG&&_scVencG!==m.sugestaoGlobal?'':'display:none'}"><label>Justificativa (o vencedor não é o menor custo global ou não cotou tudo)</label><input id="scJustG" value="${esc(_scJust.g||'')}" oninput="_scJust.g=this.value"></div>`;
-    if(c.criterio==='global'&&!podeDecidir&&c.justificativa) h+=`<p class="muted" style="font-size:12.5px">Justificativa: ${esc(c.justificativa)}</p>`;
-    if(podeDecidir) h+=`<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px"><button class="btn primary sm" onclick="scCotConcluir(${id})">Concluir cotação com estes vencedores</button></div>`; }
-  h+='</div>';
+  // mapa comparativo (mesma apresentação do certame do Painel de Suprimentos)
+  h+=`<div class="panel" id="scMapaBox">${scMapaHtml()}</div>`;
   // itens e origem
   h+=`<div class="panel"><h3>Itens cotados (${d.itens.length})</h3><div class="tbl-wrap"><table><thead><tr><th>Item</th><th class="num">Qtd</th><th>Obras</th><th>Solicitações</th>${c.status==='rascunho'?'<th></th>':''}</tr></thead><tbody>
     ${d.itens.map(i=>`<tr><td>${esc(i.insumo)}<div class="muted" style="font-size:11px">${esc(i.code||'')}</div></td><td class="num" style="white-space:nowrap">${numf(i.quantidade)} ${esc(i.unidade||'')}</td><td style="font-size:12.5px">${esc(i.obras||'')}</td>
@@ -9650,8 +9634,121 @@ async function scCotAbrir(id){ _scCotDet=id; if(_scAba!=='cotacoes'){ scSetAba('
       ${c.status==='rascunho'?`<td><button class="btn ghost sm" onclick="scCotTirarItem(${i.id})" title="Tirar da cotação (volta para a mesa)">✕</button></td>`:''}</tr>`).join('')}</tbody></table></div></div>`;
   h+=`<div class="panel"><h3>Histórico</h3>${d.eventos.map(e=>`<div style="font-size:12.5px;padding:4px 0;border-bottom:1px solid #eee"><span class="muted">${scQuando(e.criado_em)}</span> · <b>${esc(e.usuario_nome||'')}</b> · ${esc(e.descricao||e.tipo)}</div>`).join('')||'<span class="muted">—</span>'}</div>`;
   box.innerHTML=h; }
-function scVencItem(item,v){ _scVenc[item]=v?Number(v):null; const of=scMapa(_scCot).porItem[item], best=of[0]; const j=$('#scJust_'+item); if(j)j.style.display=_scVenc[item]&&best&&_scVenc[item]!==best.convite_id?'':'none'; }
-function scVencGlobal(){ const b=$('#scJustGBox'); if(b)b.style.display=_scVencG&&_scVencG!==scMapa(_scCot).sugestaoGlobal?'':'none'; }
+/* ---------- mapa comparativo no formato do certame do Painel ----------
+   Por item × fornecedor: preço, IBS/CBS, custo líquido e total líquido; ★ = menor custo líquido do item; contorno =
+   vencedor indicado. Rodapé por proposta: subtotal, IBS/CBS, frete, total na nota, crédito, custo líquido, prazo,
+   pagamento e validade. Mesma conta de scLiq (custo líquido = nota − crédito aproveitado). */
+function scFisc(r,conv,aprovPct){ const p=Number(r.valor_unitario), reg=conv&&conv.regime_tributario;
+  const cbs=r.aliq_cbs!=null?Number(r.aliq_cbs):0, ibs=r.aliq_ibs!=null?Number(r.aliq_ibs):0, t=reg?(cbs+ibs)/100:0, porFora=reg==='regular'||reg==='simples_por_fora';
+  const trib=p*t, nota=porFora?p+trib:p, credito=trib*(aprovPct==null?1:Number(aprovPct)/100);
+  return {preco:p,cbs,ibs,t,trib,nota,credito,liquido:nota-credito,porFora,informado:!!reg&&(r.aliq_cbs!=null||r.aliq_ibs!=null)}; }
+const scPct=v=>(Number(v)||0).toLocaleString('pt-BR',{maximumFractionDigits:4});
+function scMapaCalc(){ const d=_scCot, c=d.cot, m=scMapa(d), conv=d.convites.filter(v=>v.status==='respondido'), aprov=c.credito_ibs_cbs_pct;
+  const fisc=(iid,cid)=>{ const o=(m.porItem[iid]||[]).find(x=>x.convite_id===cid); return o?{...scFisc(o,m.conv[cid],aprov),o}:null; };
+  const itens=d.itens.map(i=>{ const of=m.porItem[i.id]; const media=of.length?of.reduce((s,o)=>s+o.liq,0)/of.length:null;
+    return {i,of,melhor:of[0]||null,maior:of[of.length-1]||null,media}; });
+  const totais=conv.map(v=>{ let sub=0,trib=0,nota=0,credito=0,liquido=0,cot=0,parcial=0;
+    d.itens.forEach(i=>{ const f=fisc(i.id,v.id); if(!f)return; const q=Number(i.quantidade);
+      if(f.o.quantidade_ofertada!=null&&Number(f.o.quantidade_ofertada)<q)parcial++;
+      sub+=f.preco*q; trib+=f.trib*q; nota+=f.nota*q; credito+=f.credito*q; liquido+=f.liquido*q; cot++; });
+    const frete=Number(v.frete_total)||0; return {v,sub,trib,nota,credito,liquido,frete,total:liquido+frete,totalNota:nota+frete,cot,parcial,completo:cot===d.itens.length&&d.itens.length>0}; });
+  // resultado conforme o critério: itemId -> convite vencedor
+  const res={}; if(c.criterio==='global'){ if(_scVencG)d.itens.forEach(i=>{ if(fisc(i.id,_scVencG))res[i.id]=_scVencG; }); }
+  else d.itens.forEach(i=>{ if(_scVenc[i.id]&&fisc(i.id,_scVenc[i.id]))res[i.id]=_scVenc[i.id]; });
+  return {d,c,m,conv,fisc,itens,totais,res,aprov:aprov==null?100:Number(aprov),semRegime:conv.filter(v=>!v.regime_tributario)}; }
+function scFornNome(v){ return ((v&&v.compras_fornecedores)||{}).nome||'—'; }
+function scMapaHtml(){ const d=_scCot, c=d.cot; if(!d)return '';
+  const respondidos=d.convites.filter(x=>x.status==='respondido');
+  if(!respondidos.length)return `<h3>Mapa comparativo</h3><div class="empty" style="padding:14px">O mapa aparece quando chegar a primeira proposta.</div>`;
+  const X=scMapaCalc(), podeDecidir=['em_cotacao','em_analise'].includes(c.status), crit=c.criterio, nI=d.itens.length;
+  const qtd=iid=>Number((d.itens.find(i=>i.id===Number(iid))||{}).quantidade||0);
+  const ent=Object.entries(X.res);
+  const totalVenc=ent.reduce((s,[iid,cid])=>s+X.fisc(Number(iid),cid).liquido*qtd(iid),0);
+  const notaVenc=ent.reduce((s,[iid,cid])=>s+X.fisc(Number(iid),cid).nota*qtd(iid),0);
+  const credVenc=ent.reduce((s,[iid,cid])=>s+X.fisc(Number(iid),cid).credito*qtd(iid),0);
+  const fretesVenc=[...new Set(Object.values(X.res))].reduce((s,cid)=>s+(Number((X.m.conv[cid]||{}).frete_total)||0),0);
+  const totalMedia=X.itens.reduce((s,li)=>s+(li.media!=null?li.media*Number(li.i.quantidade):0),0);
+  const totalMaior=X.itens.reduce((s,li)=>s+(li.maior?li.maior.liq*Number(li.i.quantidade):0),0);
+  const semOferta=X.itens.filter(li=>!li.of.length).length;
+  const kpi=(k,v,dd,cor)=>`<div class="scm-kpi"><div class="k">${k}</div><div class="v"${cor?` style="color:${cor}"`:''}>${v}</div>${dd?`<div class="d">${dd}</div>`:''}</div>`;
+  const reg=v=>v.regime_tributario?SC_REGIME[v.regime_tributario]||v.regime_tributario:'Regime não informado';
+  const vazio=crit==='item'?'<td></td><td></td>':'<td></td>';
+  const rod=(rot,fn,cls)=>`<tr class="${cls||''}"><td></td><td>${rot}</td><td></td>${X.totais.map(fn).join('')}${vazio}</tr>`;
+  let h=`<h3>Mapa comparativo</h3>
+    <div class="scm-kpis">${kpi('Custo líquido indicado',money(totalVenc+fretesVenc),`itens ${money(totalVenc)} + frete ${money(fretesVenc)}`)}
+      ${kpi('Valor na nota (vencedor)',money(notaVenc+fretesVenc),`crédito de IBS/CBS ${money(credVenc)} (${scPct(X.aprov)}% aproveitado)`)}
+      ${kpi('Economia × média',money(Math.max(totalMedia-totalVenc,0)),totalMedia?((1-totalVenc/totalMedia)*100).toFixed(1).replace('.',',')+'% abaixo da média das propostas':'—','#1c7a52')}
+      ${kpi('Economia × maior preço',money(Math.max(totalMaior-totalVenc,0)))}
+      ${kpi('Propostas',X.conv.length,semOferta?`<span style="color:#c0392b">${semOferta} item(ns) sem oferta</span>`:'todos os itens com oferta')}</div>
+    ${X.semRegime.length?`<div class="scm-aviso">${X.semRegime.map(v=>esc(scFornNome(v))).join(', ')} não informou o regime tributário — a proposta entra sem crédito de IBS/CBS (custo = preço). Use “Corrigir proposta” para completar.</div>`:''}
+    ${crit==='global'&&!X.totais.some(t=>t.completo)?'<div class="scm-aviso">Critério global: nenhum fornecedor cotou <b>todos</b> os itens. Escolha o vencedor com justificativa.</div>':''}
+    <div class="tbl-wrap"><table class="scm-mapa"><thead><tr><th>#</th><th>Insumo</th><th class="num">Qtd.</th>
+      ${X.conv.map(v=>`<th class="forn">${esc(scFornNome(v))}<span class="sub">${esc(reg(v))}</span>${crit==='global'&&podeDecidir?`<label class="radio"><input type="radio" name="scVg" ${_scVencG===v.id?'checked':''} onchange="_scVencG=${v.id};scMapaRedesenhar()"> vencedor</label>`:''}${crit==='global'&&!podeDecidir&&c.vencedor_convite_id===v.id?'<span class="sub">🏆 vencedor</span>':''}</th>`).join('')}
+      <th class="num">Média (líquido)</th>${crit==='item'?'<th>Vencedor do item</th>':''}</tr></thead><tbody>
+    ${X.itens.map((li,n)=>{ const i=li.i, q=Number(i.quantidade), venc=X.res[i.id];
+      return `<tr><td>${n+1}</td><td class="wrap">${esc(i.insumo)}<span class="sub">${esc([i.unidade,i.code,i.obras,i.detalhe].filter(Boolean).join(' · '))}</span></td><td class="num" style="white-space:nowrap">${numf(q)} ${esc(i.unidade||'')}</td>
+        ${X.conv.map(v=>{ const f=X.fisc(i.id,v.id);
+          if(!f){ const r=d.resp.find(x=>x.convite_id===v.id&&x.item_id===i.id); return `<td class="num semcot">${r&&r.disponivel===false?'não fornece':'—'}</td>`; }
+          const melhor=li.melhor&&Math.abs(f.liquido-li.melhor.liq)<1e-9, ehV=venc===v.id, o=f.o, parc=o.quantidade_ofertada!=null&&Number(o.quantidade_ofertada)<q;
+          const dica=[`Preço ${money(f.preco)}`,`CBS ${scPct(f.cbs)}% + IBS ${scPct(f.ibs)}%`,f.porFora?`IBS/CBS por fora ${money(f.trib)} → nota ${money(f.nota)}`:`IBS/CBS dentro do preço ${money(f.trib)}`,`crédito ${money(f.credito)}`,`custo líquido ${money(f.liquido)}`,parc?'Quantidade disponível: '+numf(o.quantidade_ofertada):'',o.marca?'Marca: '+o.marca:'',o.observacao||''].filter(Boolean).join(' · ');
+          return `<td class="num ${melhor?'melhor':''} ${ehV?'vence':''}" title="${esc(dica)}">${melhor?'★ ':''}${money(f.preco)}<span class="sub">${f.informado?`IBS/CBS ${scPct(f.cbs+f.ibs)}% · `:''}líquido ${money(f.liquido)}</span><span class="sub">total líq. ${money(f.liquido*q)}${o.marca?' · '+esc(o.marca):''}</span>${parc?`<span class="sub" style="color:#b9770e" title="Quantidade que o fornecedor tem; o saldo volta para a mesa quando os pedidos forem gerados">⚠ só ${numf(o.quantidade_ofertada)} ${esc(i.unidade||'')}</span>`:''}
+            ${crit==='item'&&podeDecidir?`<label class="radio"><input type="radio" name="scV${i.id}" ${ehV?'checked':''} onchange="scVencItem(${i.id},${v.id})"> vence</label>`:''}</td>`; }).join('')}
+        <td class="num">${li.media!=null?money(li.media):'—'}</td>
+        ${crit==='item'?`<td style="min-width:190px">${venc?`${esc(scFornNome(X.m.conv[venc]))}${li.melhor&&X.fisc(i.id,venc).liquido>li.melhor.liq+1e-9?' <span style="color:#b9770e" title="não é o menor custo líquido">⚠</span>':''}`:'<span class="muted">sem vencedor (volta para a mesa)</span>'}
+          ${podeDecidir&&venc?` <a href="javascript:void(0)" class="muted" style="font-size:11.5px" onclick="scVencItem(${i.id},null)" title="Deixar o item sem vencedor: volta para a mesa quando os pedidos forem gerados">✕</a>`:''}
+          ${podeDecidir&&venc&&li.melhor&&venc!==li.melhor.convite_id?`<input id="scJust_${i.id}" placeholder="Justificativa (não é o menor custo)" value="${esc(_scJust[i.id]||'')}" oninput="_scJust[${i.id}]=this.value" style="margin-top:4px;padding:5px 6px;font-size:12.5px">`:''}
+          ${!podeDecidir&&i.justificativa?`<span class="sub">${esc(i.justificativa)}</span>`:''}</td>`:''}</tr>`; }).join('')}</tbody>
+    <tfoot>${rod('Subtotal dos itens (preço)',t=>`<td class="num">${money(t.sub)}<span class="sub">${t.cot}/${nI} itens</span>${t.parcial?`<span class="sub" style="color:#b9770e">${t.parcial} com quantidade parcial</span>`:''}</td>`)}
+      ${rod('IBS/CBS',t=>`<td class="num leve">${money(t.trib)}<span class="sub">${t.v.regime_tributario==='simples'?'dentro do preço':t.v.regime_tributario?'por fora, na nota':'não informado'}</span></td>`)}
+      ${rod('Frete',t=>`<td class="num">${money(t.frete)}</td>`)}
+      ${rod('Total na nota',t=>`<td class="num leve">${money(t.totalNota)}</td>`)}
+      ${rod('(−) Crédito de IBS/CBS',t=>`<td class="num leve" style="color:#1c7a52">− ${money(t.credito)}</td>`)}
+      ${rod('Custo líquido da proposta',t=>`<td class="num ${crit==='global'&&t.v.id===X.m.sugestaoGlobal?'melhor':''} ${crit==='global'&&t.v.id===_scVencG?'vence':''}">${money(t.total)}${t.completo?'':'<span class="sub" style="color:#b9770e">incompleta</span>'}</td>`,'forte')}
+      ${rod('Prazo de entrega',t=>`<td class="num leve">${esc(t.v.prazo_entrega||'—')}</td>`)}
+      ${rod('Pagamento',t=>`<td class="num leve">${esc(t.v.condicao_pagamento||'—')}</td>`)}
+      ${rod('Validade',t=>`<td class="num leve">${scData(t.v.validade_proposta)}</td>`)}</tfoot></table></div>
+    <p class="muted" style="font-size:12.5px;margin:10px 0 0">O vencedor é escolhido pelo <b>custo líquido</b>: preço + IBS/CBS destacado na nota − crédito de IBS/CBS (${scPct(X.aprov)}% de aproveitamento). Fornecedor do regime regular soma IBS/CBS por fora e gera crédito integral; no Simples Nacional o IBS/CBS já está no preço e só gera o crédito do percentual informado. O frete entra pelo valor informado.${crit==='item'?' No critério por item o frete de cada fornecedor é somado uma vez ao valor indicado quando ele vence ao menos um item. Oferta parcial: o saldo volta para a mesa quando os pedidos forem gerados.':''}</p>`;
+  if(crit==='global'&&podeDecidir) h+=`<div class="field" style="margin-top:10px;${_scVencG&&_scVencG!==X.m.sugestaoGlobal?'':'display:none'}"><label>Justificativa <b style="color:#b9770e">(obrigatória: o vencedor indicado não é o menor custo líquido)</b></label><input id="scJustG" value="${esc(_scJust.g||'')}" oninput="_scJust.g=this.value" placeholder="Ex.: menor prazo de entrega, fornecedor já homologado, qualidade comprovada…"></div>`;
+  if(crit==='global'&&!podeDecidir&&c.justificativa) h+=`<p class="muted" style="font-size:12.5px">Justificativa: ${esc(c.justificativa)}</p>`;
+  h+=`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px"><button class="btn ghost sm" onclick="scMapaImprimir()">🖨 Imprimir mapa comparativo</button><button class="btn ghost sm" onclick="scMapaCsv()">⬇ Exportar CSV</button><span style="flex:1"></span>
+    ${podeDecidir?`<button class="btn ghost sm" onclick="scMapaSugestao()">Usar sugestão (menor custo líquido)</button><button class="btn primary sm" onclick="scCotConcluir(${c.id})">Indicar vencedor e concluir cotação</button>`:''}</div>`;
+  return h; }
+function scMapaRedesenhar(){ const b=$('#scMapaBox'); if(b&&_scCot)b.innerHTML=scMapaHtml(); }
+function scVencItem(item,v){ _scVenc[item]=v?Number(v):null; scMapaRedesenhar(); }
+function scVencGlobal(){ scMapaRedesenhar(); }
+function scMapaSugestao(){ const m=scMapa(_scCot); _scCot.itens.forEach(i=>{ const of=m.porItem[i.id]; _scVenc[i.id]=of[0]?of[0].convite_id:null; }); _scVencG=m.sugestaoGlobal; scMapaRedesenhar(); }
+function scMapaImprimir(){ const X=scMapaCalc(), c=X.c, d=X.d; const w=window.open('','_blank'); if(!w){ toast('Libere as janelas pop-up para imprimir.','err'); return; }
+  const H=s=>String(s==null?'':s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])), mn=v=>money(v).replace('R$ ','');
+  const linhas=X.itens.map((li,n)=>`<tr><td>${n+1}</td><td>${H(li.i.insumo)}${li.i.detalhe?'<br><small>'+H(li.i.detalhe)+'</small>':''}</td><td class="n">${numf(li.i.quantidade)} ${H(li.i.unidade||'')}</td>
+    ${X.conv.map(v=>{ const f=X.fisc(li.i.id,v.id), ehV=X.res[li.i.id]===v.id, o=f&&f.o;
+      return `<td class="n ${f&&li.melhor&&Math.abs(f.liquido-li.melhor.liq)<1e-9?'m':''} ${ehV?'v':''}">${!f?'—':mn(f.preco)+'<br><small>IBS/CBS '+scPct(f.cbs+f.ibs)+'% · líq. '+mn(f.liquido)+'<br>total líq. '+mn(f.liquido*Number(li.i.quantidade))+(o.quantidade_ofertada!=null&&Number(o.quantidade_ofertada)<Number(li.i.quantidade)?'<br><b>só '+numf(o.quantidade_ofertada)+'</b>':'')+'</small>'}</td>`; }).join('')}
+    <td>${X.res[li.i.id]?H(scFornNome(X.m.conv[X.res[li.i.id]])):'—'}${li.i.justificativa?'<br><small>'+H(li.i.justificativa)+'</small>':''}</td></tr>`).join('');
+  const rod=(rot,fn)=>`<tr class="t"><td></td><td>${rot}</td><td></td>${X.totais.map(fn).join('')}<td></td></tr>`;
+  const totalV=Object.entries(X.res).reduce((s,[iid,cid])=>s+X.fisc(Number(iid),cid).liquido*Number(d.itens.find(i=>i.id===Number(iid)).quantidade),0);
+  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Mapa comparativo ${scCotNum(c.id)}</title>
+    <style>body{font:12px Arial,sans-serif;color:#111;margin:24px}h1{font-size:17px;margin:0}table{border-collapse:collapse;width:100%;margin-top:12px}th,td{border:1px solid #999;padding:5px 6px;vertical-align:top}th{background:#eee}
+    .n{text-align:right;white-space:nowrap}.m{background:#dff3df;font-weight:bold}.v{outline:2px solid #c98a00;outline-offset:-2px}.t td{font-weight:bold;background:#fafafa}small{color:#555}
+    .meta{display:flex;gap:24px;flex-wrap:wrap;margin-top:6px}.ass{display:flex;gap:40px;margin-top:60px}.ass div{flex:1;border-top:1px solid #111;text-align:center;padding-top:4px}@media print{button{display:none}}</style></head><body>
+    <button onclick="print()" style="float:right">Imprimir</button>
+    <h1>Mapa comparativo de preços — ${scCotNum(c.id)}</h1><div>${H(c.titulo)}</div>
+    <div class="meta">${c.empresa_solicitante?`<span><b>Empresa solicitante:</b> ${H(c.empresa_solicitante)}</span>`:''}<span><b>Local de entrega:</b> ${H(c.localidade_entrega||'—')}</span><span><b>Critério:</b> ${c.criterio==='global'?'Menor preço global':'Menor preço por item'}</span>
+    <span><b>Situação:</b> ${H((SC_COT_ST[c.pedidos_gerados_em?'pedidos':c.status]||[c.status])[0])}</span><span><b>Emitido em:</b> ${new Date().toLocaleString('pt-BR')}</span></div>
+    <table><thead><tr><th>#</th><th>Insumo</th><th>Qtd.</th>${X.conv.map(v=>`<th>${H(scFornNome(v))}<br><small>${H(v.regime_tributario?SC_REGIME[v.regime_tributario]:'Regime não informado')}<br>preço unit. / custo líquido (R$)</small></th>`).join('')}<th>Vencedor</th></tr></thead><tbody>${linhas}</tbody>
+    <tfoot>${rod('Subtotal (preço)',t=>`<td class="n">${mn(t.sub)}</td>`)}${rod('IBS/CBS',t=>`<td class="n">${mn(t.trib)}</td>`)}${rod('Frete',t=>`<td class="n">${mn(t.frete)}</td>`)}${rod('Total na nota',t=>`<td class="n">${mn(t.totalNota)}</td>`)}${rod('(−) Crédito de IBS/CBS',t=>`<td class="n">${mn(t.credito)}</td>`)}${rod('Custo líquido',t=>`<td class="n">${mn(t.total)}</td>`)}
+    ${rod('Prazo de entrega',t=>`<td>${H(t.v.prazo_entrega||'—')}</td>`)}${rod('Pagamento',t=>`<td>${H(t.v.condicao_pagamento||'—')}</td>`)}${rod('Validade',t=>`<td>${scData(t.v.validade_proposta)}</td>`)}${rod('Termo de responsabilidade',t=>`<td>${t.v.termo_nome?H(t.v.termo_nome+(t.v.termo_cargo?' ('+t.v.termo_cargo+')':'')):'—'}</td>`)}</tfoot></table>
+    <p><b>Custo líquido indicado (itens):</b> ${money(totalV)}. Comparação pelo custo líquido = preço + IBS/CBS na nota − crédito de IBS/CBS (${scPct(X.aprov)}% de aproveitamento). Verde = menor custo líquido do item; contorno = vencedor indicado.</p>
+    ${c.justificativa?`<p><b>Justificativa:</b> ${H(c.justificativa)}</p>`:''}
+    <div class="ass"><div>Comprador${c.comprador_nome?': '+H(c.comprador_nome):''}</div><div>Aprovação</div></div></body></html>`);
+  w.document.close(); }
+function scMapaCsv(){ const X=scMapaCalc(), q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"', mn=v=>money(v).replace('R$ ','');
+  const nomes=X.conv.map(scFornNome);
+  const l=[['Item','Insumo','Unidade','Quantidade',...nomes.flatMap(n=>[n+' — preço',n+' — IBS+CBS %',n+' — custo líquido',n+' — qtd. disponível']),'Vencedor'].map(q).join(';')];
+  X.itens.forEach((li,n)=>l.push([n+1,li.i.insumo,li.i.unidade,numf(li.i.quantidade),...X.conv.flatMap(v=>{ const f=X.fisc(li.i.id,v.id); if(!f)return ['','','',''];
+      return [mn(f.preco),scPct(f.cbs+f.ibs),mn(f.liquido),numf(f.o.quantidade_ofertada!=null?f.o.quantidade_ofertada:li.i.quantidade)]; }),
+    X.res[li.i.id]?scFornNome(X.m.conv[X.res[li.i.id]]):''].map(q).join(';')));
+  l.push(['','Total na nota','','',...X.totais.flatMap(t=>[mn(t.totalNota),'','','']),''].map(q).join(';'));
+  l.push(['','Custo líquido da proposta','','',...X.totais.flatMap(t=>['','',mn(t.total),'']),''].map(q).join(';'));
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+l.join('\r\n')],{type:'text/csv;charset=utf-8'})); a.download=`mapa_${scCotNum(X.c.id)}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
 async function scCotConcluir(id){ const c=_scCot.cot; let args;
   if(c.criterio==='global'){ if(!_scVencG){ toast('Escolha o fornecedor vencedor.','err'); return; } args={p_cot:id,p_vencedores:null,p_global:_scVencG,p_justificativa:(_scJust.g||'').trim()||null}; }
   else { const v=_scCot.itens.filter(i=>_scVenc[i.id]).map(i=>({item_id:i.id,convite_id:_scVenc[i.id],justificativa:(_scJust[i.id]||'').trim()||null}));
