@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Enviar cotação</title>
+<!--
+  Página do FORNECEDOR na cotação de preços do módulo de Compras do sistema de estoque
+  (trazida do Painel de Suprimentos). Chega pelo link enviado no WhatsApp: cotacao/?t=<token do convite>.
+  Não tem login: lê e grava só pelo token, nas funções do banco
+  compras_portal_obter / compras_portal_responder (scripts/compras_fase2.sql).
+  O fornecedor vê apenas o próprio convite, nunca os preços dos concorrentes.
+-->
+<style>
+  :root{--bg:#F3F0EA;--card:#FFFFFF;--text:#1B2129;--dim:#5A6371;--faint:#8A919B;--line:rgba(27,33,41,.14);--acc:#A86200;--acc-bg:#F5C433;--ok:#0B7A0B;--bad:#C03030;--wa:#25D366}
+  @media (prefers-color-scheme: dark){:root{--bg:#12151A;--card:#1A1E24;--text:#EDEFF2;--dim:#9AA3AE;--faint:#6A737E;--line:#333A44;--acc:#F5C433;--ok:#3CC63C;--bad:#F06060}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px 16px 120px}
+  header.top{display:flex;align-items:center;gap:10px;margin:6px 0 14px}
+  header.top .logo{width:36px;height:36px;border-radius:9px;background:var(--acc-bg);display:grid;place-items:center;font-weight:800;color:#1A1E24}
+  h1{font-size:19px;margin:0}
+  .sub{color:var(--dim);font-size:13px}
+  .sub .emp{color:var(--text)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+  .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+  .meta div{font-size:13px;color:var(--dim)} .meta b{display:block;color:var(--text);font-size:14px}
+  .item{border-top:1px solid var(--line);padding:12px 0}
+  .item:first-of-type{border-top:0}
+  .item .nome{font-weight:600}
+  .item .qtd{font-size:13px;color:var(--dim);margin:2px 0 8px}
+  .qaviso{font-size:12.5px;color:var(--acc);margin-top:4px}
+  .qaviso:empty{display:none}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  label{display:block;font-size:12.5px;color:var(--dim)}
+  input,textarea,select{width:100%;font:16px system-ui,sans-serif;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:3px}
+  select option{color:#1B2129}
+  .trib{font-size:12.5px;color:var(--dim);margin-top:8px;line-height:1.45}
+  input:focus,textarea:focus,select:focus{outline:2px solid var(--acc);border-color:transparent}
+  input[type=checkbox]{width:auto;margin:0 6px 0 0;transform:scale(1.15)}
+  .chk{display:flex;align-items:center;font-size:13px;color:var(--dim);margin-top:8px}
+  .tot{font-size:13px;color:var(--dim);margin-top:6px;text-align:right}
+  .barra{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+  .barra .in{max-width:760px;margin:0 auto;display:flex;gap:10px;align-items:center}
+  .barra .total{flex:1;font-size:13px;color:var(--dim)} .barra .total b{display:block;font-size:17px;color:var(--text)}
+  button{font:600 15px system-ui,sans-serif;border-radius:10px;padding:12px 16px;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer}
+  button.pri{background:var(--acc-bg);border-color:var(--acc-bg);color:#1A1E24}
+  button.wa{background:var(--wa);border-color:var(--wa);color:#0B141A}
+  button:disabled{opacity:.55}
+  .msg{border-radius:10px;padding:12px;margin-bottom:12px;font-size:14px}
+  .msg.ok{border:1px solid var(--ok);color:var(--ok)}
+  .msg.bad{border:1px solid var(--bad);color:var(--bad)}
+  .msg.info{border:1px solid var(--line);color:var(--dim)}
+  .centro{text-align:center;padding:40px 10px;color:var(--dim)}
+  .req{color:var(--bad);font-weight:700}
+  input.falta,textarea.falta,select.falta{border-color:var(--bad);outline:2px solid var(--bad)}
+  .card.termo .chk{color:var(--text);line-height:1.45;gap:8px}
+  .card.termo .chk input{margin-top:2px;flex:none}
+  .card.termo.falta{outline:2px solid var(--bad)}
+  @media (max-width:420px){.row{grid-template-columns:1fr}}
+</style>
+<style id="capivara-liga-desliga">
+/* Capivara: toda caixa de marcar aparece como botão liga/desliga. É o mesmo <input type="checkbox">
+   (mesmo clique, mesmo "checked", mesmos eventos) — só muda a aparência. Igual em todos os apps do Capivara. */
+input[type=checkbox]{
+  -webkit-appearance:none !important;appearance:none !important;
+  position:relative;display:inline-block;vertical-align:middle;box-sizing:border-box;
+  width:36px !important;height:20px !important;min-width:36px !important;max-width:36px !important;flex:0 0 36px !important;
+  padding:0 !important;border:0 !important;border-radius:999px !important;transform:none !important;
+  background:#A3ABB5 !important;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06);cursor:pointer;transition:background-color .15s;
+}
+input[type=checkbox]::before{
+  content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.35);transition:transform .15s;
+}
+input[type=checkbox]:checked{background:#22A35A !important}
+input[type=checkbox]:checked::before{transform:translateX(16px)}
+input[type=checkbox]:indeterminate{background:#7FBF97 !important}
+input[type=checkbox]:indeterminate::before{transform:translateX(8px)}
+input[type=checkbox]:disabled{opacity:.5;cursor:not-allowed}
+input[type=checkbox]:focus-visible{outline:2px solid #22A35A;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){input[type=checkbox],input[type=checkbox]::before{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="centro">Carregando a cotação…</div></div>
+<script>
+(function(){
+  'use strict';
+  var URL_SB = 'https://qjmqburjyqlgwjihvlgp.supabase.co';
+  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFqbXFidXJqeXFsZ3dqaWh2bGdwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg4NzU0NzIsImV4cCI6MjEwNDQ1MTQ3Mn0.cOdmVw3W0HCilACqZIVFMCwsr6zxA0g_3CreKIuk9kw';
+  var token = new URLSearchParams(location.search).get('t') || '';
+  var app = document.getElementById('app');
+  var dados = null;
+
+  function h(s){ return (s == null ? '' : String(s)).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function money(v){ return (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function num(v){ return (Number(v) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 }); }
+  function numIn(v){ return (Number(v) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3, useGrouping: false }); }
+  function parseNum(v){
+    var s = String(v == null ? '' : v).trim().replace(/[R$\s]/g, '');
+    if (!s) return null;
+    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    var n = Number(s); return isFinite(n) ? n : NaN;
+  }
+  function dataHora(iso){ if (!iso) return '—'; var d = new Date(iso); return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+  function pct(v){ return (Number(v) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 4 }); }
+  var TERMO_PADRAO = 'Declaro, em nome da empresa, que os preços, condições de pagamento, prazos de entrega e informações tributárias desta proposta são verdadeiros e me comprometo a mantê-los até a data de validade informada. Se a compra for confirmada dentro desse prazo, o fornecimento seguirá exatamente as condições desta proposta.';
+  var REGIMES = {
+    regular: 'Regime regular (Lucro Real ou Presumido)',
+    simples: 'Simples Nacional (IBS/CBS dentro do DAS)',
+    simples_por_fora: 'Simples Nacional com IBS/CBS por fora (regime regular)'
+  };
+  var REGIME_DICA = {
+    regular: 'Informe o preço SEM IBS/CBS e as alíquotas que vão destacadas na nota. O IBS e a CBS são somados ao preço na nota.',
+    simples: 'Informe o preço final (o IBS/CBS já está dentro do DAS) e, nas alíquotas, o percentual de CBS e IBS do Simples que sai na nota para crédito do comprador.',
+    simples_por_fora: 'Informe o preço SEM IBS/CBS e as alíquotas que vão destacadas na nota. O IBS e a CBS são somados ao preço na nota.'
+  };
+  function hoje(){ var d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
+  function numCert(id){ return 'COT-' + String(id).padStart(4, '0'); }
+
+  function rpc(fn, body){
+    return fetch(URL_SB + '/rest/v1/rpc/' + fn, {
+      method: 'POST', headers: { 'apikey': KEY, 'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    }).then(function(r){
+      return r.json().then(function(j){ if (!r.ok) throw new Error((j && (j.message || j.hint)) || ('Erro ' + r.status)); return j; });
+    });
+  }
+
+  function carregar(){
+    if (!/^[0-9a-f-]{36}$/i.test(token)) { app.innerHTML = '<div class="centro">Link inválido. Confira o link recebido pelo WhatsApp.</div>'; return; }
+    rpc('compras_portal_obter', { p_token: token }).then(function(j){
+      if (j.erro) { app.innerHTML = '<div class="centro">' + h(j.erro) + '</div>'; return; }
+      dados = j; render();
+    }).catch(function(e){ app.innerHTML = '<div class="centro">Não foi possível abrir a cotação agora. Tente de novo em instantes.<br><small>' + h(e.message) + '</small></div>'; });
+  }
+
+  function render(aviso){
+    var p = dados.processo, c = dados.convite, itens = dados.itens;
+    var aberto = !!p.aberto;
+    var jaResp = c.status === 'respondido', declinou = c.status === 'declinou';
+    var html = '<header class="top"><div class="logo">$</div><div><h1>Cotação ' + numCert(p.numero) + '</h1><div class="sub">' + (p.empresa ? 'Solicitada por <b class="emp">' + h(p.empresa) + '</b> · ' : '') + 'Fornecedor: ' + h(dados.fornecedor.nome) + '</div></div></header>';
+    if (aviso) html += aviso;
+    else if (!aberto) html += '<div class="msg info">Esta cotação não está mais recebendo propostas' + (p.status === 'concluida' ? ' (já foi concluída)' : '') + '. Obrigado pelo interesse!</div>';
+    else if (jaResp) html += '<div class="msg ok">Proposta recebida em ' + dataHora(c.respondido_em) + '. Você pode corrigir e reenviar até o prazo.</div>';
+    else if (declinou) html += '<div class="msg info">Você informou que não vai cotar. Se mudar de ideia, preencha os preços e envie.</div>';
+
+    html += '<div class="card"><div style="font-weight:600">' + h(p.titulo) + '</div><div class="meta">' +
+      (p.empresa ? '<div>Empresa solicitante<b>' + h(p.empresa) + '</b></div>' : '') +
+      '<div>Entrega<b>' + h(p.localidade || '—') + '</b></div>' +
+      '<div>Responder até<b>' + dataHora(p.prazo) + '</b></div>' +
+      '<div>Comprador<b>' + h(p.comprador_nome || '—') + '</b></div></div>' +
+      (p.observacao ? '<p class="sub" style="margin:10px 0 0;white-space:pre-wrap">' + h(p.observacao) + '</p>' : '') + '</div>';
+
+    // ainda sem resposta: regime e alíquotas vêm do cadastro do fornecedor
+    var fr = dados.fornecedor || {};
+    var reg = c.regime_tributario || (REGIMES[fr.regime_ibs_cbs] ? fr.regime_ibs_cbs : '');
+    var semResp = c.status !== 'respondido';
+    function alq(v, k){ return v != null ? pct(v) : (semResp && fr[k] != null ? pct(fr[k]) : ''); }
+    html += '<div class="card"><div style="font-weight:600;margin-bottom:4px">Tributação — IBS e CBS (reforma tributária)</div>' +
+      '<label>Regime tributário da sua empresa <span class="req">*</span><select id="regime" ' + (aberto ? '' : 'disabled') + '>' +
+      '<option value="">Selecione…</option>' +
+      Object.keys(REGIMES).map(function(k){ return '<option value="' + k + '"' + (reg === k ? ' selected' : '') + '>' + h(REGIMES[k]) + '</option>'; }).join('') +
+      '</select></label><div class="trib" id="regimeDica"></div></div>';
+
+    html += '<div class="card"><div style="font-weight:600;margin-bottom:4px">Itens — informe a quantidade disponível, o preço unitário e as alíquotas de CBS e IBS</div><div class="sub" style="margin-bottom:6px">Valores em R$, sem frete (o frete vai no campo abaixo). Se não tiver a quantidade toda em estoque, altere a quantidade disponível. Deixe em branco ou marque “não forneço” o que não tiver.</div>';
+    itens.forEach(function(i){
+      html += '<div class="item"><div class="nome">' + h(i.insumo) + '</div>' + (i.detalhe ? '<div class="sub">' + h(i.detalhe) + '</div>' : '') +
+        '<div class="qtd">Quantidade solicitada: <b>' + num(i.quantidade) + ' ' + h(i.unidade || '') + '</b>' +
+          (i.quantidade_solicitada != null && Number(i.quantidade_solicitada) !== Number(i.quantidade) ? ' <span title="quantidade solicitada quando você respondeu">(era ' + num(i.quantidade_solicitada) + ' na sua última resposta)</span>' : '') + '</div>' +
+        '<div class="row"><label>Quantidade disponível' + (i.unidade ? ' (' + h(i.unidade) + ')' : '') + '<input inputmode="decimal" data-q="' + i.id + '" value="' + numIn(i.quantidade_ofertada != null ? i.quantidade_ofertada : i.quantidade) + '" ' + (aberto ? '' : 'disabled') + '></label>' +
+        '<label>Preço unitário (R$)<input inputmode="decimal" data-v="' + i.id + '" value="' + (i.valor_unitario != null ? money(i.valor_unitario) : '') + '" placeholder="0,00" ' + (aberto ? '' : 'disabled') + '></label></div>' +
+        '<div class="qaviso" data-qa="' + i.id + '"></div>' +
+        '<div class="row" style="margin-top:8px"><label>CBS (%)<input inputmode="decimal" data-cbs="' + i.id + '" value="' + alq(i.aliq_cbs, 'aliq_cbs_padrao') + '" placeholder="ex.: 0,9" ' + (aberto ? '' : 'disabled') + '></label>' +
+        '<label>IBS (%)<input inputmode="decimal" data-ibs="' + i.id + '" value="' + alq(i.aliq_ibs, 'aliq_ibs_padrao') + '" placeholder="ex.: 0,1" ' + (aberto ? '' : 'disabled') + '></label></div>' +
+        '<label style="margin-top:8px">Marca / modelo<input data-m="' + i.id + '" value="' + h(i.marca || '') + '" ' + (aberto ? '' : 'disabled') + '></label>' +
+        '<label class="chk"><input type="checkbox" data-nd="' + i.id + '" ' + (i.disponivel === false ? 'checked' : '') + ' ' + (aberto ? '' : 'disabled') + '>Não forneço este item</label>' +
+        '<div class="tot" data-t="' + i.id + '"></div></div>';
+    });
+    html += '</div>';
+
+    var dis = aberto ? '' : 'disabled';
+    html += '<div class="card"><div class="row">' +
+      '<label>Frete total (R$)<input inputmode="decimal" id="frete" value="' + (c.frete_total ? money(c.frete_total) : '') + '" placeholder="0,00 se CIF" ' + dis + '></label>' +
+      '<label>Prazo de entrega <span class="req">*</span><input id="prazo" required value="' + h(c.prazo_entrega || '') + '" placeholder="Ex.: 3 dias úteis" ' + dis + '></label>' +
+      '<label>Condição de pagamento <span class="req">*</span><input id="pag" required value="' + h(c.condicao_pagamento || '') + '" placeholder="Ex.: 28 dias no boleto" ' + dis + '></label>' +
+      '<label>Validade da proposta <span class="req">*</span><input type="date" id="val" required min="' + hoje() + '" value="' + h(c.validade_proposta || '') + '" ' + dis + '></label></div>' +
+      '<div class="sub" style="margin-top:8px"><span class="req">*</span> campos obrigatórios</div>' +
+      '<label style="margin-top:8px">Observações<textarea id="obs" rows="3" ' + dis + '>' + h(c.observacao || '') + '</textarea></label></div>';
+
+    // termo de responsabilidade (texto vem do banco; o aceite é gravado junto com a proposta)
+    var termo = dados.termo || { texto: TERMO_PADRAO }, fr2 = dados.fornecedor || {};
+    var tNome = c.termo_nome || fr2.declarante_nome || '', tCargo = c.termo_cargo || fr2.declarante_cargo || '';
+    html += '<div class="card termo"><div style="font-weight:600;margin-bottom:6px">Termo de responsabilidade <span class="req">*</span></div>' +
+      '<label class="chk" style="align-items:flex-start"><input type="checkbox" id="termoOk" ' + (aberto ? '' : 'disabled') + (c.termo_aceito_em && !aberto ? ' checked' : '') + '><span>' + h(termo.texto) + '</span></label>' +
+      '<div class="row" style="margin-top:8px"><label>Nome de quem responde <span class="req">*</span><input id="termoNome" maxlength="120" value="' + h(tNome) + '" ' + dis + '></label>' +
+      '<label>Cargo / função<input id="termoCargo" maxlength="80" value="' + h(tCargo) + '" ' + dis + '></label></div>' +
+      (c.termo_aceito_em ? '<div class="sub" style="margin-top:6px">Último aceite: ' + h(c.termo_nome || '') + (c.termo_cargo ? ' (' + h(c.termo_cargo) + ')' : '') + ' em ' + dataHora(c.termo_aceito_em) + '. Ao reenviar, aceite de novo.</div>' : '') +
+      '</div>';
+
+    if (aberto) html += '<div style="text-align:center"><button id="declinar" type="button">Não vou cotar desta vez</button></div>';
+    if (p.comprador_telefone && (jaResp || aviso)) html += '<div style="text-align:center;margin-top:12px"><button class="wa" id="avisar" type="button">Avisar o comprador no WhatsApp</button></div>';
+
+    html += aberto ? '<div class="barra"><div class="in"><div class="total">Total da proposta<b id="total">R$ 0,00</b></div><button class="pri" id="enviar" type="button">' + (jaResp ? 'Reenviar proposta' : 'Enviar proposta') + '</button></div></div>' : '';
+    app.innerHTML = html;
+
+    var tOk = document.getElementById('termoOk');
+    if (tOk) tOk.addEventListener('change', function(){ tOk.closest('.termo').classList.remove('falta'); });
+    var selReg = document.getElementById('regime');
+    if (selReg) selReg.addEventListener('change', function(){ selReg.classList.remove('falta'); somar(); });
+    app.querySelectorAll('input').forEach(function(inp){ inp.addEventListener('input', function(){ inp.classList.remove('falta'); somar(); }); inp.addEventListener('change', somar); });
+    somar();
+    var b = document.getElementById('enviar'); if (b) b.addEventListener('click', function(){ enviar(false); });
+    var d = document.getElementById('declinar'); if (d) d.addEventListener('click', function(){ if (confirm('Confirmar que não vai enviar proposta para esta cotação?')) enviar(true); });
+    var a = document.getElementById('avisar'); if (a) a.addEventListener('click', avisarComprador);
+  }
+
+  // quantidade disponível digitada pelo fornecedor (em branco = a solicitada)
+  function qtdDe(i, nd){
+    if (nd) return null;
+    var q = parseNum(app.querySelector('[data-q="' + i.id + '"]').value);
+    return q == null ? Number(i.quantidade) : q;
+  }
+
+  // total da nota: no regime regular (e no Simples com IBS/CBS por fora) os tributos vão por fora do preço
+  function somar(){
+    var total = 0;
+    var regEl = document.getElementById('regime'), reg = regEl ? regEl.value : '';
+    var porFora = reg === 'regular' || reg === 'simples_por_fora';
+    var dica = document.getElementById('regimeDica');
+    if (dica) dica.textContent = REGIME_DICA[reg] || 'Escolha o regime para sabermos como o IBS e a CBS entram no preço.';
+    dados.itens.forEach(function(i){
+      var nd = app.querySelector('[data-nd="' + i.id + '"]').checked;
+      var inp = app.querySelector('[data-v="' + i.id + '"]');
+      inp.disabled = nd || !dados.processo.aberto;
+      ['cbs', 'ibs', 'q'].forEach(function(k){ app.querySelector('[data-' + k + '="' + i.id + '"]').disabled = nd || !dados.processo.aberto; });
+      var q = qtdDe(i, nd), qa = app.querySelector('[data-qa="' + i.id + '"]');
+      qa.textContent = nd || q == null ? '' : isNaN(q) || q <= 0 ? 'Informe uma quantidade maior que zero.'
+        : q < Number(i.quantidade) ? 'Atendimento parcial: ' + num(q) + ' de ' + num(i.quantidade) + ' ' + (i.unidade || '') + ' solicitados.'
+        : q > Number(i.quantidade) ? 'Acima do solicitado (' + num(i.quantidade) + ' ' + (i.unidade || '') + ').' : '';
+      var v = parseNum(inp.value), t = app.querySelector('[data-t="' + i.id + '"]');
+      if (!nd && v != null && !isNaN(v)) {
+        var s = v * (q == null || isNaN(q) || q <= 0 ? Number(i.quantidade) : q);
+        var al = (parseNum(app.querySelector('[data-cbs="' + i.id + '"]').value) || 0) + (parseNum(app.querySelector('[data-ibs="' + i.id + '"]').value) || 0);
+        if (isNaN(al)) al = 0;
+        var trib = s * al / 100;
+        if (porFora && trib) { total += s + trib; t.textContent = 'Subtotal: R$ ' + money(s) + ' + IBS/CBS R$ ' + money(trib) + ' = R$ ' + money(s + trib) + ' na nota'; }
+        else { total += s; t.textContent = 'Subtotal: R$ ' + money(s) + (reg === 'simples' && trib ? ' (IBS/CBS de R$ ' + money(trib) + ' já incluído)' : ''); }
+      }
+      else t.textContent = '';
+    });
+    var f = parseNum((document.getElementById('frete') || {}).value);
+    if (f && !isNaN(f)) total += f;
+    var el = document.getElementById('total'); if (el) el.textContent = 'R$ ' + money(total);
+    return total;
+  }
+
+  function enviar(declinar){
+    var itens = [], invalido = false, algum = false, aliqInvalida = false, qtdInvalida = false;
+    dados.itens.forEach(function(i){
+      var nd = app.querySelector('[data-nd="' + i.id + '"]').checked;
+      var v = parseNum(app.querySelector('[data-v="' + i.id + '"]').value);
+      if (!nd && (isNaN(v) || (v != null && v < 0))) invalido = true;
+      if (!nd && v != null && !isNaN(v)) algum = true;
+      var cbs = parseNum(app.querySelector('[data-cbs="' + i.id + '"]').value), ibs = parseNum(app.querySelector('[data-ibs="' + i.id + '"]').value);
+      if (!nd && [cbs, ibs].some(function(a){ return a != null && (isNaN(a) || a < 0 || a > 100); })) aliqInvalida = true;
+      var q = qtdDe(i, nd);
+      if (!nd && (isNaN(q) || q <= 0)) { qtdInvalida = true; app.querySelector('[data-q="' + i.id + '"]').classList.add('falta'); }
+      itens.push({ id: i.id, valor_unitario: nd || v == null || isNaN(v) ? null : v,
+                   aliq_cbs: nd || cbs == null || isNaN(cbs) ? null : cbs, aliq_ibs: nd || ibs == null || isNaN(ibs) ? null : ibs,
+                   quantidade_ofertada: nd || q == null || isNaN(q) || q <= 0 ? null : q,
+                   marca: app.querySelector('[data-m="' + i.id + '"]').value, disponivel: !nd });
+    });
+    var regime = document.getElementById('regime').value;
+    var frete = parseNum(document.getElementById('frete').value);
+    if (!declinar) {
+      if (invalido || (frete != null && (isNaN(frete) || frete < 0))) { alert('Há um valor inválido. Use apenas números, ex.: 1.250,90'); return; }
+      if (qtdInvalida) { alert('A quantidade disponível deve ser um número maior que zero. Se não tiver o item, marque “Não forneço este item”.'); return; }
+      if (aliqInvalida) { alert('As alíquotas de CBS e IBS devem ser números entre 0 e 100 (ex.: 0,9).'); return; }
+      if (!algum) { alert('Informe o preço de pelo menos um item.'); return; }
+      if (!regime) { var sr = document.getElementById('regime'); sr.classList.add('falta'); sr.focus(); alert('Informe o regime tributário da sua empresa (IBS/CBS).'); return; }
+      var faltam = [];
+      [['prazo', 'prazo de entrega'], ['pag', 'condição de pagamento'], ['val', 'validade da proposta']].forEach(function(c){
+        var el = document.getElementById(c[0]); var vazio = !el.value.trim();
+        el.classList.toggle('falta', vazio); if (vazio) faltam.push(c[1]);
+      });
+      if (faltam.length) { alert('Preencha: ' + faltam.join(', ') + '.'); document.querySelector('.falta').focus(); return; }
+      if (document.getElementById('val').value < hoje()) { document.getElementById('val').classList.add('falta'); alert('A validade da proposta não pode ser anterior a hoje.'); return; }
+      var tn = document.getElementById('termoNome');
+      if (!tn.value.trim()) { tn.classList.add('falta'); tn.focus(); alert('Informe o nome de quem responde a proposta.'); return; }
+      if (!document.getElementById('termoOk').checked) { var tc = document.getElementById('termoOk'); tc.focus(); tc.closest('.termo').classList.add('falta'); alert('Para enviar, marque que aceita o termo de responsabilidade.'); return; }
+    }
+    var btn = document.getElementById('enviar'); if (btn) { btn.disabled = true; btn.textContent = 'Enviando…'; }
+    rpc('compras_portal_responder', { p_token: token, p_dados: {
+      declinar: !!declinar, itens: itens, regime_tributario: regime || null, frete_total: frete == null || isNaN(frete) ? 0 : frete,
+      prazo_entrega: document.getElementById('prazo').value, condicao_pagamento: document.getElementById('pag').value,
+      validade_proposta: document.getElementById('val').value, observacao: document.getElementById('obs').value,
+      termo_aceito: !declinar && document.getElementById('termoOk').checked,
+      termo_nome: document.getElementById('termoNome').value, termo_cargo: document.getElementById('termoCargo').value
+    } }).then(function(j){
+      if (j.erro) { alert(j.erro); if (btn) { btn.disabled = false; btn.textContent = 'Enviar proposta'; } return; }
+      return rpc('compras_portal_obter', { p_token: token }).then(function(n){
+        dados = n;
+        render(declinar ? '<div class="msg info">Registrado: você não vai cotar desta vez. Obrigado pelo retorno!</div>'
+                        : '<div class="msg ok"><b>Proposta enviada!</b> O comprador já recebeu no sistema. Você pode corrigir e reenviar até o prazo.</div>');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }).catch(function(e){ alert('Não foi possível enviar agora. Verifique a internet e tente de novo.\n' + e.message); if (btn) { btn.disabled = false; btn.textContent = 'Enviar proposta'; } });
+  }
+
+  function avisarComprador(){
+    var p = dados.processo;
+    var fone = String(p.comprador_telefone || '').replace(/\D/g, '');
+    var txt = dados.convite.status === 'declinou'
+      ? 'Olá! A ' + dados.fornecedor.nome + ' não vai cotar a ' + numCert(p.numero) + ' desta vez.'
+      : 'Olá! A ' + dados.fornecedor.nome + ' enviou a proposta da cotação ' + numCert(p.numero) + ' (' + p.titulo + (p.empresa ? ' — ' + p.empresa : '') + ') pelo link. Total: R$ ' + money(somar()) + '.';
+    window.open('https://wa.me/' + fone + '?text=' + encodeURIComponent(txt), '_blank', 'noopener');
+  }
+
+  carregar();
+})();
+</script>
+</body>
+</html>

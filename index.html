@@ -1221,6 +1221,7 @@ input[type=checkbox]:focus-visible{outline:2px solid #22A35A;outline-offset:2px}
     </div>
 
     <div class="navgrp-divider"></div>
+    <button data-tab="suprimentos" data-role="admin"><span class="ic">🛍</span><span>Compras (novo)</span><span class="badge" id="navBadgeSup" style="display:none"></span></button>
     <button data-tab="admin" data-role="admin"><span class="ic">⚿</span><span>Administração</span></button>
   </nav>
   <div class="userbox">
@@ -2586,6 +2587,7 @@ const titles={ painel:['Painel','Visão por obra'],entrada:['Entrada / Nota Fisc
   mutuo:['Mútuo entre Empresas','Controle de valores entre empresas e fechamento por período'],
   devolucao:['Devolução de Materiais','Ao fornecedor (nota de devolução) e de requisição (retorno ao estoque)'],
   compras:['Compras','Faltantes de requisições e reposição de estoque'],
+  suprimentos:['Compras (novo fluxo)','Solicitação, aprovação, mesa, cotação, pedido de compra e alçadas · visível só ao administrador nesta fase'],
   transfer:['Transferência entre Obras','Mover saldo de uma obra para outra'],consulta:['Consulta','Buscar por nome, código ou equipamento'],
   obras:['Obras','Cadastro de obras'],aplic:['Aplicações','Equipamentos e veículos (placa/tag)'],tiposetor:['Tipos & Setores','Opções de tipo e setor usadas em Aplicações'],produtos:['Produtos & Etiquetas','Catálogo e códigos de barras'],importar:['Importar Planilha','Carga inicial por obra'],empresas:['Empresas','Razão social, CNPJ e endereço'],admin:['Administração','Usuários e exclusões protegidas'],relatorios:['Relatórios','Consumo por aplicação, tipo, obra e produto'],
   patrimonio:['Bens Patrimoniais','Cadastro, plaqueta, valor contábil e histórico de cada equipamento'],patlocal:['Localização por Obra','Onde está cada equipamento agora'],patmov:['Envios e Retornos','Guias de remessa para as obras, transferências e recebimento'],patdeprec:['Depreciação','Mapa mensal, rateio por obra e por categoria'],auditoria:['Auditoria','Histórico de ações no sistema'] };
@@ -2620,7 +2622,7 @@ function atualizarTrilha(tab){ const el=document.getElementById('crumb'); if(!el
 }
 /* Desenha a tela sem mexer na navegação (usado pelo go() e pela atualização ao vivo) */
 function renderAba(tab){ $('#topActions').innerHTML='';
-  ({painel:renderPainel,entrada:renderEntrada,baixa:renderBaixa,notificacoes:renderNotificacoes,ajuste:renderAjuste,inventario:renderInventario,aprovacoes:renderAprovacoes,separacao:renderSeparacao,expedicao:renderExpedicao,retiradas:renderRetiradaPendente,comprovantes:renderComprovantes,pneus:renderPneus,compras:renderCompras,transfer:renderTransfer,mutuo:renderMutuo,devolucao:renderDevolucao,consulta:renderConsulta,obras:renderObras,aplic:renderAplic,tiposetor:renderTipoSetor,produtos:renderProdutos,importar:renderImportar,empresas:renderEmpresas,admin:renderAdmin,relatorios:renderRelatorios,auditoria:renderAuditoria,patrimonio:renderPatrimonio,patlocal:renderPatLocal,patmov:renderPatMov,patdeprec:renderPatDeprec}[tab])();
+  ({painel:renderPainel,entrada:renderEntrada,baixa:renderBaixa,notificacoes:renderNotificacoes,ajuste:renderAjuste,inventario:renderInventario,aprovacoes:renderAprovacoes,separacao:renderSeparacao,expedicao:renderExpedicao,retiradas:renderRetiradaPendente,comprovantes:renderComprovantes,pneus:renderPneus,compras:renderCompras,suprimentos:renderSuprimentos,transfer:renderTransfer,mutuo:renderMutuo,devolucao:renderDevolucao,consulta:renderConsulta,obras:renderObras,aplic:renderAplic,tiposetor:renderTipoSetor,produtos:renderProdutos,importar:renderImportar,empresas:renderEmpresas,admin:renderAdmin,relatorios:renderRelatorios,auditoria:renderAuditoria,patrimonio:renderPatrimonio,patlocal:renderPatLocal,patmov:renderPatMov,patdeprec:renderPatDeprec}[tab])();
 }
 function abaPermitida(t){ if(!t||!titles[t])return false;
   if(isEncAlmox()&&ABAS_BLOQUEADAS_ENCALMOX.includes(t))return false;
@@ -7944,7 +7946,7 @@ function onAuthReady(){
   const p=(async()=>{
     profile=await loadProfile();
     if(!profile||!profile.ativo){ showPending(); return; }
-    hideGate(); applyRoleNav(); initNavGrps(); const pDev=refreshDevolucoesBloqueio().catch(()=>{}); const pRaf=refreshRafOsReservas().catch(()=>{}); const pLot=loadLotes().catch(e=>console.warn('loadLotes',e)); await load(); applyRoleNav(); /* a marcação "Aprova requisições" vem do documento carregado agora */ await pDev; await pRaf; await pLot; loadPhotos().then(()=>{ refreshTelaAtual(); migrarFotosAntigas(); }); loadFotosExt().then(mudou=>{ if(mudou&&!usuarioInteragindo())refreshTelaAtual(); }); loadReposAbertas().then(()=>refreshTelaAtual()); refreshBadge(); refreshAprovBadge(); refreshSeparacaoBadge(); refreshComprasBadge(); refreshExpedBadge(); checkEntregaParcial().then(()=>refreshRetiradasBadge()); _comprovOk=null; _comprovPend={confirmar:[],receber:[]}; _comprovUsers=null; _patTermoOk=null; _patTermoPend=[]; _patTermoUsers=null; _patTermos=null; refreshComprovPend().then(()=>{ refreshComprovBadge(); processarLinkRecebimento(); }); refreshMinhasBadge(); refreshInvBadge(); refreshDevolucaoBadge(); _pneuOk=null; refreshPneusBadge(); refreshGlobalAlerts(); updateOfflineBadge();
+    hideGate(); applyRoleNav(); initNavGrps(); const pDev=refreshDevolucoesBloqueio().catch(()=>{}); const pRaf=refreshRafOsReservas().catch(()=>{}); const pLot=loadLotes().catch(e=>console.warn('loadLotes',e)); await load(); applyRoleNav(); /* a marcação "Aprova requisições" vem do documento carregado agora */ await pDev; await pRaf; await pLot; loadPhotos().then(()=>{ refreshTelaAtual(); migrarFotosAntigas(); }); loadFotosExt().then(mudou=>{ if(mudou&&!usuarioInteragindo())refreshTelaAtual(); }); loadReposAbertas().then(()=>refreshTelaAtual()); refreshBadge(); refreshAprovBadge(); refreshSeparacaoBadge(); refreshComprasBadge(); refreshSupBadge(); refreshExpedBadge(); checkEntregaParcial().then(()=>refreshRetiradasBadge()); _comprovOk=null; _comprovPend={confirmar:[],receber:[]}; _comprovUsers=null; _patTermoOk=null; _patTermoPend=[]; _patTermoUsers=null; _patTermos=null; refreshComprovPend().then(()=>{ refreshComprovBadge(); processarLinkRecebimento(); }); refreshMinhasBadge(); refreshInvBadge(); refreshDevolucaoBadge(); _pneuOk=null; refreshPneusBadge(); refreshGlobalAlerts(); updateOfflineBadge();
     _bootedUid=uid; go(abaInicial()); catalogoReceber();
     if(!realtimeSubscribed){ realtimeSubscribed=true; subscribeRealtime(); if(isOnline){try{await sb.rpc('log_event',{p_acao:'login'});}catch(e){}} processOfflineQueue(); drenarGravacoes(); recuperarDocPendente(); startVersionWatch(); iniciarBackupAuto(); }
   })();
@@ -8771,6 +8773,919 @@ window.addEventListener('appinstalled',()=>{ _promptInstalar=null; atualizarBota
     window.addEventListener('load',()=>{ navigator.serviceWorker.register('app-sw.js',{scope:'./'}).catch(e=>console.warn('Service worker do app não registrado:',e)); });
   }
 })();
+
+/* ===== COMPRAS · FASE 1: solicitação de compra, aprovação por centro de custo e mesa de compras =====
+   Substitui a solicitação de compra feita no Sienge (as fases seguintes trazem cotação, pedido e recebimento).
+   1. Solicitação (SC): manual ou trazida dos faltantes de requisição (compras_pendentes) e da reposição
+      abaixo do mínimo da obra. Rascunho até ser enviada para aprovação.
+   2. Aprovação: um nível, pelo aprovador de compras do centro de custo (obra) cadastrado em Configuração;
+      o administrador aprova qualquer obra. Decisão item a item: aprovar, cortar a quantidade ou reprovar.
+   3. Mesa de compras: o item aprovado vai sozinho para o comprador do grupo do insumo (regra em Configuração);
+      o que não tiver regra fica sem comprador até ser distribuído.
+   Nesta fase só o administrador vê o módulo (menu e banco). Banco: scripts/compras_fase1.sql
+   (tabelas compras_* e funções compras_sc_salvar, compras_sc_decidir, compras_distribuir...). */
+const SC_ST={rascunho:['Rascunho','cancelada'],aguardando_aprovacao:['Aguardando aprovação','pendente'],aprovada:['Aprovada','aprovada'],
+  aprovada_parcial:['Aprovada em parte','high'],reprovada:['Reprovada','rejeitada'],devolvida:['Devolvida para ajuste','high'],cancelada:['Cancelada','cancelada']};
+const SC_IT_ST={rascunho:['Rascunho','cancelada'],aguardando:['Aguardando aprovação','pendente'],aprovado:['Na mesa de compras','tr'],reprovado:['Reprovado','rejeitada'],
+  cancelado:['Cancelado','cancelada'],em_cotacao:['Em cotação','tr'],em_pedido:['Em pedido','tr'],recebido:['Recebido','good'],atendido_estoque:['Atendido pelo estoque','good']};
+const SC_PRIOR={baixa:['Baixa','cancelada',3],media:['Média','tr',2],alta:['Alta','high',1],urgente:['Urgente','rejeitada',0]};
+const scNum=id=>'SC-'+String(id).padStart(5,'0');
+const scPill=(map,s)=>{ const x=map[s]||[s,'']; return `<span class="pill ${x[1]}">${esc(x[0])}</span>`; };
+const scHoje=()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const scData=s=>{ if(!s)return '—'; const m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})/); return m?m[3]+'/'+m[2]+'/'+m[1]:esc(s); };
+const scQuando=s=>s?fmtDate(new Date(s).getTime()):'—';
+const scDias=s=>s?Math.max(0,Math.floor((Date.now()-new Date(s).getTime())/86400000)):0;
+const scErr=e=>esc((e&&(e.message||e.details))||String(e||'erro'));
+const scBadge='background:var(--red);color:#fff;font-size:10px;font-weight:700;padding:1px 7px;border-radius:10px;margin-left:6px';
+let _scAba='solicitacoes', _scOk=null, _scFiltro={st:'andamento',obra:'',q:''}, _scLista=[], _scDet=null, _scForm=null, _scSalvando=false,
+    _scCand=[], _scMesa=[], _scMesaSel=new Set(), _scMesaFiltro={comp:'',q:''}, _scUsers=null;
+
+function scSemTabela(e){ return !!e&&(e.code==='42P01'||e.code==='PGRST205'||e.code==='PGRST202'||(/compras_/.test(e.message||'')&&/(does not exist|find the table|schema cache|could not find)/i.test(e.message||''))); }
+async function scCheck(){ try{ const {error}=await sb.from('compras_solicitacoes').select('id').limit(1); _scOk=!scSemTabela(error); }catch(e){ _scOk=true; } return _scOk; }
+async function copiarScSQL(arq){ arq=arq||'compras_fase1.sql'; try{ const r=await fetch('scripts/'+arq,{cache:'no-store'}); if(!r.ok)throw 0; await navigator.clipboard.writeText(await r.text()); toast('Script copiado — cole no SQL Editor do Supabase (projeto Estoque) e rode.','ok'); }
+  catch(e){ toast('Não foi possível copiar — abra o arquivo scripts/'+esc(arq)+' do repositório.','err'); } }
+/* Usuários ativos (aprovadores e compradores). Compradores: setor Compras ou Frotas, e administradores. */
+async function scLoadUsers(force){ if(_scUsers&&!force)return _scUsers;
+  const {data}=await sb.from('profiles').select('id,nome,email,papel,setor,ativo').eq('ativo',true).order('nome');
+  _scUsers=(data||[]).map(u=>({...u,rot:(u.nome||u.email||'').trim()})); return _scUsers; }
+function scCompradores(){ return (_scUsers||[]).filter(u=>u.papel==='admin'||u.setor==='compras'||u.setor==='frotas'); }
+
+async function refreshSupBadge(){ if(!isAdmin())return; const b=$('#navBadgeSup');
+  let na=0, nm=0;
+  try{ const [a,m]=await Promise.all([
+      sb.from('compras_solicitacoes').select('id',{count:'exact',head:true}).eq('status','aguardando_aprovacao'),
+      sb.from('compras_solicitacao_itens').select('id',{count:'exact',head:true}).eq('status','aprovado').is('comprador_id',null)]);
+    if(a.error||m.error){ if(b)b.style.display='none'; return; } na=a.count||0; nm=m.count||0; }catch(e){ return; }
+  const np=await scContaAprovPc().catch(()=>0);
+  if(b){ const t=na+nm+np; b.textContent=t; b.style.display=t?'':'none'; }
+  const set=(id,n)=>{ const e=document.getElementById(id); if(e){ e.textContent=n; e.style.display=n?'':'none'; } };
+  set('scTabN_aprovacao',na); set('scTabN_mesa',nm); set('scTabN_aprovpc',np); }
+
+async function renderSuprimentos(){
+  if(!isAdmin()){ $('#view').innerHTML='<div class="tbl-wrap"><div class="empty">Nesta fase o módulo de compras é restrito ao administrador.</div></div>'; return; }
+  $('#view').innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  if(_scOk!==true) await scCheck();
+  if(activeTab!=='suprimentos')return;
+  if(!_scOk){ $('#view').innerHTML=`<div class="panel"><h3>🛍 Compras — falta configurar o banco</h3>
+      <p class="desc">As tabelas do módulo de compras ainda não existem no Supabase. Copie o script e rode uma vez no <b>SQL Editor</b> do Supabase (projeto Estoque); depois clique em Atualizar.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary sm" onclick="copiarScSQL()">Copiar script SQL</button><button class="btn ghost sm" onclick="_scOk=null;renderSuprimentos()">Atualizar</button></div>
+      <p class="muted" style="font-size:12px;margin-top:10px">Arquivo no repositório: scripts/compras_fase1.sql</p></div>`; return; }
+  const abas=[['solicitacoes','📝 Solicitações'],['aprovacao','✔ Aprovação de SC'],['mesa','🛒 Mesa de compras'],['cotacoes','💬 Cotações'],['pedidos','📄 Pedidos'],['aprovpc','✅ Aprovação de pedidos'],['fornecedores','🏪 Fornecedores'],['config','⚙ Configuração']];
+  $('#view').innerHTML=`<div class="tabs" style="flex-wrap:wrap">${abas.map(([k,t])=>`<button id="scTab_${k}" onclick="_scDet=null;_scCotDet=null;_scPcDet=null;scSetAba('${k}')">${t}<span id="scTabN_${k}" style="${scBadge};display:none"></span></button>`).join('')}</div><div id="scBody"></div>`;
+  scLoadUsers().catch(()=>{});
+  scSetAba(_scAba);
+}
+function scSetAba(a){ _scAba=a;
+  document.querySelectorAll('#view .tabs button[id^="scTab_"]').forEach(b=>b.classList.toggle('on',b.id==='scTab_'+a));
+  $('#topActions').innerHTML='';
+  if(a==='solicitacoes'){ if(_scForm)scDrawForm(); else if(_scDet)scAbrir(_scDet); else scDrawLista(); }
+  else if(a==='aprovacao')scDrawAprov(); else if(a==='mesa')scDrawMesa(); else if(a==='cotacoes')scDrawCots(); else if(a==='pedidos')scDrawPcs();
+  else if(a==='aprovpc')scDrawAprovPc(); else if(a==='fornecedores')scDrawForn(); else scDrawConfig();
+  refreshSupBadge(); }
+
+/* ---------- Solicitações: lista ---------- */
+async function scDrawLista(){ const box=$('#scBody'); if(!box)return; _scDet=null; _scForm=null;
+  $('#topActions').innerHTML=`<button class="btn primary sm" onclick="scNova()">+ Nova solicitação</button>`;
+  box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  const f=_scFiltro, grupos={andamento:['rascunho','aguardando_aprovacao','devolvida'],aprovadas:['aprovada','aprovada_parcial'],encerradas:['reprovada','cancelada']};
+  let q=sb.from('compras_solicitacoes').select('*,compras_solicitacao_itens(id,status)').order('id',{ascending:false}).limit(300);
+  if(grupos[f.st])q=q.in('status',grupos[f.st]); if(f.obra)q=q.eq('obra_id',f.obra);
+  const {data,error}=await q;
+  if(_scAba!=='solicitacoes'||_scForm||_scDet||!$('#scBody'))return;
+  if(error){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(error)}</div></div>`; return; }
+  _scLista=data||[];
+  box.innerHTML=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
+      <div class="field" style="margin:0"><label>Situação</label><select id="scfSt" onchange="_scFiltro.st=this.value;scDrawLista()" style="width:auto">
+        ${[['andamento','Em andamento'],['aprovadas','Aprovadas'],['encerradas','Reprovadas e canceladas'],['todas','Todas']].map(([k,t])=>`<option value="${k}"${f.st===k?' selected':''}>${t}</option>`).join('')}</select></div>
+      <div class="field" style="margin:0"><label>Obra (centro de custo)</label><select id="scfOb" onchange="_scFiltro.obra=this.value;scDrawLista()" style="width:auto;max-width:260px"><option value="">Todas</option>${state.obras.map(o=>`<option value="${esc(o.id)}"${f.obra===o.id?' selected':''}>${esc(o.nome)}</option>`).join('')}</select></div>
+      <div class="field" style="margin:0;flex:1;min-width:180px"><label>Buscar</label><input id="scfQ" value="${esc(f.q)}" placeholder="Nº, obra, solicitante ou justificativa" oninput="_scFiltro.q=this.value;scDrawListaLinhas()"></div></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Nº</th><th>Obra</th><th>Solicitante</th><th>Necessidade</th><th>Prioridade</th><th class="num">Itens</th><th class="num">Valor estimado</th><th>Situação</th></tr></thead><tbody id="scListBody"></tbody></table></div>`;
+  scDrawListaLinhas(); }
+function scDrawListaLinhas(){ const tb=$('#scListBody'); if(!tb)return; const q=(_scFiltro.q||'').trim().toLowerCase(); const hoje=scHoje();
+  const l=_scLista.filter(s=>!q||[scNum(s.id),s.obra_nome,s.solicitado_por_nome,s.justificativa].some(x=>String(x||'').toLowerCase().includes(q)));
+  tb.innerHTML=l.map(s=>{ const its=(s.compras_solicitacao_itens||[]); const vivo=['rascunho','aguardando_aprovacao','devolvida'].includes(s.status);
+    const atras=vivo&&s.data_necessidade&&s.data_necessidade<hoje;
+    return `<tr style="cursor:pointer" onclick="scAbrir(${s.id})"><td class="mono"><b>${scNum(s.id)}</b></td><td>${esc(s.obra_nome||s.obra_id)}</td>
+      <td>${esc(s.solicitado_por_nome||'—')}<div class="muted" style="font-size:11px">${scQuando(s.criado_em)}</div></td>
+      <td${atras?' style="color:#c0392b;font-weight:600"':''}>${scData(s.data_necessidade)}</td><td>${scPill(SC_PRIOR,s.prioridade)}</td>
+      <td class="num">${its.length}</td><td class="num">${money(s.valor_estimado)}</td><td>${scPill(SC_ST,s.status)}</td></tr>`; }).join('')
+    ||`<tr><td colspan="8" class="empty" style="padding:20px">Nenhuma solicitação ${_scFiltro.st==='andamento'?'em andamento':'encontrada'}.</td></tr>`; }
+
+/* ---------- Solicitações: detalhe ---------- */
+async function scAbrir(id){ _scDet=id; _scForm=null; if(_scAba!=='solicitacoes'){ scSetAba('solicitacoes'); return; }
+  const box=$('#scBody'); if(!box)return; $('#topActions').innerHTML='';
+  box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  const [r1,r2,r3]=await Promise.all([sb.from('compras_solicitacoes').select('*').eq('id',id).maybeSingle(),
+    sb.from('compras_solicitacao_itens').select('*').eq('solicitacao_id',id).order('ordem'),
+    sb.from('compras_eventos').select('*').eq('solicitacao_id',id).order('id',{ascending:false})]);
+  if(_scDet!==id||_scAba!=='solicitacoes'||!$('#scBody'))return;
+  const s=r1.data; if(r1.error||!s){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">${r1.error?scErr(r1.error):'Solicitação não encontrada.'} <button class="btn ghost sm" onclick="scDrawLista()">Voltar</button></div></div>`; return; }
+  const its=r2.data||[], evs=r3.data||[]; const edita=['rascunho','devolvida'].includes(s.status), cancela=['rascunho','aguardando_aprovacao','devolvida'].includes(s.status);
+  const decidido=!['rascunho','aguardando_aprovacao'].includes(s.status)||s.decidido_em;
+  box.innerHTML=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn ghost sm" onclick="scDrawLista()">← Voltar</button>
+      ${edita?`<button class="btn primary sm" onclick="scEditar(${s.id})">✎ Editar${s.status==='devolvida'?' e reenviar':''}</button>`:''}
+      ${s.status==='aguardando_aprovacao'?`<button class="btn primary sm" onclick="scSetAba('aprovacao')">✔ Decidir aprovação</button>`:''}
+      ${cancela?`<button class="btn danger sm" onclick="scCancelarModal(${s.id})">Cancelar solicitação</button>`:''}</div>
+    <div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h3 style="font-size:18px;margin:0">${scNum(s.id)} · ${esc(s.obra_nome||s.obra_id)}</h3><div>${scPill(SC_PRIOR,s.prioridade)} ${scPill(SC_ST,s.status)}</div></div>
+      <div class="row c4" style="margin-top:14px;font-size:13px">
+        <div><div class="muted" style="font-size:11.5px">Solicitante</div>${esc(s.solicitado_por_nome||'—')}<div class="muted" style="font-size:11px">${scQuando(s.criado_em)}</div></div>
+        <div><div class="muted" style="font-size:11.5px">Necessário em</div>${scData(s.data_necessidade)}</div>
+        <div><div class="muted" style="font-size:11.5px">Enviada para aprovação</div>${scQuando(s.enviado_em)}</div>
+        <div><div class="muted" style="font-size:11.5px">Valor estimado</div><b>${money(s.valor_estimado)}</b></div></div>
+      ${s.justificativa?`<p style="margin-top:12px;font-size:13px"><span class="muted">Justificativa:</span> ${esc(s.justificativa)}</p>`:''}
+      ${decidido&&s.decidido_por_nome?`<p style="margin-top:8px;font-size:13px;padding:8px 10px;background:#f7f5f0;border-radius:8px"><b>${esc((SC_ST[s.status]||[s.status])[0])}</b> por ${esc(s.decidido_por_nome)} em ${scQuando(s.decidido_em)}${s.motivo_decisao?' — '+esc(s.motivo_decisao):''}</p>`
+        :s.status==='cancelada'&&s.motivo_decisao?`<p style="margin-top:8px;font-size:13px"><b>Cancelada:</b> ${esc(s.motivo_decisao)}</p>`:''}</div>
+    <div class="tbl-wrap" style="margin-bottom:18px"><table><thead><tr><th>Produto</th><th class="num">Solicitado</th><th class="num">Aprovado</th><th class="num">Valor unit. est.</th><th class="num">Subtotal</th><th>Origem</th><th>Situação</th><th>Comprador</th></tr></thead><tbody>
+      ${its.map(i=>{ const qa=i.quantidade_aprovada!=null?Number(i.quantidade_aprovada):null; const base=qa!=null?qa:Number(i.quantidade);
+        return `<tr><td>${esc(i.descricao||'')}<div class="muted" style="font-size:11px">${esc(i.code)}${i.grupo?' · '+esc(i.grupo):''}${i.observacao?' · '+esc(i.observacao):''}</div></td>
+        <td class="num">${numf(i.quantidade)} ${esc(i.unidade||'')}</td><td class="num">${qa==null?'—':numf(qa)}</td><td class="num">${money(i.valor_unit_estimado)}</td><td class="num">${money(base*Number(i.valor_unit_estimado||0))}</td>
+        <td style="font-size:12px">${esc(i.origem_ref||(i.origem_tipo==='reposicao'?'Reposição':'Manual'))}</td>
+        <td>${scPill(SC_IT_ST,i.status)}${i.motivo?`<div class="muted" style="font-size:11px">${esc(i.motivo)}</div>`:''}</td>
+        <td style="font-size:12.5px">${esc(i.comprador_nome||'—')}</td></tr>`; }).join('')}</tbody></table></div>
+    <div class="panel"><h3>Histórico</h3>${evs.length?`<ul style="margin:8px 0 0;padding-left:18px;font-size:13px">${evs.map(e=>`<li style="margin:4px 0">${scQuando(e.criado_em)} · <b>${esc(e.usuario_nome||'')}</b> · ${esc(e.descricao||e.tipo)}</li>`).join('')}</ul>`:'<p class="desc">Sem registros.</p>'}</div>`; }
+function scCancelarModal(id){
+  modal(`<h3>Cancelar ${scNum(id)}</h3><p class="mp">A solicitação e todos os itens ficam cancelados. O registro continua no histórico.</p>
+    <div class="field"><label>Motivo</label><input id="sccMot" autofocus></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Voltar</button><button class="btn danger" id="sccOk">Cancelar solicitação</button></div>`);
+  $('#sccOk').onclick=async()=>{ const m=$('#sccMot').value.trim(); if(!m){toast('Informe o motivo.','err');return;}
+    $('#sccOk').disabled=true; const {error}=await sb.rpc('compras_sc_cancelar',{p_id:id,p_motivo:m});
+    if(error){ $('#sccOk').disabled=false; toast('Erro: '+scErr(error),'err'); return; }
+    closeModal(); toast(scNum(id)+' cancelada.','warn'); scAbrir(id); refreshSupBadge(); }; }
+
+/* ---------- Solicitações: formulário ---------- */
+function scNova(){ const o=curObra(); _scDet=null;
+  _scForm={id:null,status:'rascunho',obra_id:o&&o!=='__all'?o:'',prioridade:'media',data_necessidade:'',justificativa:'',itens:[]};
+  if(_scAba!=='solicitacoes')scSetAba('solicitacoes'); else scDrawForm(); }
+async function scEditar(id){
+  const [r1,r2]=await Promise.all([sb.from('compras_solicitacoes').select('*').eq('id',id).maybeSingle(),sb.from('compras_solicitacao_itens').select('*').eq('solicitacao_id',id).order('ordem')]);
+  if(r1.error||!r1.data){ toast('Erro ao abrir: '+scErr(r1.error||'não encontrada'),'err'); return; }
+  const s=r1.data; if(!['rascunho','devolvida'].includes(s.status)){ toast('Esta solicitação não pode mais ser alterada.','err'); return; }
+  _scForm={id:s.id,status:s.status,motivo:s.motivo_decisao,obra_id:s.obra_id,prioridade:s.prioridade,data_necessidade:s.data_necessidade||'',justificativa:s.justificativa||'',
+    itens:(r2.data||[]).map(i=>({code:i.code,descricao:i.descricao,unidade:i.unidade,grupo:i.grupo||'',quantidade:Number(i.quantidade),valor_unit_estimado:Number(i.valor_unit_estimado)||0,
+      observacao:i.observacao||'',origem_tipo:i.origem_tipo,origem_id:i.origem_id,origem_ref:i.origem_ref}))};
+  _scDet=null; scDrawForm(); }
+function scFormLer(){ const F=_scForm; if(!F)return; const v=id=>{ const e=document.getElementById(id); return e?e.value:null; };
+  if(v('scfObra')!=null)F.obra_id=v('scfObra'); if(v('scfPrior')!=null)F.prioridade=v('scfPrior');
+  if(v('scfData')!=null)F.data_necessidade=v('scfData'); if(v('scfJust')!=null)F.justificativa=v('scfJust'); }
+function scDrawForm(){ const box=$('#scBody'), F=_scForm; if(!box||!F)return; $('#topActions').innerHTML='';
+  box.innerHTML=`<div style="margin-bottom:12px"><button class="btn ghost sm" onclick="_scForm=null;${F.id?`scAbrir(${F.id})`:'scDrawLista()'}">← Voltar sem salvar</button></div>
+    <div class="panel"><h3>${F.id?'Editar '+scNum(F.id):'Nova solicitação de compra'}</h3>
+      <p class="desc">Preencha a obra (centro de custo), quando o material é necessário e os itens. O valor estimado usa o custo médio do produto e define o tamanho da compra para a aprovação.</p>
+      ${F.status==='devolvida'&&F.motivo?`<div style="padding:10px 12px;background:#fff3da;border-radius:8px;margin-bottom:14px;font-size:13px"><b>Devolvida para ajuste:</b> ${esc(F.motivo)}</div>`:''}
+      <div class="row c3"><div class="field"><label>Obra (centro de custo)</label><select id="scfObra" onchange="scFormObra(this.value)"><option value="">— escolha —</option>${state.obras.map(o=>`<option value="${esc(o.id)}"${F.obra_id===o.id?' selected':''}>${esc(o.nome)}</option>`).join('')}</select></div>
+        <div class="field"><label>Prioridade</label><select id="scfPrior">${Object.entries(SC_PRIOR).map(([k,x])=>`<option value="${k}"${F.prioridade===k?' selected':''}>${x[0]}</option>`).join('')}</select></div>
+        <div class="field"><label>Necessário em</label><input id="scfData" type="date" min="${scHoje()}" value="${esc(F.data_necessidade||'')}"></div></div>
+      <div class="field" style="margin-bottom:0"><label>Justificativa</label><textarea id="scfJust" rows="2" placeholder="Para que o material é necessário">${esc(F.justificativa||'')}</textarea></div></div>
+    <div class="panel"><h3>Itens</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 4px"><input id="scfBusca" style="flex:1;min-width:220px" placeholder="Buscar produto por nome, código, código auxiliar ou grupo" oninput="scFormBusca(this.value)">
+        <button class="btn ghost sm" onclick="scTrazerFaltantes()">↓ Faltantes de requisições</button><button class="btn ghost sm" onclick="scTrazerReposicao()">↓ Reposição abaixo do mínimo</button></div>
+      <div id="scfRes"></div><div id="scfItens" style="margin-top:12px"></div></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap"><button class="btn ghost" id="scfRasc" onclick="scSalvar(false)">Salvar rascunho</button><button class="btn primary" id="scfEnv" onclick="scSalvar(true)">Enviar para aprovação</button></div>`;
+  scDrawFormItens(); }
+function scFormObra(v){ const F=_scForm; if(!F)return; scFormLer(); F.obra_id=v;
+  const antes=F.itens.length; F.itens=F.itens.filter(i=>!i.origem_tipo); const tirados=antes-F.itens.length;
+  if(tirados)toast(tirados+' item(ns) trazido(s) de requisição ou reposição saíram da lista: eles são da obra anterior.','warn');
+  scDrawFormItens(); }
+function scFormBusca(q){ const box=$('#scfRes'); if(!box)return; q=String(q||'').trim(); const F=_scForm;
+  const res=!q?[]:searchProducts(q).filter(p=>!F.itens.some(i=>!i.origem_tipo&&String(i.code)===String(p.code))).slice(0,8);
+  if(!q||!res.length){ box.innerHTML=q?'<div class="muted" style="font-size:12px;padding:6px 2px">Nenhum produto encontrado.</div>':''; return; }
+  box.innerHTML=`<div class="tbl-wrap" style="margin-top:6px"><table><tbody>${res.map(p=>`<tr><td>${esc(p.desc)}<div class="muted" style="font-size:11px">${esc(p.code)}${p.grupo?' · '+esc(p.grupo):''}${F.obra_id?' · saldo na obra '+numf(saldoOf(F.obra_id,p.code))+' '+esc(p.unit||''):''}</div></td>
+    <td class="num" style="width:80px"><button class="btn ghost sm" data-code="${esc(String(p.code))}" onclick="scFormAdd(this.dataset.code)">+ Incluir</button></td></tr>`).join('')}</tbody></table></div>`; }
+function scFormAdd(code){ const p=findProduct(code), F=_scForm; if(!p||!F)return; scFormLer();
+  if(F.itens.some(i=>!i.origem_tipo&&String(i.code)===String(p.code))){ toast('Este produto já está na lista.','warn'); return; }
+  F.itens.push({code:String(p.code),descricao:p.desc,unidade:p.unit||'',grupo:p.grupo||'',quantidade:1,valor_unit_estimado:Number(p.custo)||0,observacao:''});
+  const b=$('#scfBusca'); if(b){ b.value=''; b.focus(); } scFormBusca(''); scDrawFormItens(); }
+function scFormItem(i,campo,val){ const it=_scForm&&_scForm.itens[i]; if(!it)return;
+  if(campo==='observacao')it.observacao=val; else { const n=parseFloat(String(val).replace(',','.')); it[campo]=isNaN(n)?0:n; }
+  scDrawFormItens(); }
+function scFormDel(i){ if(!_scForm)return; _scForm.itens.splice(i,1); scDrawFormItens(); }
+function scDrawFormItens(){ const box=$('#scfItens'), F=_scForm; if(!box||!F)return;
+  if(!F.itens.length){ box.innerHTML='<div class="empty" style="padding:16px">Nenhum item. Busque um produto ou traga os faltantes e a reposição da obra.</div>'; return; }
+  const tot=F.itens.reduce((a,i)=>a+(Number(i.quantidade)||0)*(Number(i.valor_unit_estimado)||0),0);
+  box.innerHTML=`<div class="tbl-wrap"><table><thead><tr><th>Produto</th><th class="num">Quantidade</th><th class="num">Valor unit. est.</th><th class="num">Subtotal</th><th>Observação</th><th></th></tr></thead><tbody>
+    ${F.itens.map((i,k)=>`<tr><td>${esc(i.descricao||'')}<div class="muted" style="font-size:11px">${esc(i.code)}${i.grupo?' · '+esc(i.grupo):''}${F.obra_id?' · saldo '+numf(saldoOf(F.obra_id,i.code)):''}${i.origem_ref?` · <b style="color:#2766b8">${esc(i.origem_ref)}</b>`:''}</div></td>
+      <td class="num" style="white-space:nowrap"><input type="number" step="any" min="0" class="inline-edit" style="width:90px" value="${i.quantidade}" onchange="scFormItem(${k},'quantidade',this.value)"> ${esc(i.unidade||'')}</td>
+      <td class="num"><input type="number" step="0.01" min="0" class="inline-edit" style="width:100px" value="${i.valor_unit_estimado}" onchange="scFormItem(${k},'valor_unit_estimado',this.value)"></td>
+      <td class="num">${money((Number(i.quantidade)||0)*(Number(i.valor_unit_estimado)||0))}</td>
+      <td><input class="inline-edit" style="width:100%;min-width:140px" value="${esc(i.observacao||'')}" placeholder="marca, medida..." onchange="scFormItem(${k},'observacao',this.value)"></td>
+      <td class="num"><button class="btn ghost sm" title="Tirar da lista" onclick="scFormDel(${k})">✕</button></td></tr>`).join('')}
+    <tr><td colspan="3" style="text-align:right"><b>Total estimado</b> · ${F.itens.length} item(ns)</td><td class="num"><b>${money(tot)}</b></td><td colspan="2"></td></tr></tbody></table></div>`; }
+/* origens já em solicitação viva (para não trazer de novo) */
+async function scOrigensVivas(){ const {data,error}=await sb.from('compras_solicitacao_itens').select('obra_id,code,origem_tipo,origem_id').in('origem_tipo',['requisicao','reposicao']).not('status','in','(reprovado,cancelado,recebido,atendido_estoque)');
+  if(error)throw error; const req=new Set(), rep=new Set();
+  (data||[]).forEach(r=>{ if(r.origem_tipo==='requisicao'&&r.origem_id!=null)req.add(Number(r.origem_id)); if(r.origem_tipo==='reposicao')rep.add(r.obra_id+'|'+r.code); });
+  return {req,rep}; }
+async function scTrazerFaltantes(){ const F=_scForm; if(!F)return; scFormLer(); if(!F.obra_id){ toast('Escolha a obra primeiro.','err'); return; }
+  let viv, cp; try{ [viv,cp]=await Promise.all([scOrigensVivas(),
+      sb.from('compras_pendentes').select('id,requisicao_id,code,descricao,quantidade,requisicoes!inner(obra_id,ordem_servico)').eq('status','pendente').eq('requisicoes.obra_id',F.obra_id).order('criado_em',{ascending:true})]);
+    if(cp.error)throw cp.error; }catch(e){ toast('Erro ao buscar os faltantes: '+scErr(e),'err'); return; }
+  const noForm=new Set(F.itens.filter(i=>i.origem_tipo==='requisicao').map(i=>Number(i.origem_id)));
+  _scCand=(cp.data||[]).filter(c=>!viv.req.has(Number(c.id))&&!noForm.has(Number(c.id))).map(c=>{ const p=findProduct(c.code)||{};
+    return {sel:true,code:String(c.code),descricao:c.descricao||p.desc||'',unidade:p.unit||'',grupo:p.grupo||'',quantidade:Number(c.quantidade)||1,valor_unit_estimado:Number(p.custo)||0,observacao:'',
+      origem_tipo:'requisicao',origem_id:c.id,origem_ref:'REQ-'+String(c.requisicao_id).padStart(5,'0'),info:c.requisicoes&&c.requisicoes.ordem_servico?'OS '+c.requisicoes.ordem_servico:''}; });
+  scCandModal('Faltantes de requisições','Itens que faltaram nas requisições desta obra e ainda não estão em nenhuma solicitação de compra.'); }
+async function scTrazerReposicao(){ const F=_scForm; if(!F)return; scFormLer(); if(!F.obra_id){ toast('Escolha a obra primeiro.','err'); return; }
+  let viv; try{ viv=await scOrigensVivas(); if(_reposAbertas==null)await loadReposAbertas(); }catch(e){ toast('Erro: '+scErr(e),'err'); return; }
+  const tr=buildTracked(), noForm=new Set(F.itens.filter(i=>i.origem_tipo==='reposicao').map(i=>String(i.code)));
+  _scCand=state.products.map(p=>({p,s:saldoOf(F.obra_id,p.code)})).filter(x=>needsRepor(x.p,x.s,F.obra_id,tr)&&!viv.rep.has(F.obra_id+'|'+String(x.p.code))&&!noForm.has(String(x.p.code)))
+    .map(({p,s})=>{ const ab=reposAberta(F.obra_id,p.code); return {sel:!ab,code:String(p.code),descricao:p.desc,unidade:p.unit||'',grupo:p.grupo||'',quantidade:reposSugerida(p,s,F.obra_id),
+      valor_unit_estimado:Number(p.custo)||0,observacao:'',origem_tipo:'reposicao',origem_id:null,origem_ref:'Reposição',
+      info:'saldo '+numf(s)+' · mín. '+numf(limDe(p,F.obra_id).min)+(ab?' · já solicitada no Sienge ('+ab.numero_solicitacao_sienge+')':'')}; })
+    .sort((a,b)=>a.descricao.localeCompare(b.descricao,'pt-BR'));
+  scCandModal('Reposição abaixo do mínimo','Produtos desta obra com saldo abaixo do mínimo, com a quantidade sugerida para voltar ao máximo. Os que já foram solicitados no Sienge vêm desmarcados.'); }
+function scCandModal(tit,desc){
+  if(!_scCand.length){ toast('Nada a trazer para esta obra.','warn'); return; }
+  modal(`<h3>${esc(tit)}</h3><p class="mp">${esc(desc)}</p>
+    <div style="max-height:50vh;overflow:auto;border:1px solid #e4dfd4;border-radius:10px"><table><tbody>${_scCand.map((c,i)=>`<tr><td style="width:30px"><input type="checkbox" style="width:auto" ${c.sel?'checked':''} onchange="_scCand[${i}].sel=this.checked"></td>
+      <td style="font-size:13px">${esc(c.descricao)}<div class="muted" style="font-size:11px">${esc(c.code)} · ${esc(c.origem_ref)}${c.info?' · '+esc(c.info):''}</div></td><td class="num" style="white-space:nowrap">${numf(c.quantidade)} ${esc(c.unidade)}</td></tr>`).join('')}</tbody></table></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="scCandIncluir()">Incluir marcados</button></div>`); }
+function scCandIncluir(){ const F=_scForm; if(!F)return; const add=_scCand.filter(c=>c.sel);
+  add.forEach(c=>{ const {sel,info,...it}=c; F.itens.push(it); }); closeModal(); scDrawFormItens();
+  toast(add.length+' item(ns) incluído(s).',add.length?'ok':'warn'); }
+async function scSalvar(enviar){ const F=_scForm; if(!F||_scSalvando)return; scFormLer();
+  if(!F.obra_id){ toast('Escolha a obra (centro de custo).','err'); return; }
+  if(!F.itens.length){ toast('Inclua pelo menos um item.','err'); return; }
+  const ruim=F.itens.find(i=>!(Number(i.quantidade)>0)); if(ruim){ toast('Quantidade inválida em '+esc(ruim.descricao||ruim.code)+'.','err'); return; }
+  if(enviar&&!F.data_necessidade){ toast('Informe quando o material é necessário.','err'); const d=$('#scfData'); if(d)d.focus(); return; }
+  if(enviar&&F.data_necessidade<scHoje()){ toast('A data de necessidade não pode ser anterior a hoje.','err'); return; }
+  const ob=state.obras.find(o=>o.id===F.obra_id);
+  _scSalvando=true; ['scfRasc','scfEnv'].forEach(id=>{ const b=document.getElementById(id); if(b)b.disabled=true; });
+  const {data,error}=await sb.rpc('compras_sc_salvar',{p:{id:F.id,obra_id:F.obra_id,obra_nome:ob?ob.nome:F.obra_id,prioridade:F.prioridade,data_necessidade:F.data_necessidade||null,
+    justificativa:F.justificativa,enviar,itens:F.itens.map(i=>({code:i.code,descricao:i.descricao,unidade:i.unidade,grupo:i.grupo,quantidade:Number(i.quantidade),
+      valor_unit_estimado:Number(i.valor_unit_estimado)||0,observacao:i.observacao,origem_tipo:i.origem_tipo||null,origem_id:i.origem_id??null,origem_ref:i.origem_ref||null}))}});
+  _scSalvando=false; ['scfRasc','scfEnv'].forEach(id=>{ const b=document.getElementById(id); if(b)b.disabled=false; });
+  if(error){ toast('Não foi salvo: '+scErr(error),'err'); return; }
+  const id=data&&data.id; _scForm=null; toast(scNum(id)+(enviar?' enviada para aprovação.':' salva em rascunho.'),'ok'); refreshSupBadge(); scAbrir(id); }
+
+/* ---------- Aprovação ---------- */
+async function scDrawAprov(){ const box=$('#scBody'); if(!box)return; box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  const [r1,r2]=await Promise.all([sb.from('compras_solicitacoes').select('*,compras_solicitacao_itens(*)').eq('status','aguardando_aprovacao').order('enviado_em',{ascending:true}),
+    sb.from('compras_aprovadores').select('obra_id,usuario_nome')]);
+  if(_scAba!=='aprovacao'||!$('#scBody'))return;
+  if(r1.error){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(r1.error)}</div></div>`; return; }
+  const aprov={}; (r2.data||[]).forEach(a=>(aprov[a.obra_id]=aprov[a.obra_id]||[]).push(a.usuario_nome||'—'));
+  const l=(r1.data||[]).sort((a,b)=>SC_PRIOR[a.prioridade][2]-SC_PRIOR[b.prioridade][2]||String(a.data_necessidade||'9').localeCompare(String(b.data_necessidade||'9')));
+  if(!l.length){ box.innerHTML='<div class="tbl-wrap"><div class="empty" style="padding:24px">Nenhuma solicitação aguardando aprovação.</div></div>'; return; }
+  box.innerHTML=`<p class="desc">A aprovação confirma a necessidade da obra. Ajuste a quantidade para cortar um item (0 reprova o item); corte e reprovação pedem motivo. Os itens aprovados vão para a mesa de compras e, se o grupo do insumo tiver regra, já para o comprador.</p>`+
+  l.map(s=>{ const its=(s.compras_solicitacao_itens||[]).sort((a,b)=>a.ordem-b.ordem); const ap=aprov[s.obra_id];
+    return `<div class="panel" id="scaBox_${s.id}"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+        <h3 style="margin:0"><a href="javascript:void(0)" onclick="scAbrir(${s.id})">${scNum(s.id)}</a> · ${esc(s.obra_nome||s.obra_id)}</h3><div>${scPill(SC_PRIOR,s.prioridade)} <span class="muted" style="font-size:12.5px">necessário em <b>${scData(s.data_necessidade)}</b></span></div></div>
+      <p class="desc" style="margin:6px 0 10px">${esc(s.solicitado_por_nome||'—')} · enviada ${scQuando(s.enviado_em)}${s.justificativa?' · '+esc(s.justificativa):''}<br>
+        Aprovadores deste centro de custo: ${ap&&ap.length?esc(ap.join(', ')):'<i>nenhum cadastrado — só o administrador aprova</i>'}</p>
+      <div class="tbl-wrap"><table><thead><tr><th>Produto</th><th class="num">Solicitado</th><th class="num">Aprovar</th><th>Motivo do corte</th><th class="num">Valor unit. est.</th><th class="num">Subtotal aprovado</th></tr></thead><tbody>
+        ${its.map(i=>`<tr><td>${esc(i.descricao||'')}<div class="muted" style="font-size:11px">${esc(i.code)}${i.grupo?' · '+esc(i.grupo):''}${i.origem_ref?' · '+esc(i.origem_ref):''} · saldo na obra ${numf(saldoOf(s.obra_id,i.code))}${i.observacao?' · '+esc(i.observacao):''}</div></td>
+          <td class="num" style="white-space:nowrap">${numf(i.quantidade)} ${esc(i.unidade||'')}</td>
+          <td class="num"><input type="number" step="any" min="0" max="${i.quantidade}" class="inline-edit" style="width:90px" id="scaQ_${i.id}" value="${i.quantidade}" data-q="${i.quantidade}" data-vu="${Number(i.valor_unit_estimado)||0}" oninput="scAprovTotal(${s.id})"></td>
+          <td><input class="inline-edit" style="width:100%;min-width:140px" id="scaM_${i.id}" placeholder="só se cortar ou zerar"></td>
+          <td class="num">${money(i.valor_unit_estimado)}</td><td class="num" id="scaS_${i.id}">${money(Number(i.quantidade)*Number(i.valor_unit_estimado||0))}</td></tr>`).join('')}
+        <tr><td colspan="5" style="text-align:right"><b>Total aprovado</b> <span class="muted">(solicitado ${money(s.valor_estimado)})</span></td><td class="num"><b id="scaT_${s.id}">${money(s.valor_estimado)}</b></td></tr></tbody></table></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px">
+        <button class="btn danger sm" onclick="scDecidirMotivo(${s.id},'reprovar')">Reprovar tudo</button><button class="btn ghost sm" onclick="scDecidirMotivo(${s.id},'devolver')">Devolver para ajuste</button>
+        <button class="btn primary sm" id="scaOk_${s.id}" onclick="scAprovar(${s.id})">✔ Aprovar</button></div></div>`; }).join(''); }
+function scAprovTotal(id){ const box=document.getElementById('scaBox_'+id); if(!box)return; let t=0;
+  box.querySelectorAll('input[id^="scaQ_"]').forEach(inp=>{ const n=parseFloat(inp.value); const v=(isNaN(n)?0:n)*Number(inp.dataset.vu||0); t+=v;
+    const c=document.getElementById('scaS_'+inp.id.slice(5)); if(c)c.textContent=money(v); });
+  const tt=document.getElementById('scaT_'+id); if(tt)tt.textContent=money(t); }
+async function scAprovar(id){ const box=document.getElementById('scaBox_'+id); if(!box)return; const itens=[]; let zerados=0, n=0;
+  for(const inp of box.querySelectorAll('input[id^="scaQ_"]')){ n++; const iid=Number(inp.id.slice(5)), q=Number(inp.dataset.q), qa=parseFloat(String(inp.value).replace(',','.'));
+    const mot=(document.getElementById('scaM_'+iid)||{}).value||'';
+    if(isNaN(qa)||qa<0){ toast('Quantidade inválida.','err'); inp.focus(); return; }
+    if(qa>q){ toast('A quantidade aprovada não pode passar da solicitada.','err'); inp.focus(); return; }
+    if(qa<q&&!mot.trim()){ toast('Informe o motivo do corte ou da reprovação do item.','err'); const m=document.getElementById('scaM_'+iid); if(m)m.focus(); return; }
+    if(qa===0)zerados++; if(qa<q)itens.push({id:iid,quantidade_aprovada:qa,motivo:mot.trim()}); }
+  if(zerados===n){ scDecidirMotivo(id,'reprovar'); return; }
+  const b=document.getElementById('scaOk_'+id); if(b)b.disabled=true;
+  const {data,error}=await sb.rpc('compras_sc_decidir',{p_id:id,p_acao:'aprovar',p_motivo:null,p_itens:itens});
+  if(error){ if(b)b.disabled=false; toast('Não foi aprovada: '+scErr(error),'err'); return; }
+  toast(scNum(id)+(data&&data.status==='aprovada_parcial'?' aprovada em parte.':' aprovada.')+' Itens na mesa de compras.','ok'); refreshSupBadge(); scDrawAprov(); }
+function scDecidirMotivo(id,acao){ const rep=acao==='reprovar';
+  modal(`<h3>${rep?'Reprovar':'Devolver para ajuste'} ${scNum(id)}</h3><p class="mp">${rep?'Todos os itens ficam reprovados. A solicitação não segue para compra.':'A solicitação volta para quem pediu corrigir e reenviar.'}</p>
+    <div class="field"><label>Motivo</label><input id="scdMot" autofocus></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Voltar</button><button class="btn ${rep?'danger':'primary'}" id="scdOk">${rep?'Reprovar':'Devolver'}</button></div>`);
+  $('#scdOk').onclick=async()=>{ const m=$('#scdMot').value.trim(); if(!m){toast('Informe o motivo.','err');return;}
+    $('#scdOk').disabled=true; const {error}=await sb.rpc('compras_sc_decidir',{p_id:id,p_acao:acao,p_motivo:m,p_itens:null});
+    if(error){ $('#scdOk').disabled=false; toast('Erro: '+scErr(error),'err'); return; }
+    closeModal(); toast(scNum(id)+(rep?' reprovada.':' devolvida para ajuste.'),'warn'); refreshSupBadge(); scDrawAprov(); }; }
+
+/* ---------- Mesa de compras ---------- */
+async function scDrawMesa(){ const box=$('#scBody'); if(!box)return; box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  const [r]=await Promise.all([sb.from('compras_solicitacao_itens').select('*,compras_solicitacoes(id,obra_nome,prioridade,data_necessidade)').eq('status','aprovado').order('aprovado_em',{ascending:true}),scLoadUsers()]);
+  if(_scAba!=='mesa'||!$('#scBody'))return;
+  if(r.error){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(r.error)}</div></div>`; return; }
+  _scMesa=(r.data||[]).sort((a,b)=>{ const sa=a.compras_solicitacoes||{}, sb2=b.compras_solicitacoes||{};
+    return (SC_PRIOR[sa.prioridade]||[0,0,9])[2]-(SC_PRIOR[sb2.prioridade]||[0,0,9])[2]||String(sa.data_necessidade||'9').localeCompare(String(sb2.data_necessidade||'9')); });
+  const ids=new Set(_scMesa.map(i=>i.id)); [..._scMesaSel].forEach(x=>{ if(!ids.has(x))_scMesaSel.delete(x); });
+  const comps=scCompradores(), carga={}; let sem=0, val=0;
+  _scMesa.forEach(i=>{ val+=Number(i.quantidade_aprovada||i.quantidade)*Number(i.valor_unit_estimado||0); if(!i.comprador_id)sem++; else carga[i.comprador_nome||'—']=(carga[i.comprador_nome||'—']||0)+1; });
+  const f=_scMesaFiltro, opts=(sel,vazio)=>`<option value="">${vazio}</option>`+comps.map(u=>`<option value="${u.id}"${sel===u.id?' selected':''}>${esc(u.rot)}</option>`).join('');
+  box.innerHTML=`<div class="cards"><div class="card neutral"><div class="stripe"></div><div class="lbl">Itens na mesa</div><div class="val">${_scMesa.length}</div><div class="sub">aprovados, aguardando compra</div></div>
+      <div class="card ${sem?'alert':'ok'}"><div class="stripe"></div><div class="lbl">Sem comprador</div><div class="val">${sem}</div><div class="sub">distribua à mão ou crie regra por grupo</div></div>
+      <div class="card neutral"><div class="stripe"></div><div class="lbl">Valor estimado</div><div class="val" style="font-size:20px">${money(val)}</div><div class="sub">pelo custo médio</div></div>
+      <div class="card neutral"><div class="stripe"></div><div class="lbl">Carga por comprador</div><div style="font-size:12.5px;margin-top:8px">${Object.entries(carga).sort((a,b)=>b[1]-a[1]).map(([n,c])=>`<div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(n)}</span><b>${c}</b></div>`).join('')||'<span class="muted">nenhum item distribuído</span>'}</div></div></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+      <div class="field" style="margin:0"><label>Comprador</label><select id="scmF" onchange="_scMesaFiltro.comp=this.value;scDrawMesaLinhas()" style="width:auto"><option value="">Todos</option><option value="__sem"${f.comp==='__sem'?' selected':''}>Sem comprador</option>${comps.map(u=>`<option value="${u.id}"${f.comp===u.id?' selected':''}>${esc(u.rot)}</option>`).join('')}</select></div>
+      <div class="field" style="margin:0;flex:1;min-width:180px"><label>Buscar</label><input id="scmQ" value="${esc(f.q)}" placeholder="Produto, código, grupo, obra ou SC" oninput="_scMesaFiltro.q=this.value;scDrawMesaLinhas()"></div>
+      <button class="btn ghost sm" onclick="scDistribuirAuto()">Distribuir pelas regras de grupo</button></div>
+    <div id="scmBulk" style="display:none;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;background:#f7f5f0;border-radius:10px;margin-bottom:10px">
+      <b id="scmN"></b><button class="btn primary sm" onclick="scCotNova()">💬 Nova cotação</button><button class="btn ghost sm" onclick="scCompraDireta()">Compra direta</button>
+      <span style="color:#ccc">|</span><select id="scmComp" style="width:auto">${opts('','— sem comprador —')}</select><button class="btn ghost sm" onclick="scAtribuirSel()">Atribuir</button>
+      <button class="btn danger sm" onclick="scCancelarSel()">Cancelar itens</button></div>
+    <div class="tbl-wrap"><table><thead><tr><th style="width:30px"><input type="checkbox" style="width:auto" id="scmAll" onchange="scMesaTodos(this.checked)"></th><th>SC</th><th>Obra</th><th>Produto</th><th class="num">Qtd</th><th class="num">Valor est.</th><th>Necessário em</th><th class="num">Na mesa</th><th>Comprador</th></tr></thead><tbody id="scmBody"></tbody></table></div>`;
+  scDrawMesaLinhas(); }
+function scMesaVisiveis(){ const f=_scMesaFiltro, q=(f.q||'').trim().toLowerCase();
+  return _scMesa.filter(i=>(!f.comp||(f.comp==='__sem'?!i.comprador_id:i.comprador_id===f.comp))&&(!q||[i.descricao,i.code,i.grupo,(i.compras_solicitacoes||{}).obra_nome,scNum(i.solicitacao_id)].some(x=>String(x||'').toLowerCase().includes(q)))); }
+function scDrawMesaLinhas(){ const tb=$('#scmBody'); if(!tb)return; const hoje=scHoje(), comps=scCompradores();
+  const l=scMesaVisiveis();
+  tb.innerHTML=l.map(i=>{ const s=i.compras_solicitacoes||{}, qa=Number(i.quantidade_aprovada!=null?i.quantidade_aprovada:i.quantidade); const atras=s.data_necessidade&&s.data_necessidade<hoje;
+    return `<tr><td><input type="checkbox" style="width:auto" ${_scMesaSel.has(i.id)?'checked':''} onchange="scMesaSel(${i.id},this.checked)"></td>
+      <td class="mono"><a href="javascript:void(0)" onclick="scAbrir(${i.solicitacao_id})">${scNum(i.solicitacao_id)}</a><div>${scPill(SC_PRIOR,s.prioridade)}</div></td><td style="font-size:12.5px">${esc(s.obra_nome||i.obra_id)}</td>
+      <td>${esc(i.descricao||'')}<div class="muted" style="font-size:11px">${esc(i.code)}${i.grupo?' · '+esc(i.grupo):' · sem grupo'}${i.origem_ref?' · '+esc(i.origem_ref):''}${i.observacao?' · '+esc(i.observacao):''}</div></td>
+      <td class="num" style="white-space:nowrap">${numf(qa)} ${esc(i.unidade||'')}</td><td class="num">${money(qa*Number(i.valor_unit_estimado||0))}</td>
+      <td${atras?' style="color:#c0392b;font-weight:600"':''}>${scData(s.data_necessidade)}</td><td class="num">${scDias(i.aprovado_em)} d</td>
+      <td><select style="width:auto;min-width:150px;padding:5px 6px;font-size:12.5px" onchange="scAtribuirUm(${i.id},this.value)"><option value="">— sem comprador —</option>${comps.map(u=>`<option value="${u.id}"${i.comprador_id===u.id?' selected':''}>${esc(u.rot)}</option>`).join('')}${i.comprador_id&&!comps.some(u=>u.id===i.comprador_id)?`<option value="${i.comprador_id}" selected>${esc(i.comprador_nome||'—')}</option>`:''}</select>
+        ${i.comprador_id&&i.distribuido_auto?'<div class="muted" style="font-size:10.5px">pela regra do grupo</div>':''}</td></tr>`; }).join('')
+    ||`<tr><td colspan="9" class="empty" style="padding:20px">${_scMesa.length?'Nenhum item com este filtro.':'Mesa vazia: nenhum item aprovado aguardando compra.'}</td></tr>`;
+  scMesaBulk(); }
+function scMesaSel(id,on){ if(on)_scMesaSel.add(id); else _scMesaSel.delete(id); scMesaBulk(); }
+function scMesaTodos(on){ scMesaVisiveis().forEach(i=>on?_scMesaSel.add(i.id):_scMesaSel.delete(i.id)); scDrawMesaLinhas(); }
+function scMesaBulk(){ const b=$('#scmBulk'); if(!b)return; const n=_scMesaSel.size; b.style.display=n?'flex':'none'; const t=$('#scmN'); if(t)t.textContent=n+' selecionado(s):'; }
+async function scAtribuir(ids,comp){ const {data,error}=await sb.rpc('compras_distribuir',{p_itens:ids,p_comprador:comp||null});
+  if(error){ toast('Erro: '+scErr(error),'err'); return false; }
+  const u=(_scUsers||[]).find(x=>x.id===comp); toast((data||0)+' item(ns) '+(comp?'para '+esc(u?u.rot:'o comprador'):'sem comprador')+'.','ok'); refreshSupBadge(); return true; }
+async function scAtribuirUm(id,comp){ if(await scAtribuir([id],comp))scDrawMesa(); else scDrawMesaLinhas(); }
+async function scAtribuirSel(){ const ids=[..._scMesaSel]; if(!ids.length)return; if(await scAtribuir(ids,$('#scmComp').value)){ _scMesaSel.clear(); scDrawMesa(); } }
+async function scDistribuirAuto(){ const {data,error}=await sb.rpc('compras_distribuir_auto');
+  if(error){ toast('Erro: '+scErr(error),'err'); return; }
+  toast(data?data+' item(ns) distribuído(s) pelas regras de grupo.':'Nenhum item sem comprador tem regra de grupo. Cadastre em Configuração.',data?'ok':'warn'); refreshSupBadge(); scDrawMesa(); }
+function scCancelarSel(){ const ids=[..._scMesaSel]; if(!ids.length)return;
+  modal(`<h3>Cancelar ${ids.length} item(ns)</h3><p class="mp">Os itens saem da mesa de compras e não serão comprados. Fica registrado no histórico da solicitação.</p>
+    <div class="field"><label>Motivo</label><input id="scxMot" autofocus></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Voltar</button><button class="btn danger" id="scxOk">Cancelar itens</button></div>`);
+  $('#scxOk').onclick=async()=>{ const m=$('#scxMot').value.trim(); if(!m){toast('Informe o motivo.','err');return;}
+    $('#scxOk').disabled=true; const {data,error}=await sb.rpc('compras_itens_cancelar',{p_itens:ids,p_motivo:m});
+    if(error){ $('#scxOk').disabled=false; toast('Erro: '+scErr(error),'err'); return; }
+    closeModal(); _scMesaSel.clear(); toast((data||0)+' item(ns) cancelado(s).','warn'); refreshSupBadge(); scDrawMesa(); }; }
+
+/* ---------- Configuração: aprovadores por centro de custo e distribuição por grupo ---------- */
+async function scDrawConfig(){ const box=$('#scBody'); if(!box)return; box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  const [ra,rg]=await Promise.all([sb.from('compras_aprovadores').select('*'),sb.from('compras_comprador_grupos').select('*'),scLoadUsers(true)]);
+  if(_scAba!=='config'||!$('#scBody'))return;
+  if(ra.error||rg.error){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(ra.error||rg.error)}</div></div>`; return; }
+  const ap={}; (ra.data||[]).forEach(a=>(ap[a.obra_id]=ap[a.obra_id]||[]).push(a));
+  const regra={}; (rg.data||[]).forEach(r=>regra[r.grupo]=r);
+  const gcount={}; state.products.forEach(p=>{ const g=String(p.grupo||'').trim().toUpperCase(); if(g)gcount[g]=(gcount[g]||0)+1; });
+  const grupos=[...new Set([...Object.keys(gcount),...Object.keys(regra)])].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  const semGrupo=state.products.filter(p=>!String(p.grupo||'').trim()).length;
+  const users=_scUsers||[], comps=scCompradores();
+  box.innerHTML=`<div class="panel"><h3>Aprovadores por centro de custo</h3><p class="desc">Quem aprova as solicitações de compra de cada obra. É separado de quem aprova requisições. O administrador aprova qualquer obra; uma obra sem aprovador só pode ser aprovada pelo administrador.</p>
+      <div class="tbl-wrap"><table><thead><tr><th>Obra (centro de custo)</th><th>Aprovadores</th><th>Incluir</th></tr></thead><tbody>
+      ${state.obras.map(o=>{ const l=ap[o.id]||[]; return `<tr><td>${esc(o.nome)}</td>
+        <td>${l.map(a=>`<span class="pill tr" style="margin:2px 4px 2px 0;display:inline-flex;gap:6px;align-items:center">${esc(a.usuario_nome||'—')}<a href="javascript:void(0)" title="Tirar" style="color:inherit;text-decoration:none" data-o="${esc(o.id)}" data-u="${a.usuario_id}" onclick="scAprovDel(this.dataset.o,this.dataset.u)">✕</a></span>`).join('')||'<span class="muted" style="font-size:12px">só o administrador</span>'}</td>
+        <td><select style="width:auto;max-width:220px;padding:5px 6px;font-size:12.5px" data-o="${esc(o.id)}" onchange="scAprovAdd(this.dataset.o,this.value)"><option value="">+ aprovador</option>${users.filter(u=>!l.some(a=>a.usuario_id===u.id)).map(u=>`<option value="${u.id}">${esc(u.rot)}</option>`).join('')}</select></td></tr>`; }).join('')}</tbody></table></div></div>
+    <div class="panel"><h3>Distribuição para os compradores</h3><p class="desc">Item aprovado de um grupo com regra vai direto para o comprador escolhido. Sem regra, ele fica na mesa sem comprador até ser distribuído. Compradores: usuários do setor Compras ou Frotas e administradores.${semGrupo?` ${semGrupo} produto(s) sem grupo no cadastro sempre ficam para distribuição manual.`:''}</p>
+      <div class="tbl-wrap"><table><thead><tr><th>Grupo do insumo</th><th class="num">Produtos</th><th>Comprador</th></tr></thead><tbody>
+      ${grupos.map(g=>{ const r=regra[g]; return `<tr><td>${esc(g)}</td><td class="num">${gcount[g]||0}</td><td><select style="width:auto;min-width:180px;padding:5px 6px;font-size:12.5px" data-g="${esc(g)}" onchange="scRegra(this.dataset.g,this.value)"><option value="">— sem regra —</option>${comps.map(u=>`<option value="${u.id}"${r&&r.comprador_id===u.id?' selected':''}>${esc(u.rot)}</option>`).join('')}${r&&!comps.some(u=>u.id===r.comprador_id)?`<option value="${r.comprador_id}" selected>${esc(r.comprador_nome||'—')}</option>`:''}</select></td></tr>`; }).join('')
+        ||'<tr><td colspan="3" class="empty">Nenhum grupo no cadastro de produtos.</td></tr>'}</tbody></table></div></div><div id="scAlcBox"></div>`;
+  scDrawAlcadas(); }
+async function scAprovAdd(obra,uid){ if(!uid)return; const u=(_scUsers||[]).find(x=>x.id===uid);
+  const {error}=await sb.from('compras_aprovadores').insert({obra_id:obra,usuario_id:uid,usuario_nome:u?u.rot:null,criado_por_nome:profile.nome||profile.email});
+  if(error){ toast('Erro: '+scErr(error),'err'); } else toast('Aprovador incluído.','ok'); scDrawConfig(); }
+async function scAprovDel(obra,uid){ const {error}=await sb.from('compras_aprovadores').delete().eq('obra_id',obra).eq('usuario_id',uid);
+  if(error){ toast('Erro: '+scErr(error),'err'); } else toast('Aprovador retirado.','warn'); scDrawConfig(); }
+async function scRegra(grupo,uid){ let error;
+  if(!uid)({error}=await sb.from('compras_comprador_grupos').delete().eq('grupo',grupo));
+  else { const u=(_scUsers||[]).find(x=>x.id===uid); ({error}=await sb.from('compras_comprador_grupos').upsert({grupo,comprador_id:uid,comprador_nome:u?u.rot:null,atualizado_em:new Date().toISOString()})); }
+  if(error){ toast('Erro: '+scErr(error),'err'); scDrawConfig(); return; }
+  toast(uid?'Regra salva: '+esc(grupo)+' → '+esc(((_scUsers||[]).find(x=>x.id===uid)||{}).rot||''):'Regra do grupo '+esc(grupo)+' removida.','ok'); }
+
+/* ===== COMPRAS · FASE 2: FORNECEDORES, COTAÇÃO, PEDIDO DE COMPRA E ALÇADAS =====
+   Cotação trazida do Painel de Suprimentos: os itens aprovados escolhidos na mesa viram uma cotação
+   (COT-nnnn), cada fornecedor convidado recebe um link próprio (cotacao/?t=token) pelo WhatsApp e responde
+   sem login. O mapa comparativo ordena pelo custo líquido (preço + IBS/CBS por fora − crédito) e o
+   vencedor que não for o menor custo pede justificativa. Concluída a cotação, "Gerar pedidos" cria um pedido
+   de compra (PC-nnnnn) por fornecedor vencedor e por obra; o que não foi ofertado volta para a mesa.
+   O pedido passa por alçadas sequenciais (mínimo de 3 que valham para qualquer valor; outras entram por
+   valor), configuradas em Configuração. Banco: scripts/compras_fase2.sql. Só o administrador vê nesta fase. */
+const SC_COT_ST={rascunho:['Rascunho','cancelada'],em_cotacao:['Recebendo propostas','pendente'],em_analise:['Em análise','high'],concluida:['Concluída','aprovada'],cancelada:['Cancelada','rejeitada'],pedidos:['Pedidos gerados','good']};
+const SC_CONV_ST={pendente:['Não enviado','cancelada'],enviado:['Enviado','pendente'],respondido:['Respondeu','aprovada'],declinou:['Não vai cotar','rejeitada']};
+const SC_PC_ST={rascunho:['Rascunho','cancelada'],em_aprovacao:['Em aprovação','pendente'],aprovado:['Aprovado','aprovada'],reprovado:['Reprovado · ajustar','rejeitada'],cancelado:['Cancelado','cancelada']};
+const SC_REGIME={regular:'Regular (Lucro Real/Presumido)',simples:'Simples Nacional',simples_por_fora:'Simples com IBS/CBS por fora'};
+const scCotNum=id=>'COT-'+String(id).padStart(4,'0');
+const scPcNum=id=>'PC-'+String(id).padStart(5,'0');
+const scUid=()=>(session&&session.user&&session.user.id)||(profile&&profile.id)||null;
+const scNumIn=v=>{ let s=String(v==null?'':v).trim().replace(/[R$\s]/g,''); if(!s)return null; if(s.indexOf(',')>=0)s=s.replace(/\./g,'').replace(',','.'); const n=Number(s); return isFinite(n)?n:NaN; };
+const scNumOut=v=>v==null||v===''?'':(Number(v)||0).toLocaleString('pt-BR',{maximumFractionDigits:4,useGrouping:false});
+const scDtLocal=d=>{ const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4); return z.toISOString().slice(0,16); };
+let _sc2Ok=null, _scForn=null, _scFornQ='', _scCotFiltro='abertas', _scCotDet=null, _scCot=null, _scVenc={}, _scJust={}, _scVencG=null,
+    _scPcFiltro='andamento', _scPcDet=null, _scAlc=null, _scAlcAp=null, _scCfg=null, _scMeusNiveis=null;
+
+async function sc2Check(){ try{ const {error}=await sb.from('compras_cotacoes').select('id').limit(1); _sc2Ok=!scSemTabela(error); }catch(e){ _sc2Ok=true; } return _sc2Ok; }
+function sc2Falta(box){ box.innerHTML=`<div class="panel"><h3>🛍 Fase 2 — falta configurar o banco</h3>
+    <p class="desc">Cotação, fornecedores, pedido de compra e alçadas usam tabelas novas. Copie o script e rode uma vez no <b>SQL Editor</b> do Supabase (projeto Estoque), depois clique em Atualizar. O script da fase 1 continua valendo.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary sm" onclick="copiarScSQL('compras_fase2.sql')">Copiar script SQL</button><button class="btn ghost sm" onclick="_sc2Ok=null;scSetAba(_scAba)">Atualizar</button></div>
+    <p class="muted" style="font-size:12px;margin-top:10px">Arquivo no repositório: scripts/compras_fase2.sql</p></div>`; }
+async function sc2Pronto(box){ if(_sc2Ok!==true) await sc2Check(); if(!_sc2Ok){ sc2Falta(box); return false; } return true; }
+async function scLoadForn(force){ if(_scForn&&!force)return _scForn; const {data,error}=await sb.from('compras_fornecedores').select('*').order('nome'); if(error)throw error; _scForn=data||[]; return _scForn; }
+async function scLoadAlc(){ const [a,p,c]=await Promise.all([sb.from('compras_alcadas').select('*').order('nivel'),sb.from('compras_alcada_aprovadores').select('*'),sb.from('compras_config').select('*').eq('id',1).maybeSingle()]);
+  if(a.error||p.error)throw (a.error||p.error); _scAlc=a.data||[]; _scAlcAp=p.data||[]; _scCfg=c.data||{aprovadores_distintos:true};
+  const me=scUid(); _scMeusNiveis=new Set(_scAlcAp.filter(x=>x.usuario_id===me).map(x=>x.nivel)); return _scAlc; }
+function scNiveisPara(v){ return (_scAlc||[]).filter(a=>a.ativo&&(Number(a.valor_minimo)===0||Number(v)>Number(a.valor_minimo))).map(a=>a.nivel); }
+function scAlcNome(n){ const a=(_scAlc||[]).find(x=>x.nivel===n); return a?a.nome:'Alçada '+n; }
+function scVoltar(fn,txt){ return `<button class="btn ghost sm" onclick="${fn}">← ${txt}</button>`; }
+function scLinkConvite(tk){ return new URL('cotacao/?t='+tk,location.href).href; }
+
+/* ---------- custo líquido (mesma regra do mapa do Painel e de _compras_custo_liq) ---------- */
+function scLiq(r,conv,aprovPct){ const p=Number(r.valor_unitario); if(r.valor_unitario==null||isNaN(p))return null; const reg=conv&&conv.regime_tributario; if(!reg)return p;
+  const t=((Number(r.aliq_cbs)||0)+(Number(r.aliq_ibs)||0))/100, porFora=reg==='regular'||reg==='simples_por_fora';
+  return (porFora?p*(1+t):p)-p*t*(aprovPct==null?1:Number(aprovPct)/100); }
+
+/* ======================= FORNECEDORES ======================= */
+async function scDrawForn(){ const box=$('#scBody'); if(!box)return; if(!await sc2Pronto(box))return;
+  $('#topActions').innerHTML=`<button class="btn ghost sm" onclick="scFornImportar()">Importar planilha</button><button class="btn primary sm" onclick="scFornEditar(null)">+ Novo fornecedor</button>`;
+  box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  try{ await scLoadForn(true); }catch(e){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(e)}</div></div>`; return; }
+  if(_scAba!=='fornecedores'||!$('#scBody'))return;
+  box.innerHTML=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+      <div class="field" style="margin:0;flex:1;min-width:200px"><label>Buscar</label><input value="${esc(_scFornQ)}" placeholder="Nome, CNPJ, cidade ou o que fornece" oninput="_scFornQ=this.value;scDrawFornLinhas()"></div>
+      <div class="muted" style="font-size:12px;padding-bottom:8px">${_scForn.filter(f=>f.ativo).length} ativo(s) de ${_scForn.length}</div></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Fornecedor</th><th>CNPJ</th><th>Contato</th><th>Cidade</th><th>IBS/CBS</th><th>Fornece</th><th>Situação</th></tr></thead><tbody id="scfoBody"></tbody></table></div>`;
+  scDrawFornLinhas(); }
+function scDrawFornLinhas(){ const tb=$('#scfoBody'); if(!tb)return; const q=(_scFornQ||'').trim().toLowerCase();
+  const l=(_scForn||[]).filter(f=>!q||[f.nome,f.cnpj,f.cidade,f.uf,f.insumos,f.contato].some(x=>String(x||'').toLowerCase().includes(q)));
+  tb.innerHTML=l.map(f=>`<tr style="cursor:pointer" onclick="scFornEditar(${f.id})"><td><b>${esc(f.nome)}</b></td><td class="mono" style="font-size:12px">${esc(f.cnpj||'—')}</td>
+      <td style="font-size:12.5px">${esc(f.contato||'')}${f.telefone?`<div class="muted">📱 ${esc(f.telefone)}</div>`:''}${f.email?`<div class="muted">${esc(f.email)}</div>`:''}</td>
+      <td style="font-size:12.5px">${esc([f.cidade,f.uf].filter(Boolean).join('/')||'—')}</td>
+      <td style="font-size:12px">${esc(SC_REGIME[f.regime_ibs_cbs]||'—')}${f.aliq_cbs_padrao!=null||f.aliq_ibs_padrao!=null?`<div class="muted">CBS ${numf(f.aliq_cbs_padrao)}% · IBS ${numf(f.aliq_ibs_padrao)}%</div>`:''}</td>
+      <td style="font-size:12px;max-width:260px">${esc(f.insumos||'')}</td><td>${f.ativo?'<span class="pill aprovada">Ativo</span>':'<span class="pill cancelada">Inativo</span>'}</td></tr>`).join('')
+    ||`<tr><td colspan="7" class="empty" style="padding:20px">${(_scForn||[]).length?'Nenhum fornecedor com esta busca.':'Nenhum fornecedor cadastrado. Cadastre ou importe a planilha exportada do Painel.'}</td></tr>`; }
+function scFornEditar(id){ const f=id?(_scForn||[]).find(x=>x.id===id)||{}:{ativo:true};
+  const inp=(k,l,ph,ex)=>`<div class="field" style="margin:0"><label>${l}</label><input id="scfo_${k}" value="${esc(f[k]==null?'':(k.startsWith('aliq')?scNumOut(f[k]):f[k]))}" placeholder="${esc(ph||'')}" ${ex||''}></div>`;
+  modal(`<h3>${id?'Fornecedor':'Novo fornecedor'}</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div style="grid-column:1/-1">${inp('nome','Nome / razão social *','','autofocus')}</div>
+      ${inp('cnpj','CNPJ','00.000.000/0000-00')}${inp('contato','Contato (pessoa)')}
+      ${inp('telefone','WhatsApp (com DDD)','91 99999-9999','inputmode="tel"')}${inp('email','E-mail','','type="email"')}
+      ${inp('cidade','Cidade')}${inp('uf','UF','PA','maxlength="2"')}
+      <div class="field" style="margin:0;grid-column:1/-1"><label>Regime de IBS/CBS</label><select id="scfo_regime_ibs_cbs"><option value="">Não informado</option>${Object.entries(SC_REGIME).map(([k,t])=>`<option value="${k}"${f.regime_ibs_cbs===k?' selected':''}>${esc(t)}</option>`).join('')}</select></div>
+      ${inp('aliq_cbs_padrao','CBS padrão (%)','ex.: 0,9','inputmode="decimal"')}${inp('aliq_ibs_padrao','IBS padrão (%)','ex.: 0,1','inputmode="decimal"')}
+      <div class="field" style="margin:0;grid-column:1/-1"><label>O que fornece</label><input id="scfo_insumos" value="${esc(f.insumos||'')}" placeholder="Ex.: material elétrico, tintas"></div>
+      <div class="field" style="margin:0;grid-column:1/-1"><label>Observação</label><input id="scfo_observacao" value="${esc(f.observacao||'')}"></div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="scfo_ativo" ${f.ativo!==false?'checked':''}> Ativo (pode ser convidado)</label></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" id="scfoOk">Salvar</button></div>`);
+  $('#scfoOk').onclick=async()=>{ const v=k=>$('#scfo_'+k).value.trim();
+    const row={nome:v('nome'),cnpj:v('cnpj')||null,contato:v('contato')||null,telefone:v('telefone').replace(/\D/g,'')||null,email:v('email')||null,cidade:v('cidade')||null,
+      uf:v('uf').toUpperCase()||null,regime_ibs_cbs:$('#scfo_regime_ibs_cbs').value||null,insumos:v('insumos')||null,observacao:v('observacao')||null,ativo:$('#scfo_ativo').checked,atualizado_em:new Date().toISOString()};
+    if(!row.nome){ toast('Informe o nome.','err'); return; }
+    if(row.telefone&&row.telefone.length<=11)row.telefone='55'+row.telefone;
+    for(const k of ['aliq_cbs_padrao','aliq_ibs_padrao']){ const n=scNumIn(v(k)); if(n!=null&&(isNaN(n)||n<0||n>100)){ toast('Alíquota deve ficar entre 0 e 100.','err'); return; } row[k]=n; }
+    $('#scfoOk').disabled=true;
+    const {error}=id?await sb.from('compras_fornecedores').update(row).eq('id',id):await sb.from('compras_fornecedores').insert({...row,criado_por_nome:profile.nome||profile.email});
+    if(error){ $('#scfoOk').disabled=false; toast(error.code==='23505'?'Já existe fornecedor com este CNPJ.':'Erro: '+scErr(error),'err'); return; }
+    closeModal(); toast('Fornecedor salvo.','ok'); _scForn=null; if(_scAba==='fornecedores')scDrawForn(); }; }
+/* Importa planilha (xlsx/csv) — aceita a exportação de fornecedores do Painel. Mesmo CNPJ atualiza; novo insere. */
+function scFornImportar(){ const inp=document.createElement('input'); inp.type='file'; inp.accept='.xlsx,.xls,.csv';
+  inp.onchange=async()=>{ const file=inp.files[0]; if(!file)return;
+    try{ await ensureXLSX(); const wb=XLSX.read(await file.arrayBuffer(),{type:'array'}); const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+      const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+      const pick=(r,...ks)=>{ for(const k of Object.keys(r)){ if(ks.includes(norm(k))){ const v=String(r[k]).trim(); if(v)return v; } } return null; };
+      await scLoadForn(true); const porCnpj={}; _scForn.forEach(f=>{ const c=String(f.cnpj||'').replace(/\D/g,''); if(c)porCnpj[c]=f; });
+      let novos=[], atual=0, ign=0;
+      for(const r of rows){ const nome=pick(r,'nome','razaosocial','fornecedor','empresa'); if(!nome){ ign++; continue; }
+        const reg=(pick(r,'regimeibscbs','regime','regimetributario')||'').toLowerCase();
+        const row={nome,cnpj:pick(r,'cnpj','cnpjcpf','documento'),contato:pick(r,'contato','responsavel','vendedor'),telefone:(pick(r,'telefone','whatsapp','celular','fone')||'').replace(/\D/g,'')||null,
+          email:pick(r,'email','email1'),cidade:pick(r,'cidade','municipio'),uf:(pick(r,'uf','estado')||'').toUpperCase().slice(0,2)||null,insumos:pick(r,'insumos','produtos','categoria','categorias','fornece'),
+          observacao:pick(r,'observacao','obs'),regime_ibs_cbs:['regular','simples','simples_por_fora'].includes(reg)?reg:null,painel_id:Number(pick(r,'id'))||null};
+        const ac=scNumIn(pick(r,'aliqcbspadrao','aliqcbs','cbs')), ai=scNumIn(pick(r,'aliqibspadrao','aliqibs','ibs'));
+        if(ac!=null&&!isNaN(ac)&&ac>=0&&ac<=100)row.aliq_cbs_padrao=ac; if(ai!=null&&!isNaN(ai)&&ai>=0&&ai<=100)row.aliq_ibs_padrao=ai;
+        if(row.telefone&&row.telefone.length<=11)row.telefone='55'+row.telefone;
+        const c=String(row.cnpj||'').replace(/\D/g,''); const ex=c&&porCnpj[c];
+        if(ex){ const up={}; Object.entries(row).forEach(([k,v])=>{ if(v!=null&&v!=='')up[k]=v; }); const {error}=await sb.from('compras_fornecedores').update(up).eq('id',ex.id); if(!error)atual++; }
+        else { novos.push({...row,criado_por_nome:profile.nome||profile.email}); if(c)porCnpj[c]=row; } }
+      if(novos.length){ const {error}=await sb.from('compras_fornecedores').insert(novos); if(error)throw error; }
+      toast(`${novos.length} fornecedor(es) novo(s), ${atual} atualizado(s)${ign?`, ${ign} linha(s) sem nome ignorada(s)`:''}.`,'ok'); _scForn=null; if(_scAba==='fornecedores')scDrawForn();
+    }catch(e){ toast('Não foi possível importar: '+scErr(e),'err'); } };
+  inp.click(); }
+
+/* ======================= COTAÇÃO: criar a partir da mesa ======================= */
+function scCotNova(){ const ids=[..._scMesaSel]; if(!ids.length){ toast('Selecione os itens da mesa.','err'); return; }
+  const its=_scMesa.filter(i=>ids.includes(i.id)); const obras=[...new Set(its.map(i=>i.obra_id))];
+  const emp0=(()=>{ const o=state.obras.find(x=>x.id===obras[0]); const e=o&&(state.empresas||[]).find(x=>x.id===o.empresaId); return e?e.razaoSocial:''; })();
+  const prazo=new Date(); prazo.setDate(prazo.getDate()+2); prazo.setHours(17,0,0,0);
+  const prods=new Set(its.map(i=>i.code+'|'+(i.unidade||'')));
+  modal(`<h3>Nova cotação</h3><p class="mp">${its.length} item(ns) da mesa${prods.size<its.length?` viram ${prods.size} item(ns) na cotação (o mesmo produto de solicitações diferentes é somado)`:''}. Eles ficam "em cotação" até a cotação terminar.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="field" style="margin:0;grid-column:1/-1"><label>Título *</label><input id="sccTit" value="${esc((its[0].grupo?its[0].grupo+' · ':'')+obras.map(o=>(state.obras.find(x=>x.id===o)||{}).nome||o).join(', '))}" autofocus></div>
+      <div class="field" style="margin:0"><label>Empresa solicitante</label><input id="sccEmp" list="sccEmpL" value="${esc(emp0)}"><datalist id="sccEmpL">${(state.empresas||[]).map(e=>`<option value="${esc(e.razaoSocial)}">`).join('')}</datalist></div>
+      <div class="field" style="margin:0"><label>Local de entrega</label><input id="sccLoc" value="${esc(obras.map(o=>(state.obras.find(x=>x.id===o)||{}).nome||o).join(', '))}"></div>
+      <div class="field" style="margin:0"><label>Responder até</label><input type="datetime-local" id="sccPrazo" value="${scDtLocal(prazo)}"></div>
+      <div class="field" style="margin:0"><label>Seu WhatsApp (para o fornecedor avisar)</label><input id="sccTel" inputmode="tel" placeholder="91 99999-9999"></div>
+      <div class="field" style="margin:0"><label>Critério do vencedor</label><select id="sccCrit"><option value="item">Por item (o melhor de cada item)</option><option value="global">Global (um fornecedor para tudo)</option></select></div>
+      <div class="field" style="margin:0"><label>Crédito de IBS/CBS aproveitado (%)</label><input id="sccCred" inputmode="decimal" value="100"></div>
+      <div class="field" style="margin:0;grid-column:1/-1"><label>Observação para os fornecedores</label><textarea id="sccObs" rows="2" placeholder="Ex.: entrega no canteiro, horário de recebimento"></textarea></div></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" id="sccOk">Criar e convidar fornecedores</button></div>`);
+  $('#sccOk').onclick=async()=>{ const cred=scNumIn($('#sccCred').value); if(cred==null||isNaN(cred)||cred<0||cred>100){ toast('Crédito deve ficar entre 0 e 100%.','err'); return; }
+    const pz=$('#sccPrazo').value; let tel=$('#sccTel').value.replace(/\D/g,''); if(tel&&tel.length<=11)tel='55'+tel;
+    $('#sccOk').disabled=true;
+    const {data,error}=await sb.rpc('compras_cot_criar',{p:{titulo:$('#sccTit').value,empresa_solicitante:$('#sccEmp').value,localidade_entrega:$('#sccLoc').value,
+      prazo_resposta:pz?new Date(pz).toISOString():null,criterio:$('#sccCrit').value,credito_ibs_cbs_pct:cred,observacao:$('#sccObs').value,comprador_telefone:tel,sc_itens:ids}});
+    if(error){ $('#sccOk').disabled=false; toast('Erro: '+scErr(error),'err'); return; }
+    closeModal(); _scMesaSel.clear(); toast(scCotNum(data.id)+' criada.','ok'); _scCotDet=data.id; scSetAba('cotacoes'); setTimeout(()=>scCotConvidar(data.id),300); }; }
+
+/* ======================= COTAÇÕES: lista e detalhe ======================= */
+async function scDrawCots(){ const box=$('#scBody'); if(!box)return; if(!await sc2Pronto(box))return;
+  if(_scCotDet)return scCotAbrir(_scCotDet);
+  box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  let q=sb.from('compras_cotacoes').select('*,compras_cotacao_itens!compras_cotacao_itens_cotacao_id_fkey(id),compras_cotacao_convites!compras_cotacao_convites_cotacao_id_fkey(id,status)').order('id',{ascending:false}).limit(200);
+  if(_scCotFiltro==='abertas')q=q.in('status',['rascunho','em_cotacao','em_analise','concluida']); else if(_scCotFiltro==='encerradas')q=q.in('status',['concluida','cancelada']);
+  const {data,error}=await q; if(_scAba!=='cotacoes'||_scCotDet||!$('#scBody'))return;
+  if(error){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(error)}</div></div>`; return; }
+  let l=data||[]; if(_scCotFiltro==='abertas')l=l.filter(c=>!c.pedidos_gerados_em); if(_scCotFiltro==='encerradas')l=l.filter(c=>c.status==='cancelada'||c.pedidos_gerados_em);
+  box.innerHTML=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+      <div class="field" style="margin:0"><label>Situação</label><select onchange="_scCotFiltro=this.value;scDrawCots()" style="width:auto">${[['abertas','Em andamento'],['encerradas','Encerradas'],['todas','Todas']].map(([k,t])=>`<option value="${k}"${_scCotFiltro===k?' selected':''}>${t}</option>`).join('')}</select></div>
+      <div class="muted" style="font-size:12px;padding-bottom:8px">Para criar uma cotação, selecione os itens na <a href="javascript:void(0)" onclick="scSetAba('mesa')">Mesa de compras</a> e clique em "Nova cotação".</div></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Nº</th><th>Título</th><th>Empresa</th><th class="num">Itens</th><th class="num">Propostas</th><th>Responder até</th><th>Situação</th></tr></thead><tbody>
+    ${l.map(c=>{ const cv=c.compras_cotacao_convites||[], resp=cv.filter(x=>x.status==='respondido').length; const venc=c.status==='em_cotacao'&&c.prazo_resposta&&new Date(c.prazo_resposta)<new Date();
+      return `<tr style="cursor:pointer" onclick="scCotAbrir(${c.id})"><td class="mono"><b>${scCotNum(c.id)}</b></td><td>${esc(c.titulo)}<div class="muted" style="font-size:11px">${esc(c.comprador_nome||'')} · ${scQuando(c.criado_em)}</div></td>
+        <td style="font-size:12.5px">${esc(c.empresa_solicitante||'—')}</td><td class="num">${(c.compras_cotacao_itens||[]).length}</td><td class="num">${resp}/${cv.length}</td>
+        <td${venc?' style="color:#c0392b;font-weight:600"':''}>${c.prazo_resposta?scQuando(c.prazo_resposta):'—'}</td><td>${scPill(SC_COT_ST,c.pedidos_gerados_em?'pedidos':c.status)}</td></tr>`; }).join('')
+      ||'<tr><td colspan="7" class="empty" style="padding:20px">Nenhuma cotação aqui.</td></tr>'}</tbody></table></div>`; }
+
+async function scCotCarregar(id){
+  const [c,it,cv,ev]=await Promise.all([
+    sb.from('compras_cotacoes').select('*').eq('id',id).single(),
+    sb.from('compras_cotacao_itens').select('*,compras_cotacao_item_scs(sc_item_id,quantidade,compras_solicitacao_itens(solicitacao_id,obra_id))').eq('cotacao_id',id).order('ordem'),
+    sb.from('compras_cotacao_convites').select('*,compras_fornecedores(*)').eq('cotacao_id',id).order('id'),
+    sb.from('compras_eventos').select('*').eq('cotacao_id',id).is('pedido_id',null).order('id')]);
+  const err=c.error||it.error||cv.error||ev.error; if(err)throw err;
+  const ids=(cv.data||[]).map(x=>x.id); let resp=[];
+  if(ids.length){ const r=await sb.from('compras_cotacao_respostas').select('*').in('convite_id',ids); if(r.error)throw r.error; resp=r.data||[]; }
+  return {cot:c.data,itens:it.data||[],convites:cv.data||[],resp,eventos:ev.data||[]}; }
+
+/* mapa: por item, as ofertas ordenadas pelo custo líquido; por convite, o total líquido (itens × qtd + frete) */
+function scMapa(d){ const conv={}; d.convites.forEach(c=>conv[c.id]=c); const aprov=d.cot.credito_ibs_cbs_pct;
+  const porItem={}; d.itens.forEach(i=>porItem[i.id]=[]);
+  d.resp.forEach(r=>{ const c=conv[r.convite_id]; if(!c||c.status!=='respondido'||!r.disponivel||r.valor_unitario==null||!porItem[r.item_id])return;
+    porItem[r.item_id].push({...r,liq:scLiq(r,c,aprov)}); });
+  Object.values(porItem).forEach(l=>l.sort((a,b)=>a.liq-b.liq));
+  const tot={}; d.convites.filter(c=>c.status==='respondido').forEach(c=>tot[c.id]={total:Number(c.frete_total)||0,n:0});
+  d.itens.forEach(i=>porItem[i.id].forEach(o=>{ const t=tot[o.convite_id]; if(t){ t.total+=o.liq*Number(i.quantidade); t.n++; } }));
+  const completos=Object.entries(tot).filter(([k,t])=>t.n===d.itens.length).sort((a,b)=>a[1].total-b[1].total);
+  return {conv,porItem,tot,sugestaoGlobal:completos.length?Number(completos[0][0]):null}; }
+
+async function scCotAbrir(id){ _scCotDet=id; if(_scAba!=='cotacoes'){ scSetAba('cotacoes'); return; } const box=$('#scBody'); if(!box)return;
+  $('#topActions').innerHTML=''; box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  let d; try{ d=await scCotCarregar(id); }catch(e){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(e)}</div></div>`; return; }
+  if(_scAba!=='cotacoes'||_scCotDet!==id||!$('#scBody'))return;
+  _scCot=d; const c=d.cot, m=scMapa(d), st=c.pedidos_gerados_em?'pedidos':c.status;
+  const podeDecidir=['em_cotacao','em_analise'].includes(c.status), respondidos=d.convites.filter(x=>x.status==='respondido');
+  // vencedores: o já gravado, senão o menor custo líquido
+  _scVenc={}; _scJust={}; d.itens.forEach(i=>{ const of=m.porItem[i.id]; _scVenc[i.id]=i.vencedor_convite_id||(of[0]&&of[0].convite_id)||null; if(i.justificativa)_scJust[i.id]=i.justificativa; });
+  _scVencG=c.vencedor_convite_id||m.sugestaoGlobal; if(c.justificativa)_scJust.g=c.justificativa;
+  const acoes=[];
+  if(['rascunho','em_cotacao'].includes(c.status))acoes.push(`<button class="btn ghost sm" onclick="scCotConvidar(${id})">+ Convidar fornecedores</button>`);
+  if(c.status==='rascunho')acoes.push(`<button class="btn primary sm" onclick="scCotAcao(${id},'abrir')">Abrir para propostas</button>`);
+  if(c.status==='em_cotacao')acoes.push(`<button class="btn ghost sm" onclick="scCotAcao(${id},'encerrar')">Encerrar recebimento</button>`);
+  if(c.status==='em_analise'||(c.status==='concluida'&&!c.pedidos_gerados_em))acoes.push(`<button class="btn ghost sm" onclick="scCotAcao(${id},'reabrir')">Reabrir para propostas</button>`);
+  if(c.status==='concluida'&&!c.pedidos_gerados_em)acoes.push(`<button class="btn primary sm" onclick="scPcGerar(${id})">Gerar pedidos de compra</button>`);
+  if(c.pedidos_gerados_em)acoes.push(`<button class="btn ghost sm" onclick="_scPcFiltro='todos';_scPcDet=null;scSetAba('pedidos')">Ver pedidos</button>`);
+  if(c.status!=='cancelada'&&!c.pedidos_gerados_em)acoes.push(`<button class="btn danger sm" onclick="scCotCancelar(${id})">Cancelar cotação</button>`);
+  const vencido=c.status==='em_cotacao'&&c.prazo_resposta&&new Date(c.prazo_resposta)<new Date();
+  let h=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">${scVoltar('_scCotDet=null;scDrawCots()','Cotações')}<h3 style="margin:0">${scCotNum(id)} · ${esc(c.titulo)}</h3>${scPill(SC_COT_ST,st)}</div>
+    <div class="panel"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;font-size:13px">
+      <div><span class="muted">Empresa</span><br><b>${esc(c.empresa_solicitante||'—')}</b></div><div><span class="muted">Entrega</span><br><b>${esc(c.localidade_entrega||'—')}</b></div>
+      <div><span class="muted">Responder até</span><br><b${vencido?' style="color:#c0392b"':''}>${c.prazo_resposta?scQuando(c.prazo_resposta):'sem prazo'}</b>${vencido?'<div style="color:#c0392b;font-size:11px">prazo vencido: o link não aceita mais propostas</div>':''}</div>
+      <div><span class="muted">Critério</span><br><b>${c.criterio==='global'?'Global (um fornecedor)':'Por item'}</b></div><div><span class="muted">Crédito IBS/CBS</span><br><b>${numf(c.credito_ibs_cbs_pct)}%</b></div>
+      <div><span class="muted">Comprador</span><br><b>${esc(c.comprador_nome||'—')}</b></div></div>
+      ${c.observacao?`<p class="muted" style="font-size:12.5px;margin:10px 0 0;white-space:pre-wrap">Para o fornecedor: ${esc(c.observacao)}</p>`:''}
+      ${c.motivo_cancelamento?`<p style="color:#c0392b;font-size:13px;margin:10px 0 0">Cancelada: ${esc(c.motivo_cancelamento)}</p>`:''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${acoes.join('')}</div></div>`;
+  // convites
+  h+=`<div class="panel"><h3>Fornecedores convidados (${d.convites.length})</h3>
+    <div class="tbl-wrap"><table><thead><tr><th>Fornecedor</th><th>Situação</th><th>Condições</th><th class="num">Total da proposta</th><th></th></tr></thead><tbody>
+    ${d.convites.map(v=>{ const f=v.compras_fornecedores||{}, t=m.tot[v.id];
+      const nota=t?d.itens.reduce((s,i)=>{ const o=m.porItem[i.id].find(x=>x.convite_id===v.id); if(!o)return s; const p=Number(o.valor_unitario), tx=((Number(o.aliq_cbs)||0)+(Number(o.aliq_ibs)||0))/100, pf=v.regime_tributario==='regular'||v.regime_tributario==='simples_por_fora'; return s+(pf?p*(1+tx):p)*Number(i.quantidade); },0)+(Number(v.frete_total)||0):null;
+      const bts=[];
+      if(c.status!=='cancelada'&&!c.pedidos_gerados_em){
+        if(c.status!=='concluida')bts.push(`<button class="btn ghost sm" onclick="scConvWhats(${v.id})" title="Enviar o link pelo WhatsApp">WhatsApp</button><button class="btn ghost sm" onclick="scConvCopiar(${v.id})">Copiar link</button>`);
+        if(podeDecidir)bts.push(`<button class="btn ghost sm" onclick="scConvManual(${v.id})">${v.status==='respondido'?'Corrigir proposta':'Lançar proposta'}</button>`);
+        if(v.status!=='respondido')bts.push(`<button class="btn ghost sm" onclick="scConvRetirar(${v.id})" title="Retirar convite">✕</button>`); }
+      return `<tr><td><b>${esc(f.nome||'—')}</b><div class="muted" style="font-size:11px">${esc(f.telefone||'sem WhatsApp')}${v.regime_tributario?' · '+esc(SC_REGIME[v.regime_tributario]):''}</div></td>
+        <td>${scPill(SC_CONV_ST,v.status)}<div class="muted" style="font-size:11px">${v.respondido_em?scQuando(v.respondido_em)+(v.respondido_via==='manual'?' · lançada por '+esc(v.editado_por_nome||''):' · pelo link'):v.enviado_em?'enviado '+scQuando(v.enviado_em):''}</div>
+          ${v.termo_nome?`<div class="muted" style="font-size:11px">Termo aceito por ${esc(v.termo_nome)}${v.termo_cargo?' ('+esc(v.termo_cargo)+')':''}</div>`:''}</td>
+        <td style="font-size:12px">${v.status==='respondido'?`Pagto: ${esc(v.condicao_pagamento||'—')}<br>Entrega: ${esc(v.prazo_entrega||'—')}<br>Validade: ${scData(v.validade_proposta)}${Number(v.frete_total)?'<br>Frete: '+money(v.frete_total):''}`:esc(v.observacao||'')}</td>
+        <td class="num">${nota!=null?`<b>${money(nota)}</b><div class="muted" style="font-size:11px">${t.n}/${d.itens.length} itens · líquido ${money(t.total)}</div>`:'—'}</td>
+        <td style="white-space:nowrap;text-align:right">${bts.join(' ')}</td></tr>`; }).join('')||'<tr><td colspan="5" class="empty" style="padding:16px">Nenhum fornecedor convidado ainda.</td></tr>'}</tbody></table></div></div>`;
+  // mapa comparativo
+  h+=`<div class="panel"><h3>Mapa comparativo</h3><p class="desc">Ordenado pelo <b>custo líquido</b>: preço + IBS/CBS destacado por fora − crédito aproveitado (${numf(c.credito_ibs_cbs_pct)}%). Em verde, o menor custo de cada item. ${c.criterio==='global'?'Critério global: escolha um fornecedor para todos os itens.':'Escolha o vencedor de cada item; quem não for o menor custo pede justificativa.'} Oferta parcial: o saldo volta para a mesa quando os pedidos forem gerados.</p>`;
+  if(!respondidos.length) h+='<div class="empty" style="padding:14px">Nenhuma proposta recebida ainda.</div>';
+  else { const cols=respondidos;
+    h+=`<div class="tbl-wrap"><table><thead><tr><th>Item</th><th class="num">Qtd</th>${cols.map(v=>`<th class="num" style="min-width:130px">${esc((v.compras_fornecedores||{}).nome||'—')}</th>`).join('')}${c.criterio==='item'?'<th>Vencedor</th>':''}</tr></thead><tbody>
+      ${d.itens.map(i=>{ const of=m.porItem[i.id], best=of[0];
+        return `<tr><td>${esc(i.insumo)}<div class="muted" style="font-size:11px">${esc(i.code||'')}${i.obras?' · '+esc(i.obras):''}${i.detalhe?' · '+esc(i.detalhe):''}</div></td><td class="num" style="white-space:nowrap">${numf(i.quantidade)} ${esc(i.unidade||'')}</td>
+          ${cols.map(v=>{ const r=d.resp.find(x=>x.convite_id===v.id&&x.item_id===i.id), o=of.find(x=>x.convite_id===v.id);
+            if(!o)return `<td class="num muted" style="font-size:12px">${r&&r.disponivel===false?'não fornece':'—'}</td>`;
+            const eBest=best&&o.convite_id===best.convite_id, parc=o.quantidade_ofertada!=null&&Number(o.quantidade_ofertada)<Number(i.quantidade);
+            return `<td class="num" style="${eBest?'background:#e8f5e9;':''}${_scVenc[i.id]===v.id&&c.criterio==='item'?'outline:2px solid var(--amber);outline-offset:-2px;':''}">${money(o.valor_unitario)}
+              ${Math.abs(o.liq-Number(o.valor_unitario))>0.004?`<div class="muted" style="font-size:11px">líq. ${money(o.liq)}</div>`:''}${parc?`<div style="font-size:11px;color:#b9770e">só ${numf(o.quantidade_ofertada)}</div>`:''}${o.marca?`<div class="muted" style="font-size:11px">${esc(o.marca)}</div>`:''}</td>`; }).join('')}
+          ${c.criterio==='item'?`<td style="min-width:200px">${podeDecidir?`<select style="width:100%;padding:5px 6px;font-size:12.5px" onchange="scVencItem(${i.id},this.value)"><option value="">— sem vencedor (volta para a mesa) —</option>${of.map(o=>`<option value="${o.convite_id}"${_scVenc[i.id]===o.convite_id?' selected':''}>${esc((m.conv[o.convite_id].compras_fornecedores||{}).nome)} · ${money(o.liq)}</option>`).join('')}</select>
+            <input id="scJust_${i.id}" placeholder="Justificativa (não é o menor custo)" value="${esc(_scJust[i.id]||'')}" oninput="_scJust[${i.id}]=this.value" style="margin-top:4px;padding:5px 6px;font-size:12.5px;${_scVenc[i.id]&&best&&_scVenc[i.id]!==best.convite_id?'':'display:none'}">`
+            :`${i.vencedor_convite_id?esc((m.conv[i.vencedor_convite_id]&&m.conv[i.vencedor_convite_id].compras_fornecedores||{}).nome||'—'):'<span class="muted">sem vencedor</span>'}${i.justificativa?`<div class="muted" style="font-size:11px">${esc(i.justificativa)}</div>`:''}`}</td>`:''}</tr>`; }).join('')}
+      <tr style="font-weight:600"><td>Total líquido + frete</td><td></td>${cols.map(v=>{ const t=m.tot[v.id]; const comp=t&&t.n===d.itens.length;
+        return `<td class="num" style="${v.id===m.sugestaoGlobal?'background:#e8f5e9;':''}">${t?money(t.total):'—'}<div class="muted" style="font-size:11px;font-weight:400">${comp?'cotou tudo':(t?t.n:0)+' de '+d.itens.length+' itens'}</div>
+          ${c.criterio==='global'&&podeDecidir?`<label style="display:flex;gap:4px;justify-content:flex-end;align-items:center;font-size:12px;font-weight:400;margin-top:4px"><input type="radio" name="scVg" style="width:auto" ${_scVencG===v.id?'checked':''} onchange="_scVencG=${v.id};scVencGlobal()"> vencedor</label>`:''}
+          ${c.criterio==='global'&&!podeDecidir&&c.vencedor_convite_id===v.id?'<div style="font-size:12px">🏆 vencedor</div>':''}</td>`; }).join('')}${c.criterio==='item'?'<td></td>':''}</tr></tbody></table></div>`;
+    if(c.criterio==='global'&&podeDecidir) h+=`<div class="field" id="scJustGBox" style="margin-top:8px;${_scVencG&&_scVencG!==m.sugestaoGlobal?'':'display:none'}"><label>Justificativa (o vencedor não é o menor custo global ou não cotou tudo)</label><input id="scJustG" value="${esc(_scJust.g||'')}" oninput="_scJust.g=this.value"></div>`;
+    if(c.criterio==='global'&&!podeDecidir&&c.justificativa) h+=`<p class="muted" style="font-size:12.5px">Justificativa: ${esc(c.justificativa)}</p>`;
+    if(podeDecidir) h+=`<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px"><button class="btn primary sm" onclick="scCotConcluir(${id})">Concluir cotação com estes vencedores</button></div>`; }
+  h+='</div>';
+  // itens e origem
+  h+=`<div class="panel"><h3>Itens cotados (${d.itens.length})</h3><div class="tbl-wrap"><table><thead><tr><th>Item</th><th class="num">Qtd</th><th>Obras</th><th>Solicitações</th>${c.status==='rascunho'?'<th></th>':''}</tr></thead><tbody>
+    ${d.itens.map(i=>`<tr><td>${esc(i.insumo)}<div class="muted" style="font-size:11px">${esc(i.code||'')}</div></td><td class="num" style="white-space:nowrap">${numf(i.quantidade)} ${esc(i.unidade||'')}</td><td style="font-size:12.5px">${esc(i.obras||'')}</td>
+      <td class="mono" style="font-size:12px">${[...new Set((i.compras_cotacao_item_scs||[]).map(l=>(l.compras_solicitacao_itens||{}).solicitacao_id))].filter(Boolean).map(s=>`<a href="javascript:void(0)" onclick="_scDet=${s};scSetAba('solicitacoes')">${scNum(s)}</a>`).join(', ')}</td>
+      ${c.status==='rascunho'?`<td><button class="btn ghost sm" onclick="scCotTirarItem(${i.id})" title="Tirar da cotação (volta para a mesa)">✕</button></td>`:''}</tr>`).join('')}</tbody></table></div></div>`;
+  h+=`<div class="panel"><h3>Histórico</h3>${d.eventos.map(e=>`<div style="font-size:12.5px;padding:4px 0;border-bottom:1px solid #eee"><span class="muted">${scQuando(e.criado_em)}</span> · <b>${esc(e.usuario_nome||'')}</b> · ${esc(e.descricao||e.tipo)}</div>`).join('')||'<span class="muted">—</span>'}</div>`;
+  box.innerHTML=h; }
+function scVencItem(item,v){ _scVenc[item]=v?Number(v):null; const of=scMapa(_scCot).porItem[item], best=of[0]; const j=$('#scJust_'+item); if(j)j.style.display=_scVenc[item]&&best&&_scVenc[item]!==best.convite_id?'':'none'; }
+function scVencGlobal(){ const b=$('#scJustGBox'); if(b)b.style.display=_scVencG&&_scVencG!==scMapa(_scCot).sugestaoGlobal?'':'none'; }
+async function scCotConcluir(id){ const c=_scCot.cot; let args;
+  if(c.criterio==='global'){ if(!_scVencG){ toast('Escolha o fornecedor vencedor.','err'); return; } args={p_cot:id,p_vencedores:null,p_global:_scVencG,p_justificativa:(_scJust.g||'').trim()||null}; }
+  else { const v=_scCot.itens.filter(i=>_scVenc[i.id]).map(i=>({item_id:i.id,convite_id:_scVenc[i.id],justificativa:(_scJust[i.id]||'').trim()||null}));
+    if(!v.length){ toast('Nenhum item tem vencedor.','err'); return; } args={p_cot:id,p_vencedores:v,p_global:null,p_justificativa:null}; }
+  const {data,error}=await sb.rpc('compras_cot_concluir',args);
+  if(error){ toast('Erro: '+scErr(error),'err'); return; }
+  toast(`Cotação concluída: ${data.com_vencedor} item(ns) com vencedor${data.sem_vencedor?`, ${data.sem_vencedor} sem (voltam para a mesa ao gerar os pedidos)`:''}. Agora gere os pedidos.`,'ok'); scCotAbrir(id); }
+async function scCotAcao(id,acao){ const {error}=await sb.rpc('compras_cot_status',{p_cot:id,p_acao:acao,p_motivo:null});
+  if(error){ toast('Erro: '+scErr(error),'err'); return; }
+  toast({abrir:'Cotação aberta: envie os links aos fornecedores.',encerrar:'Recebimento encerrado. Analise o mapa e conclua.',reabrir:'Cotação reaberta para propostas.'}[acao]||'Feito.','ok'); scCotAbrir(id); }
+function scCotCancelar(id){ modal(`<h3>Cancelar ${scCotNum(id)}</h3><p class="mp">Os itens voltam para a mesa de compras. Os links dos fornecedores deixam de aceitar propostas.</p>
+    <div class="field"><label>Motivo</label><input id="sccxMot" autofocus></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Voltar</button><button class="btn danger" id="sccxOk">Cancelar cotação</button></div>`);
+  $('#sccxOk').onclick=async()=>{ const m=$('#sccxMot').value.trim(); if(!m){ toast('Informe o motivo.','err'); return; }
+    const {error}=await sb.rpc('compras_cot_status',{p_cot:id,p_acao:'cancelar',p_motivo:m}); if(error){ toast('Erro: '+scErr(error),'err'); return; }
+    closeModal(); toast('Cotação cancelada; itens de volta na mesa.','warn'); refreshSupBadge(); scCotAbrir(id); }; }
+async function scCotTirarItem(item){ const {error}=await sb.rpc('compras_cot_remover_item',{p_item:item}); if(error){ toast('Erro: '+scErr(error),'err'); return; }
+  toast('Item retirado; voltou para a mesa.','ok'); scCotAbrir(_scCotDet); }
+async function scCotConvidar(id){ let forn; try{ forn=await scLoadForn(true); }catch(e){ toast('Erro: '+scErr(e),'err'); return; }
+  const ja=new Set(((_scCot&&_scCot.cot.id===id)?_scCot.convites:[]).map(v=>v.fornecedor_id)); const l=forn.filter(f=>f.ativo&&!ja.has(f.id));
+  modal(`<h3>Convidar fornecedores · ${scCotNum(id)}</h3>${l.length?`<div class="field"><input id="sccvQ" placeholder="Buscar por nome, cidade ou o que fornece" oninput="scCotConvFiltro()"></div>
+    <div id="sccvL" style="max-height:50vh;overflow:auto;border:1px solid #e4dfd4;border-radius:8px">${l.map(f=>`<label data-t="${esc([f.nome,f.cidade,f.insumos].join(' ').toLowerCase())}" style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid #f0ece4;font-size:13px">
+      <input type="checkbox" value="${f.id}" style="width:auto"><span style="flex:1"><b>${esc(f.nome)}</b><span class="muted" style="font-size:11.5px">${f.insumos?' · '+esc(f.insumos):''}${f.cidade?' · '+esc(f.cidade):''}</span>${f.telefone?'':' <span style="color:#b9770e;font-size:11px">sem WhatsApp</span>'}</span></label>`).join('')}</div>`
+    :`<p class="mp">Todos os fornecedores ativos já foram convidados${forn.length?'':', ou não há fornecedor cadastrado'}. Cadastre em <a href="javascript:void(0)" onclick="closeModal();scSetAba('fornecedores')">Fornecedores</a>.</p>`}
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px"><button class="btn ghost" onclick="closeModal()">Fechar</button><button class="btn ghost" onclick="closeModal();scFornEditar(null)">+ Cadastrar fornecedor</button>${l.length?'<button class="btn primary" id="sccvOk">Convidar</button>':''}</div>`);
+  const ok=$('#sccvOk'); if(ok)ok.onclick=async()=>{ const ids=[...document.querySelectorAll('#sccvL input:checked')].map(x=>Number(x.value)); if(!ids.length){ toast('Marque os fornecedores.','err'); return; }
+    ok.disabled=true; const {data,error}=await sb.rpc('compras_cot_convidar',{p_cot:id,p_fornecedores:ids}); if(error){ ok.disabled=false; toast('Erro: '+scErr(error),'err'); return; }
+    closeModal(); toast((data||0)+' fornecedor(es) convidado(s). '+(_scCot&&_scCot.cot.status==='rascunho'?'Abra a cotação e envie os links.':'Envie os links pelo WhatsApp.'),'ok'); scCotAbrir(id); }; }
+function scCotConvFiltro(){ const q=($('#sccvQ').value||'').trim().toLowerCase(); document.querySelectorAll('#sccvL label').forEach(l=>l.style.display=!q||l.dataset.t.includes(q)?'':'none'); }
+function scConvDe(id){ return (_scCot&&_scCot.convites||[]).find(v=>v.id===id); }
+async function scConvCopiar(id){ const v=scConvDe(id); if(!v)return; if(_scCot.cot.status==='rascunho')toast('Atenção: o link só funciona depois de "Abrir para propostas".','warn');
+  try{ await navigator.clipboard.writeText(scLinkConvite(v.token)); toast('Link copiado.','ok'); }catch(e){ prompt('Copie o link:',scLinkConvite(v.token)); }
+  await sb.rpc('compras_cot_marcar_enviado',{p_conv:id}); }
+async function scConvWhats(id){ const v=scConvDe(id); if(!v)return; const c=_scCot.cot, f=v.compras_fornecedores||{};
+  if(c.status==='rascunho'){ toast('Abra a cotação para propostas antes de enviar o link.','err'); return; }
+  const txt=`Olá${f.contato?', '+f.contato:''}! ${c.empresa_solicitante?'A '+c.empresa_solicitante:'Nós'} convida${c.empresa_solicitante?'':'mos'} a ${f.nome} para a cotação ${scCotNum(c.id)} (${c.titulo}).`+
+    (c.prazo_resposta?` Responda até ${new Date(c.prazo_resposta).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:' Responda')+` pelo link: ${scLinkConvite(v.token)}`;
+  const tel=String(f.telefone||'').replace(/\D/g,''); window.open('https://wa.me/'+tel+'?text='+encodeURIComponent(txt),'_blank','noopener');
+  const {error}=await sb.rpc('compras_cot_marcar_enviado',{p_conv:id}); if(!error&&v.status==='pendente')scCotAbrir(c.id); }
+async function scConvRetirar(id){ const {error}=await sb.rpc('compras_cot_convite_remover',{p_conv:id}); if(error){ toast('Erro: '+scErr(error),'err'); return; } toast('Convite retirado.','ok'); scCotAbrir(_scCotDet); }
+/* proposta recebida por telefone/e-mail: o comprador lança no lugar do fornecedor */
+function scConvManual(id){ const v=scConvDe(id); if(!v)return; const f=v.compras_fornecedores||{}, its=_scCot.itens, reg=v.regime_tributario||f.regime_ibs_cbs||'';
+  const r=i=>_scCot.resp.find(x=>x.convite_id===id&&x.item_id===i.id)||{};
+  const novo=v.status!=='respondido', hj=scHoje();
+  modal(`<h3>Proposta de ${esc(f.nome||'')}</h3><p class="mp">Lançada por você (fica registrado). Preço unitário sem frete.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="field" style="margin:0;grid-column:1/-1"><label>Regime de IBS/CBS</label><select id="scmmReg"><option value="">Não informado (sem crédito)</option>${Object.entries(SC_REGIME).map(([k,t])=>`<option value="${k}"${reg===k?' selected':''}>${esc(t)}</option>`).join('')}</select></div>
+      <div class="field" style="margin:0"><label>Condição de pagamento *</label><input id="scmmPag" value="${esc(v.condicao_pagamento||'')}"></div>
+      <div class="field" style="margin:0"><label>Prazo de entrega *</label><input id="scmmPrazo" value="${esc(v.prazo_entrega||'')}"></div>
+      <div class="field" style="margin:0"><label>Validade *</label><input type="date" id="scmmVal" min="${hj}" value="${esc(v.validade_proposta||'')}"></div>
+      <div class="field" style="margin:0"><label>Frete total (R$)</label><input id="scmmFrete" inputmode="decimal" value="${Number(v.frete_total)?scNumOut(v.frete_total):''}"></div></div>
+    <div class="tbl-wrap" style="margin-top:10px;max-height:40vh;overflow:auto"><table><thead><tr><th>Item</th><th>Fornece</th><th class="num">Qtd disp.</th><th class="num">Preço un.</th><th class="num">CBS %</th><th class="num">IBS %</th><th>Marca</th></tr></thead><tbody>
+      ${its.map(i=>{ const x=r(i); const nd=x.disponivel===false; return `<tr><td style="font-size:12.5px">${esc(i.insumo)}<div class="muted" style="font-size:11px">${numf(i.quantidade)} ${esc(i.unidade||'')}</div></td>
+        <td><input type="checkbox" style="width:auto" data-d="${i.id}" ${nd?'':'checked'}></td>
+        <td><input style="width:80px;padding:5px" inputmode="decimal" data-q="${i.id}" value="${scNumOut(x.quantidade_ofertada!=null?x.quantidade_ofertada:i.quantidade)}"></td>
+        <td><input style="width:90px;padding:5px" inputmode="decimal" data-v="${i.id}" value="${x.valor_unitario!=null?scNumOut(x.valor_unitario):''}"></td>
+        <td><input style="width:60px;padding:5px" inputmode="decimal" data-c="${i.id}" value="${scNumOut(x.aliq_cbs!=null?x.aliq_cbs:(novo?f.aliq_cbs_padrao:null))}"></td>
+        <td><input style="width:60px;padding:5px" inputmode="decimal" data-i="${i.id}" value="${scNumOut(x.aliq_ibs!=null?x.aliq_ibs:(novo?f.aliq_ibs_padrao:null))}"></td>
+        <td><input style="width:110px;padding:5px" data-m="${i.id}" value="${esc(x.marca||'')}"></td></tr>`; }).join('')}</tbody></table></div>
+    <div class="field" style="margin-top:8px"><label>Observação</label><input id="scmmObs" value="${esc(v.observacao||'')}"></div>
+    <div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap"><button class="btn ghost" id="scmmDecl">Fornecedor não vai cotar</button><span style="display:flex;gap:10px"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" id="scmmOk">Salvar proposta</button></span></div>`);
+  const enviar=async(declinar)=>{ const g=(k,i)=>document.querySelector(`[data-${k}="${i}"]`);
+    const itens=its.map(i=>{ const disp=g('d',i.id).checked; const n=k=>{ const x=scNumIn(g(k,i.id).value); return x==null||isNaN(x)?null:x; };
+      return {id:i.id,disponivel:disp,valor_unitario:n('v'),aliq_cbs:n('c'),aliq_ibs:n('i'),quantidade_ofertada:n('q'),marca:g('m',i.id).value}; });
+    const fr=scNumIn($('#scmmFrete').value);
+    const {error}=await sb.rpc('compras_cot_resposta_manual',{p_conv:id,p_dados:{declinar,itens,regime_tributario:$('#scmmReg').value||null,frete_total:fr==null||isNaN(fr)?0:fr,
+      condicao_pagamento:$('#scmmPag').value,prazo_entrega:$('#scmmPrazo').value,validade_proposta:$('#scmmVal').value,observacao:$('#scmmObs').value}});
+    if(error){ toast('Erro: '+scErr(error),'err'); return; } closeModal(); toast(declinar?'Registrado: não vai cotar.':'Proposta salva.','ok'); scCotAbrir(_scCotDet); };
+  $('#scmmOk').onclick=()=>enviar(false); $('#scmmDecl').onclick=()=>enviar(true); }
+function scPcGerar(id){ modal(`<h3>Gerar pedidos de compra · ${scCotNum(id)}</h3><p class="mp">Um pedido por fornecedor vencedor e por obra, com os preços e condições da proposta. Item sem vencedor ou com oferta parcial volta (o saldo) para a mesa de compras. Os pedidos ficam em rascunho até você enviá-los para aprovação.</p>
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Voltar</button><button class="btn primary" id="scpgOk">Gerar pedidos</button></div>`);
+  $('#scpgOk').onclick=async()=>{ $('#scpgOk').disabled=true; const {data,error}=await sb.rpc('compras_pc_gerar',{p_cot:id});
+    if(error){ $('#scpgOk').disabled=false; toast('Erro: '+scErr(error),'err'); return; }
+    closeModal(); const n=(data.pedidos||[]).length; toast(`${n} pedido(s) gerado(s)${data.voltaram?`; ${data.voltaram} item(ns) ou saldo(s) voltaram para a mesa`:''}.`,'ok'); refreshSupBadge();
+    _scCotDet=null; _scPcFiltro='andamento'; _scPcDet=n===1?data.pedidos[0]:null; scSetAba('pedidos'); }; }
+
+/* ======================= COMPRA DIRETA (sem cotação) ======================= */
+async function scCompraDireta(){ const ids=[..._scMesaSel]; if(!ids.length){ toast('Selecione os itens da mesa.','err'); return; }
+  if(_sc2Ok!==true&&!await sc2Check()){ toast('Rode antes o script da fase 2 (aba Cotações).','err'); return; }
+  const its=_scMesa.filter(i=>ids.includes(i.id)); if(new Set(its.map(i=>i.obra_id)).size>1){ toast('Na compra direta, escolha itens de uma obra só.','err'); return; }
+  let forn; try{ forn=(await scLoadForn(true)).filter(f=>f.ativo); }catch(e){ toast('Erro: '+scErr(e),'err'); return; }
+  if(!forn.length){ toast('Cadastre o fornecedor antes (aba Fornecedores).','err'); return; }
+  modal(`<h3>Compra direta (sem cotação)</h3><p class="mp">Gera um pedido de compra em rascunho direto com o fornecedor. Exige justificativa e passa pelas mesmas alçadas de aprovação.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="field" style="margin:0;grid-column:1/-1"><label>Fornecedor *</label><select id="scdF">${forn.map(f=>`<option value="${f.id}">${esc(f.nome)}</option>`).join('')}</select></div>
+      <div class="field" style="margin:0;grid-column:1/-1"><label>Justificativa *</label><input id="scdJ" placeholder="Ex.: fornecedor exclusivo, emergência na obra"></div>
+      <div class="field" style="margin:0"><label>Condição de pagamento</label><input id="scdPag"></div><div class="field" style="margin:0"><label>Prazo de entrega</label><input id="scdPrazo"></div>
+      <div class="field" style="margin:0"><label>Frete (R$)</label><input id="scdFrete" inputmode="decimal"></div></div>
+    <div class="tbl-wrap" style="margin-top:10px;max-height:40vh;overflow:auto"><table><thead><tr><th>Item</th><th class="num">Qtd</th><th class="num">Preço un. *</th><th>Marca</th></tr></thead><tbody>
+      ${its.map(i=>`<tr><td style="font-size:12.5px">${esc(i.descricao||i.code)}</td><td class="num">${numf(i.quantidade_aprovada!=null?i.quantidade_aprovada:i.quantidade)} ${esc(i.unidade||'')}</td>
+        <td><input style="width:100px;padding:5px" inputmode="decimal" data-dv="${i.id}" value="${i.valor_unit_estimado?scNumOut(i.valor_unit_estimado):''}"></td><td><input style="width:120px;padding:5px" data-dm="${i.id}"></td></tr>`).join('')}</tbody></table></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" id="scdOk">Gerar pedido</button></div>`);
+  $('#scdOk').onclick=async()=>{ const itens=[]; for(const i of its){ const v=scNumIn(document.querySelector(`[data-dv="${i.id}"]`).value); if(v==null||isNaN(v)||v<0){ toast('Informe o preço de '+esc(i.descricao||i.code)+'.','err'); return; }
+      itens.push({sc_item_id:i.id,valor_unitario:v,marca:document.querySelector(`[data-dm="${i.id}"]`).value}); }
+    const fr=scNumIn($('#scdFrete').value); $('#scdOk').disabled=true;
+    const {data,error}=await sb.rpc('compras_pc_direta',{p:{fornecedor_id:Number($('#scdF').value),justificativa:$('#scdJ').value,condicao_pagamento:$('#scdPag').value,prazo_entrega:$('#scdPrazo').value,frete:fr==null||isNaN(fr)?0:fr,itens}});
+    if(error){ $('#scdOk').disabled=false; toast('Erro: '+scErr(error),'err'); return; }
+    closeModal(); _scMesaSel.clear(); toast(scPcNum(data.id)+' gerado em rascunho.','ok'); refreshSupBadge(); _scPcDet=data.id; scSetAba('pedidos'); }; }
+
+/* ======================= PEDIDOS ======================= */
+async function scDrawPcs(){ const box=$('#scBody'); if(!box)return; if(!await sc2Pronto(box))return;
+  if(_scPcDet)return scPcAbrir(_scPcDet);
+  box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  const grupos={andamento:['rascunho','reprovado','em_aprovacao'],aprovados:['aprovado'],cancelados:['cancelado']};
+  let q=sb.from('compras_pedidos').select('*').order('id',{ascending:false}).limit(300); if(grupos[_scPcFiltro])q=q.in('status',grupos[_scPcFiltro]);
+  const [r]=await Promise.all([q,scLoadAlc().catch(()=>null)]); if(_scAba!=='pedidos'||_scPcDet||!$('#scBody'))return;
+  if(r.error){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(r.error)}</div></div>`; return; }
+  const l=r.data||[];
+  box.innerHTML=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+      <div class="field" style="margin:0"><label>Situação</label><select onchange="_scPcFiltro=this.value;scDrawPcs()" style="width:auto">${[['andamento','Em andamento'],['aprovados','Aprovados'],['cancelados','Cancelados'],['todos','Todos']].map(([k,t])=>`<option value="${k}"${_scPcFiltro===k?' selected':''}>${t}</option>`).join('')}</select></div>
+      <div class="muted" style="font-size:12px;padding-bottom:8px">Pedidos nascem de uma cotação concluída ("Gerar pedidos") ou da compra direta na mesa.</div></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Nº</th><th>Fornecedor</th><th>Obra</th><th>Origem</th><th class="num">Valor</th><th>Situação</th></tr></thead><tbody>
+    ${l.map(p=>`<tr style="cursor:pointer" onclick="scPcAbrir(${p.id})"><td class="mono"><b>${scPcNum(p.id)}</b><div class="muted" style="font-size:11px">${scQuando(p.criado_em)}</div></td><td>${esc(p.fornecedor_nome||'—')}</td>
+      <td style="font-size:12.5px">${esc(p.obra_nome||p.obra_id)}</td><td style="font-size:12.5px">${p.cotacao_id?scCotNum(p.cotacao_id):'Compra direta'}</td><td class="num"><b>${money(p.valor_total)}</b></td>
+      <td>${scPill(SC_PC_ST,p.status)}${p.status==='em_aprovacao'?`<div class="muted" style="font-size:11px">alçada ${(p.niveis||[]).indexOf(p.nivel_atual)+1}/${(p.niveis||[]).length}: ${esc(scAlcNome(p.nivel_atual))}</div>`:''}</td></tr>`).join('')
+      ||'<tr><td colspan="6" class="empty" style="padding:20px">Nenhum pedido aqui.</td></tr>'}</tbody></table></div>`; }
+
+async function scPcCarregar(id){ const [p,it,ap,ev]=await Promise.all([sb.from('compras_pedidos').select('*').eq('id',id).single(),sb.from('compras_pedido_itens').select('*').eq('pedido_id',id).order('id'),
+    sb.from('compras_pedido_aprovacoes').select('*').eq('pedido_id',id).order('id'),sb.from('compras_eventos').select('*').eq('pedido_id',id).order('id'),scLoadAlc()]);
+  const err=p.error||it.error||ap.error||ev.error; if(err)throw err; return {pc:p.data,itens:it.data||[],aprov:ap.data||[],eventos:ev.data||[]}; }
+/* quem ainda pode decidir o nível atual (respeitando a regra "todos" e aprovadores distintos) */
+function scPcPossoDecidir(d){ const p=d.pc, me=scUid(); if(p.status!=='em_aprovacao'||!_scMeusNiveis||!_scMeusNiveis.has(p.nivel_atual))return false;
+  const ciclo=d.aprov.filter(a=>a.ciclo===p.ciclo);
+  if(ciclo.some(a=>a.nivel===p.nivel_atual&&a.usuario_id===me))return false;
+  if(_scCfg&&_scCfg.aprovadores_distintos!==false){ if(p.criado_por===me)return false; if(ciclo.some(a=>a.usuario_id===me&&a.nivel!==p.nivel_atual))return false; }
+  return true; }
+async function scPcAbrir(id){ _scPcDet=id; if(!['pedidos','aprovpc'].includes(_scAba)){ scSetAba('pedidos'); return; } const aba=_scAba, box=$('#scBody'); if(!box)return;
+  $('#topActions').innerHTML=''; box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  let d; try{ d=await scPcCarregar(id); }catch(e){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(e)}</div></div>`; return; }
+  if(_scAba!==aba||_scPcDet!==id||!$('#scBody'))return;
+  const p=d.pc, edit=['rascunho','reprovado'].includes(p.status), pode=scPcPossoDecidir(d);
+  const niveis=p.status==='em_aprovacao'||p.status==='aprovado'?p.niveis||[]:scNiveisPara(p.valor_total);
+  const ciclo=d.aprov.filter(a=>a.ciclo===p.ciclo);
+  const cadeia=niveis.map((n,ix)=>{ const a=(_scAlc||[]).find(x=>x.nivel===n)||{nome:'Alçada '+n,regra:'um'}; const dec=ciclo.filter(x=>x.nivel===n);
+    const aps=(_scAlcAp||[]).filter(x=>x.nivel===n).map(x=>x.usuario_nome||'—');
+    const ok=p.status==='aprovado'||(p.status==='em_aprovacao'&&niveis.indexOf(p.nivel_atual)>ix), atual=p.status==='em_aprovacao'&&p.nivel_atual===n;
+    return `<div style="flex:1;min-width:150px;border:1px solid ${ok?'#7cb342':atual?'var(--amber)':'#e4dfd4'};background:${ok?'#f1f8e9':atual?'#fff8e1':'#fff'};border-radius:10px;padding:10px;font-size:12.5px">
+      <div class="muted" style="font-size:11px">Alçada ${ix+1}${a.valor_minimo>0?' · acima de '+money(a.valor_minimo):''}${a.regra==='todos'?' · todos aprovam':''}</div><b>${esc(a.nome)}</b>
+      <div style="margin-top:4px">${dec.filter(x=>x.decisao==='aprovado').map(x=>`✔ ${esc(x.usuario_nome||'')} <span class="muted">${scQuando(x.criado_em)}</span>`).join('<br>')||(atual?'⏳ aguardando':ok?'✔':'<span class="muted">a seguir</span>')}</div>
+      <div class="muted" style="font-size:11px;margin-top:4px">${aps.length?esc(aps.join(', ')):'<span style="color:#c0392b">sem aprovador cadastrado</span>'}</div></div>`; }).join('<div style="align-self:center;color:#bbb">→</div>');
+  const acoes=[];
+  if(edit)acoes.push(`<button class="btn primary sm" onclick="scPcEnviar(${id})">${p.status==='reprovado'?'Reenviar para aprovação':'Enviar para aprovação'}</button>`);
+  if(pode)acoes.push(`<button class="btn primary sm" onclick="scPcDecidir(${id},'aprovar')">Aprovar alçada</button><button class="btn danger sm" onclick="scPcDecidir(${id},'reprovar')">Reprovar</button>`);
+  acoes.push(`<button class="btn ghost sm" onclick="scPcImprimir(${id})">Imprimir / PDF</button>`);
+  if(p.status!=='cancelado')acoes.push(`<button class="btn danger sm" onclick="scPcCancelar(${id})">Cancelar pedido</button>`);
+  const inp=(k,l,ex)=>`<div class="field" style="margin:0"><label>${l}</label><input id="scpc_${k}" value="${esc(k==='frete'?(Number(p.frete)?scNumOut(p.frete):''):(p[k]||''))}" ${edit?'':'disabled'} ${ex||''}></div>`;
+  let h=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">${scVoltar(`_scPcDet=null;scSetAba('${aba}')`,aba==='aprovpc'?'Aprovação de pedidos':'Pedidos')}<h3 style="margin:0">${scPcNum(id)} · ${esc(p.fornecedor_nome||'')}</h3>${scPill(SC_PC_ST,p.status)}</div>
+    ${p.status==='reprovado'&&p.motivo?`<div class="panel" style="border-left:4px solid #c0392b"><b>Reprovado:</b> ${esc(p.motivo)}<div class="muted" style="font-size:12px">Ajuste as condições (ou cancele) e reenvie: a aprovação recomeça da primeira alçada.</div></div>`:''}
+    <div class="panel"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;font-size:13px;margin-bottom:12px">
+      <div><span class="muted">Fornecedor</span><br><b>${esc(p.fornecedor_nome||'—')}</b><div class="muted" style="font-size:11.5px">${esc(p.fornecedor_cnpj||'')}${p.fornecedor_telefone?' · '+esc(p.fornecedor_telefone):''}</div></div>
+      <div><span class="muted">Obra (centro de custo)</span><br><b>${esc(p.obra_nome||p.obra_id)}</b></div>
+      <div><span class="muted">Origem</span><br><b>${p.cotacao_id?`<a href="javascript:void(0)" onclick="_scCotDet=${p.cotacao_id};scSetAba('cotacoes')">${scCotNum(p.cotacao_id)}</a>`:'Compra direta'}</b>${p.validade_proposta?`<div class="muted" style="font-size:11.5px">proposta válida até ${scData(p.validade_proposta)}</div>`:''}</div>
+      <div><span class="muted">Gerado por</span><br><b>${esc(p.criado_por_nome||'—')}</b><div class="muted" style="font-size:11.5px">${scQuando(p.criado_em)}</div></div></div>
+      ${p.justificativa?`<p style="font-size:12.5px;margin:0 0 10px"><span class="muted">Justificativa:</span> ${esc(p.justificativa)}</p>`:''}
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
+        ${inp('empresa_faturada','Faturar para (empresa)','list="scpcEmpL"')}<datalist id="scpcEmpL">${(state.empresas||[]).map(e=>`<option value="${esc(e.razaoSocial)}">`).join('')}</datalist>
+        ${inp('local_entrega','Local de entrega')}${inp('condicao_pagamento','Condição de pagamento *')}${inp('prazo_entrega','Prazo de entrega *')}${inp('frete','Frete (R$)','inputmode="decimal"')}
+        <div class="field" style="margin:0;grid-column:1/-1"><label>Observação</label><input id="scpc_observacao" value="${esc(p.observacao||'')}" ${edit?'':'disabled'}></div></div>
+      ${edit?`<div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn ghost sm" onclick="scPcSalvar(${id})">Salvar condições</button></div>`:''}
+      <div class="tbl-wrap" style="margin-top:12px"><table><thead><tr><th>Item</th><th class="num">Qtd</th><th class="num">Preço un.</th><th class="num">CBS/IBS</th><th class="num">Total</th></tr></thead><tbody>
+        ${d.itens.map(i=>`<tr><td>${esc(i.descricao||i.code)}<div class="muted" style="font-size:11px">${esc(i.code||'')}${i.marca?' · '+esc(i.marca):''}</div></td><td class="num" style="white-space:nowrap">${numf(i.quantidade)} ${esc(i.unidade||'')}</td>
+          <td class="num">${money(i.valor_unitario)}</td><td class="num" style="font-size:12px">${i.aliq_cbs!=null||i.aliq_ibs!=null?numf(i.aliq_cbs)+'% / '+numf(i.aliq_ibs)+'%':'—'}</td><td class="num">${money(i.valor_total)}</td></tr>`).join('')}
+        <tr><td colspan="4" class="num">Itens</td><td class="num">${money(p.valor_itens)}</td></tr><tr><td colspan="4" class="num">Frete</td><td class="num">${money(p.frete)}</td></tr>
+        <tr style="font-weight:700"><td colspan="4" class="num">Total do pedido</td><td class="num">${money(p.valor_total)}</td></tr></tbody></table></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${acoes.join('')}</div></div>
+    <div class="panel"><h3>Alçadas de aprovação${p.ciclo>1?` <span class="muted" style="font-size:12px;font-weight:400">· ${p.ciclo}ª rodada</span>`:''}</h3>
+      ${!['em_aprovacao','aprovado'].includes(p.status)?`<p class="desc">Prévia para ${money(p.valor_total)}: ${niveis.length} alçada(s). Cada alçada decide em sequência; reprovação devolve o pedido para ajuste.</p>`:''}
+      ${niveis.length?`<div style="display:flex;gap:8px;flex-wrap:wrap">${cadeia}</div>`:'<div class="empty" style="padding:12px">Nenhuma alçada configurada. Cadastre em Configuração.</div>'}
+      ${d.aprov.length?`<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px">Todas as decisões (${d.aprov.length})</summary>${d.aprov.map(a=>`<div style="font-size:12.5px;padding:3px 0">${a.ciclo}ª rodada · ${esc(scAlcNome(a.nivel))} · <b>${a.decisao==='aprovado'?'✔ aprovou':'✕ reprovou'}</b> · ${esc(a.usuario_nome||'')} · <span class="muted">${scQuando(a.criado_em)}</span>${a.motivo?' — '+esc(a.motivo):''}</div>`).join('')}</details>`:''}</div>
+    <div class="panel"><h3>Histórico</h3>${d.eventos.map(e=>`<div style="font-size:12.5px;padding:4px 0;border-bottom:1px solid #eee"><span class="muted">${scQuando(e.criado_em)}</span> · <b>${esc(e.usuario_nome||'')}</b> · ${esc(e.descricao||e.tipo)}</div>`).join('')||'<span class="muted">—</span>'}</div>`;
+  box.innerHTML=h; }
+function scPcLerForm(id){ const v=k=>($('#scpc_'+k)||{}).value||''; const fr=scNumIn(v('frete'));
+  return {id,empresa_faturada:v('empresa_faturada'),local_entrega:v('local_entrega'),condicao_pagamento:v('condicao_pagamento'),prazo_entrega:v('prazo_entrega'),observacao:v('observacao'),frete:fr==null||isNaN(fr)?0:fr}; }
+async function scPcSalvar(id,quieto){ const {error}=await sb.rpc('compras_pc_salvar',{p:scPcLerForm(id)}); if(error){ toast('Erro: '+scErr(error),'err'); return false; }
+  if(!quieto){ toast('Condições salvas.','ok'); scPcAbrir(id); } return true; }
+async function scPcEnviar(id){ if(!await scPcSalvar(id,true))return;
+  const {data,error}=await sb.rpc('compras_pc_enviar',{p_id:id}); if(error){ toast('Erro: '+scErr(error),'err'); scPcAbrir(id); return; }
+  toast(`Enviado para aprovação em ${(data.niveis||[]).length} alçada(s).`,'ok'); refreshSupBadge(); scPcAbrir(id); }
+function scPcDecidir(id,acao){ const rep=acao==='reprovar';
+  modal(`<h3>${rep?'Reprovar':'Aprovar'} ${scPcNum(id)}</h3><p class="mp">${rep?'O pedido volta para o comprador ajustar; ao reenviar, a aprovação recomeça da primeira alçada.':'Sua aprovação vale para a alçada atual. Se for a última, o pedido fica aprovado.'}</p>
+    <div class="field"><label>${rep?'Motivo *':'Observação (opcional)'}</label><input id="scpdM" autofocus></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Voltar</button><button class="btn ${rep?'danger':'primary'}" id="scpdOk">${rep?'Reprovar':'Aprovar'}</button></div>`);
+  $('#scpdOk').onclick=async()=>{ const m=$('#scpdM').value.trim(); if(rep&&!m){ toast('Informe o motivo.','err'); return; }
+    $('#scpdOk').disabled=true; const {data,error}=await sb.rpc('compras_pc_decidir',{p_id:id,p_acao:acao,p_motivo:m||null});
+    if(error){ $('#scpdOk').disabled=false; toast('Erro: '+scErr(error),'err'); return; }
+    closeModal(); toast(data.status==='aprovado'?'Pedido aprovado em todas as alçadas.':data.status==='reprovado'?'Pedido reprovado e devolvido ao comprador.':data.faltam?`Aprovado. Faltam ${data.faltam} aprovador(es) nesta alçada.`:'Aprovado. Seguiu para a próxima alçada.',data.status==='reprovado'?'warn':'ok');
+    refreshSupBadge(); if(_scAba==='aprovpc'){ _scPcDet=null; scDrawAprovPc(); } else scPcAbrir(id); }; }
+function scPcCancelar(id){ modal(`<h3>Cancelar ${scPcNum(id)}</h3><p class="mp">Os itens do pedido voltam para a mesa de compras.</p><div class="field"><label>Motivo *</label><input id="scpcxM" autofocus></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Voltar</button><button class="btn danger" id="scpcxOk">Cancelar pedido</button></div>`);
+  $('#scpcxOk').onclick=async()=>{ const m=$('#scpcxM').value.trim(); if(!m){ toast('Informe o motivo.','err'); return; }
+    const {error}=await sb.rpc('compras_pc_cancelar',{p_id:id,p_motivo:m}); if(error){ toast('Erro: '+scErr(error),'err'); return; }
+    closeModal(); toast('Pedido cancelado; itens de volta na mesa.','warn'); refreshSupBadge(); scPcAbrir(id); }; }
+async function scPcImprimir(id){ const w=window.open('','_blank'); if(!w){ toast('Permita pop-ups para imprimir o pedido.','err'); return; }
+  w.document.write('<p style="font-family:Arial;padding:30px">Gerando pedido...</p>');
+  let d; try{ d=await scPcCarregar(id); }catch(e){ w.close(); toast('Erro: '+scErr(e),'err'); return; }
+  const p=d.pc, obra=state.obras.find(o=>o.id===p.obra_id), emp=(state.empresas||[]).find(e=>e.razaoSocial===p.empresa_faturada)||(obra&&(state.empresas||[]).find(e=>e.id===obra.empresaId))||null;
+  const valido=p.status==='aprovado', apr=d.aprov.filter(a=>a.ciclo===p.ciclo&&a.decisao==='aprovado');
+  const e=s=>esc(s==null?'':s);
+  w.document.open(); w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${scPcNum(id)} · ${e(p.fornecedor_nome)}</title><style>
+    body{font:12px/1.4 Arial,sans-serif;color:#111;margin:24px}h1{font-size:18px;margin:0}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid #bbb;padding:5px 6px;text-align:left;vertical-align:top}th{background:#f2f2f2}
+    .num{text-align:right;white-space:nowrap}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.box{border:1px solid #bbb;padding:8px;border-radius:4px}.lbl{color:#666;font-size:10.5px;text-transform:uppercase}
+    .marca{position:fixed;top:40%;left:0;right:0;text-align:center;font-size:60px;color:rgba(200,0,0,.13);transform:rotate(-20deg);font-weight:700;pointer-events:none}
+    @media print{body{margin:10mm}button{display:none}}</style></head><body>${valido?'':'<div class="marca">NÃO APROVADO</div>'}
+    <div style="display:flex;justify-content:space-between;gap:20px;align-items:flex-start"><div><h1>Pedido de compra ${scPcNum(id)}</h1><div>${valido?'Aprovado em '+new Date(p.aprovado_em).toLocaleString('pt-BR'):'Situação: '+e((SC_PC_ST[p.status]||[p.status])[0])}</div></div>
+      <div style="text-align:right"><b>${e(emp?emp.razaoSocial:p.empresa_faturada||'')}</b>${emp&&emp.cnpj?'<br>CNPJ '+e(emp.cnpj):''}${emp&&emp.endereco?'<br>'+e(emp.endereco):''}</div></div>
+    <div class="grid"><div class="box"><div class="lbl">Fornecedor</div><b>${e(p.fornecedor_nome)}</b>${p.fornecedor_cnpj?'<br>CNPJ '+e(p.fornecedor_cnpj):''}${p.fornecedor_telefone?'<br>Tel. '+e(p.fornecedor_telefone):''}${p.fornecedor_email?'<br>'+e(p.fornecedor_email):''}</div>
+      <div class="box"><div class="lbl">Entrega</div><b>${e(p.obra_nome||p.obra_id)}</b>${p.local_entrega?'<br>'+e(p.local_entrega):''}<br>Prazo: ${e(p.prazo_entrega||'—')}</div></div>
+    <table><thead><tr><th>#</th><th>Item</th><th>Marca</th><th class="num">Qtd</th><th>Un</th><th class="num">Preço un.</th><th class="num">CBS/IBS</th><th class="num">Total</th></tr></thead><tbody>
+      ${d.itens.map((i,k)=>`<tr><td>${k+1}</td><td>${e(i.descricao||i.code)}<br><small>${e(i.code||'')}</small></td><td>${e(i.marca||'')}</td><td class="num">${numf(i.quantidade)}</td><td>${e(i.unidade||'')}</td><td class="num">${money(i.valor_unitario)}</td><td class="num">${i.aliq_cbs!=null||i.aliq_ibs!=null?numf(i.aliq_cbs)+'% / '+numf(i.aliq_ibs)+'%':'—'}</td><td class="num">${money(i.valor_total)}</td></tr>`).join('')}
+      <tr><td colspan="7" class="num">Itens</td><td class="num">${money(p.valor_itens)}</td></tr><tr><td colspan="7" class="num">Frete</td><td class="num">${money(p.frete)}</td></tr><tr><td colspan="7" class="num"><b>Total</b></td><td class="num"><b>${money(p.valor_total)}</b></td></tr></tbody></table>
+    <div class="grid"><div class="box"><div class="lbl">Condições</div>Pagamento: ${e(p.condicao_pagamento||'—')}<br>Entrega: ${e(p.prazo_entrega||'—')}${p.validade_proposta?'<br>Proposta válida até '+scData(p.validade_proposta):''}${p.cotacao_id?'<br>Cotação '+scCotNum(p.cotacao_id):''}${p.observacao?'<br>Obs.: '+e(p.observacao):''}</div>
+      <div class="box"><div class="lbl">Aprovações</div>${apr.map(a=>`${e(scAlcNome(a.nivel))}: <b>${e(a.usuario_nome)}</b> em ${new Date(a.criado_em).toLocaleString('pt-BR')}`).join('<br>')||'—'}</div></div>
+    <p style="font-size:10.5px;color:#666;margin-top:14px">Favor mencionar o número ${scPcNum(id)} na nota fiscal. Emitido por ${e(p.criado_por_nome||'')} em ${new Date().toLocaleString('pt-BR')}.</p>
+    <button onclick="print()" style="padding:8px 14px">Imprimir / salvar PDF</button></body></html>`); w.document.close(); }
+
+/* ======================= APROVAÇÃO DE PEDIDOS ======================= */
+async function scDrawAprovPc(){ const box=$('#scBody'); if(!box)return; if(!await sc2Pronto(box))return;
+  if(_scPcDet)return scPcAbrir(_scPcDet);
+  box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  const [r]=await Promise.all([sb.from('compras_pedidos').select('*').eq('status','em_aprovacao').order('enviado_em'),scLoadAlc().catch(()=>null)]);
+  const ids=(r.data||[]).map(p=>p.id), ap=ids.length?await sb.from('compras_pedido_aprovacoes').select('pedido_id,ciclo,nivel,usuario_id').in('pedido_id',ids):{data:[]};
+  if(_scAba!=='aprovpc'||_scPcDet||!$('#scBody'))return;
+  if(r.error){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(r.error)}</div></div>`; return; }
+  const todos=r.data||[], decs=ap.data||[];
+  const meus=todos.filter(p=>scPcPossoDecidir({pc:p,aprov:decs.filter(a=>a.pedido_id===p.id)}));
+  const outros=todos.filter(p=>!meus.includes(p));
+  const linha=(p,minha)=>`<tr><td class="mono"><a href="javascript:void(0)" onclick="scPcAbrir(${p.id})"><b>${scPcNum(p.id)}</b></a><div class="muted" style="font-size:11px">enviado ${scQuando(p.enviado_em)}</div></td>
+      <td>${esc(p.fornecedor_nome||'')}<div class="muted" style="font-size:11px">${p.cotacao_id?scCotNum(p.cotacao_id):'Compra direta'}</div></td><td style="font-size:12.5px">${esc(p.obra_nome||p.obra_id)}</td><td class="num"><b>${money(p.valor_total)}</b></td>
+      <td style="font-size:12.5px">${(p.niveis||[]).indexOf(p.nivel_atual)+1}/${(p.niveis||[]).length} · ${esc(scAlcNome(p.nivel_atual))}<div class="muted" style="font-size:11px">há ${scDias(p.atualizado_em)} dia(s)</div></td>
+      <td style="white-space:nowrap">${minha?`<button class="btn primary sm" onclick="scPcDecidir(${p.id},'aprovar')">Aprovar</button> <button class="btn danger sm" onclick="scPcDecidir(${p.id},'reprovar')">Reprovar</button>`:`<button class="btn ghost sm" onclick="scPcAbrir(${p.id})">Ver</button>`}</td></tr>`;
+  const cab='<thead><tr><th>Pedido</th><th>Fornecedor</th><th>Obra</th><th class="num">Valor</th><th>Alçada atual</th><th></th></tr></thead>';
+  box.innerHTML=`<div class="panel"><h3>Aguardando a sua aprovação (${meus.length})</h3><p class="desc">Pedidos na alçada em que você é aprovador. Abra o pedido para ver itens, condições e a cotação de origem.</p>
+      <div class="tbl-wrap"><table>${cab}<tbody>${meus.map(p=>linha(p,true)).join('')||'<tr><td colspan="6" class="empty" style="padding:16px">Nada aguardando você.</td></tr>'}</tbody></table></div></div>
+    <div class="panel"><h3>Em aprovação com outras alçadas (${outros.length})</h3><div class="tbl-wrap"><table>${cab}<tbody>${outros.map(p=>linha(p,false)).join('')||'<tr><td colspan="6" class="empty" style="padding:16px">Nenhum.</td></tr>'}</tbody></table></div></div>`; }
+
+/* ======================= CONFIGURAÇÃO: ALÇADAS ======================= */
+async function scDrawAlcadas(){ const el=$('#scAlcBox'); if(!el)return;
+  if(_sc2Ok!==true&&!await sc2Check()){ el.innerHTML=`<div class="panel"><h3>Alçadas de aprovação do pedido</h3><p class="desc">Disponível depois de rodar o script da fase 2.</p><button class="btn primary sm" onclick="copiarScSQL('compras_fase2.sql')">Copiar script SQL (fase 2)</button></div>`; return; }
+  try{ await scLoadAlc(); }catch(e){ el.innerHTML=`<div class="panel"><div class="empty">Erro ao carregar alçadas: ${scErr(e)}</div></div>`; return; }
+  if(!$('#scAlcBox'))return;
+  const users=_scUsers||[], base=_scAlc.filter(a=>a.ativo&&Number(a.valor_minimo)===0).length;
+  const dup={}; _scAlcAp.forEach(x=>{ if((_scAlc.find(a=>a.nivel===x.nivel)||{}).ativo)(dup[x.usuario_id]=dup[x.usuario_id]||new Set()).add(x.nivel); });
+  const repetidos=Object.entries(dup).filter(([u,s])=>s.size>1).map(([u])=>(users.find(x=>x.id===u)||{}).rot||(_scAlcAp.find(x=>x.usuario_id===u)||{}).usuario_nome||'—');
+  el.innerHTML=`<div class="panel"><h3>Alçadas de aprovação do pedido de compra</h3>
+    <p class="desc">O pedido passa pelas alçadas em ordem. As de valor mínimo zero valem para todo pedido (é preciso ter <b>pelo menos 3</b>); as demais entram quando o total passa do valor. Em cada alçada basta um aprovador, ou todos, conforme a regra.</p>
+    ${base<3?`<div style="color:#c0392b;font-size:13px;margin-bottom:8px">⚠ Só ${base} alçada(s) ativa(s) valem para qualquer valor: nenhum pedido pode ser enviado até haver 3.</div>`:''}
+    ${repetidos.length&&_scCfg.aprovadores_distintos!==false?`<div style="color:#b9770e;font-size:13px;margin-bottom:8px">⚠ ${esc(repetidos.join(', '))} está em mais de uma alçada: com "aprovadores distintos" ligado, essa pessoa só decide uma delas por pedido — a outra precisa de outro aprovador.</div>`:''}
+    <div class="tbl-wrap"><table><thead><tr><th>Ordem</th><th>Alçada (cargo)</th><th>Entra acima de</th><th>Regra</th><th>Aprovadores</th><th>Ativa</th><th></th></tr></thead><tbody>
+    ${_scAlc.map(a=>{ const l=_scAlcAp.filter(x=>x.nivel===a.nivel); return `<tr><td class="num">${a.nivel}</td>
+      <td><input style="min-width:170px;padding:5px 6px" value="${esc(a.nome)}" onchange="scAlcSet(${a.nivel},'nome',this.value)"></td>
+      <td><input style="width:110px;padding:5px 6px" inputmode="decimal" value="${scNumOut(a.valor_minimo)}" onchange="scAlcSet(${a.nivel},'valor_minimo',this.value)" title="0 = vale para qualquer valor"></td>
+      <td><select style="width:auto;padding:5px 6px" onchange="scAlcSet(${a.nivel},'regra',this.value)"><option value="um"${a.regra==='um'?' selected':''}>Um aprova</option><option value="todos"${a.regra==='todos'?' selected':''}>Todos aprovam</option></select></td>
+      <td>${l.map(x=>`<span class="pill tr" style="margin:2px 4px 2px 0;display:inline-flex;gap:6px;align-items:center">${esc(x.usuario_nome||'—')}<a href="javascript:void(0)" style="color:inherit;text-decoration:none" title="Tirar" onclick="scAlcApDel(${a.nivel},'${x.usuario_id}')">✕</a></span>`).join('')}
+        <select style="width:auto;max-width:200px;padding:5px 6px;font-size:12.5px" onchange="scAlcApAdd(${a.nivel},this.value)"><option value="">+ aprovador</option>${users.filter(u=>!l.some(x=>x.usuario_id===u.id)).map(u=>`<option value="${u.id}">${esc(u.rot)}</option>`).join('')}</select></td>
+      <td><input type="checkbox" style="width:auto" ${a.ativo?'checked':''} onchange="scAlcSet(${a.nivel},'ativo',this.checked)"></td>
+      <td><button class="btn ghost sm" title="Excluir alçada" onclick="scAlcDel(${a.nivel})">✕</button></td></tr>`; }).join('')||'<tr><td colspan="7" class="empty">Nenhuma alçada.</td></tr>'}</tbody></table></div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:10px"><button class="btn ghost sm" onclick="scAlcNova()">+ Nova alçada</button>
+      <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" style="width:auto" ${_scCfg.aprovadores_distintos!==false?'checked':''} onchange="scCfgDistintos(this.checked)"> Aprovadores distintos: quem gerou o pedido não aprova, e uma pessoa aprova uma alçada só por pedido</label></div></div>`; }
+async function scAlcSet(nivel,campo,valor){ let v=valor; if(campo==='valor_minimo'){ v=scNumIn(valor); if(v==null)v=0; if(isNaN(v)||v<0){ toast('Valor inválido.','err'); scDrawAlcadas(); return; } }
+  if(campo==='nome'&&!String(v).trim()){ toast('Informe o nome da alçada.','err'); scDrawAlcadas(); return; }
+  const {error}=await sb.from('compras_alcadas').update({[campo]:v}).eq('nivel',nivel); if(error)toast('Erro: '+scErr(error),'err'); else toast('Alçada atualizada. Vale para os próximos envios.','ok'); scDrawAlcadas(); }
+async function scAlcNova(){ const n=Math.max(0,...(_scAlc||[]).map(a=>a.nivel))+1; if(n>20){ toast('Máximo de 20 alçadas.','err'); return; }
+  const {error}=await sb.from('compras_alcadas').insert({nivel:n,nome:'Nova alçada',valor_minimo:0,regra:'um',ativo:true}); if(error)toast('Erro: '+scErr(error),'err'); scDrawAlcadas(); }
+async function scAlcDel(nivel){ const {count}=await sb.from('compras_pedidos').select('id',{count:'exact',head:true}).eq('status','em_aprovacao').contains('niveis',[nivel]);
+  if(count){ toast(`Há ${count} pedido(s) em aprovação passando por esta alçada. Desative em vez de excluir.`,'err'); return; }
+  if(!confirm('Excluir a alçada '+nivel+' ('+scAlcNome(nivel)+')?'))return;
+  const {error}=await sb.from('compras_alcadas').delete().eq('nivel',nivel); if(error)toast('Erro: '+scErr(error),'err'); else toast('Alçada excluída.','warn'); scDrawAlcadas(); }
+async function scAlcApAdd(nivel,uid){ if(!uid)return; const u=(_scUsers||[]).find(x=>x.id===uid);
+  const {error}=await sb.from('compras_alcada_aprovadores').insert({nivel,usuario_id:uid,usuario_nome:u?u.rot:null}); if(error)toast('Erro: '+scErr(error),'err'); else toast('Aprovador incluído.','ok'); scDrawAlcadas(); refreshSupBadge(); }
+async function scAlcApDel(nivel,uid){ const {error}=await sb.from('compras_alcada_aprovadores').delete().eq('nivel',nivel).eq('usuario_id',uid); if(error)toast('Erro: '+scErr(error),'err'); else toast('Aprovador retirado.','warn'); scDrawAlcadas(); refreshSupBadge(); }
+async function scCfgDistintos(on){ const {error}=await sb.from('compras_config').upsert({id:1,aprovadores_distintos:on,atualizado_em:new Date().toISOString()}); if(error)toast('Erro: '+scErr(error),'err');
+  else toast(on?'Aprovadores distintos ligado.':'Desligado: a mesma pessoa pode aprovar várias alçadas (use só para testar).',on?'ok':'warn'); scDrawAlcadas(); }
+
+/* contagem para o selo do menu: pedidos esperando a minha alçada */
+async function scContaAprovPc(){ if(_sc2Ok===false)return 0; try{ await scLoadAlc(); }catch(e){ _sc2Ok=scSemTabela(e)?false:_sc2Ok; return 0; }
+  if(!_scMeusNiveis||!_scMeusNiveis.size)return 0;
+  const r=await sb.from('compras_pedidos').select('id,status,nivel_atual,ciclo,criado_por').eq('status','em_aprovacao').in('nivel_atual',[..._scMeusNiveis]);
+  if(r.error||!(r.data||[]).length)return 0;
+  const ap=await sb.from('compras_pedido_aprovacoes').select('pedido_id,ciclo,nivel,usuario_id').in('pedido_id',r.data.map(p=>p.id)); if(ap.error)return 0; return (r.data||[]).filter(p=>scPcPossoDecidir({pc:p,aprov:(ap.data||[]).filter(a=>a.pedido_id===p.id)})).length; }
 
 /* ===== APLICAÇÃO DE PNEUS =====
    Insumos dos grupos marcados na configuração (state.config.pneus.grupos) passam a exigir, depois da entrega da
