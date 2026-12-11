@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Pedido de compra</title>
+<!--
+  Página do FORNECEDOR para o pedido de compra do módulo de Compras do sistema de estoque.
+  Chega pelo link enviado no WhatsApp: pedido/?t=<token do pedido>.
+  Não tem login: lê e grava só pelo token, nas funções do banco
+  compras_portal_pedido / compras_portal_pedido_confirmar (scripts/compras_fase3.sql).
+  O fornecedor vê o pedido aprovado e confirma o recebimento do pedido com a previsão de entrega.
+-->
+<style>
+  :root{--bg:#F3F0EA;--card:#FFFFFF;--text:#1B2129;--dim:#5A6371;--faint:#8A919B;--line:rgba(27,33,41,.14);--acc:#A86200;--acc-bg:#F5C433;--ok:#0B7A0B;--bad:#C03030;--wa:#25D366}
+  @media (prefers-color-scheme: dark){:root{--bg:#12151A;--card:#1A1E24;--text:#EDEFF2;--dim:#9AA3AE;--faint:#6A737E;--line:#333A44;--acc:#F5C433;--ok:#3CC63C;--bad:#F06060}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px 16px 120px}
+  header.top{display:flex;align-items:center;gap:10px;margin:6px 0 14px}
+  header.top .logo{width:36px;height:36px;border-radius:9px;background:var(--acc-bg);display:grid;place-items:center;font-weight:800;color:#1A1E24}
+  h1{font-size:19px;margin:0}
+  .sub{color:var(--dim);font-size:13px}
+  .sub .emp{color:var(--text)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+  .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+  .meta div{font-size:13px;color:var(--dim)} .meta b{display:block;color:var(--text);font-size:14px}
+  .item{border-top:1px solid var(--line);padding:12px 0}
+  .item:first-of-type{border-top:0}
+  .item .nome{font-weight:600}
+  .item .qtd{font-size:13px;color:var(--dim);margin:2px 0 8px}
+  .qaviso{font-size:12.5px;color:var(--acc);margin-top:4px}
+  .qaviso:empty{display:none}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  label{display:block;font-size:12.5px;color:var(--dim)}
+  input,textarea,select{width:100%;font:16px system-ui,sans-serif;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:3px}
+  select option{color:#1B2129}
+  .trib{font-size:12.5px;color:var(--dim);margin-top:8px;line-height:1.45}
+  input:focus,textarea:focus,select:focus{outline:2px solid var(--acc);border-color:transparent}
+  input[type=checkbox]{width:auto;margin:0 6px 0 0;transform:scale(1.15)}
+  .chk{display:flex;align-items:center;font-size:13px;color:var(--dim);margin-top:8px}
+  .tot{font-size:13px;color:var(--dim);margin-top:6px;text-align:right}
+  .barra{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+  .barra .in{max-width:760px;margin:0 auto;display:flex;gap:10px;align-items:center}
+  .barra .total{flex:1;font-size:13px;color:var(--dim)} .barra .total b{display:block;font-size:17px;color:var(--text)}
+  button{font:600 15px system-ui,sans-serif;border-radius:10px;padding:12px 16px;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer}
+  button.pri{background:var(--acc-bg);border-color:var(--acc-bg);color:#1A1E24}
+  button.wa{background:var(--wa);border-color:var(--wa);color:#0B141A}
+  button:disabled{opacity:.55}
+  .msg{border-radius:10px;padding:12px;margin-bottom:12px;font-size:14px}
+  .msg.ok{border:1px solid var(--ok);color:var(--ok)}
+  .msg.bad{border:1px solid var(--bad);color:var(--bad)}
+  .msg.info{border:1px solid var(--line);color:var(--dim)}
+  .centro{text-align:center;padding:40px 10px;color:var(--dim)}
+  .req{color:var(--bad);font-weight:700}
+  input.falta,textarea.falta,select.falta{border-color:var(--bad);outline:2px solid var(--bad)}
+  .card.termo .chk{color:var(--text);line-height:1.45;gap:8px}
+  .card.termo .chk input{margin-top:2px;flex:none}
+  .card.termo.falta{outline:2px solid var(--bad)}
+  @media (max-width:420px){.row{grid-template-columns:1fr}}
+</style>
+<style id="capivara-liga-desliga">
+/* Capivara: toda caixa de marcar aparece como botão liga/desliga. É o mesmo <input type="checkbox">
+   (mesmo clique, mesmo "checked", mesmos eventos) — só muda a aparência. Igual em todos os apps do Capivara. */
+input[type=checkbox]{
+  -webkit-appearance:none !important;appearance:none !important;
+  position:relative;display:inline-block;vertical-align:middle;box-sizing:border-box;
+  width:36px !important;height:20px !important;min-width:36px !important;max-width:36px !important;flex:0 0 36px !important;
+  padding:0 !important;border:0 !important;border-radius:999px !important;transform:none !important;
+  background:#A3ABB5 !important;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06);cursor:pointer;transition:background-color .15s;
+}
+input[type=checkbox]::before{
+  content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.35);transition:transform .15s;
+}
+input[type=checkbox]:checked{background:#22A35A !important}
+input[type=checkbox]:checked::before{transform:translateX(16px)}
+input[type=checkbox]:indeterminate{background:#7FBF97 !important}
+input[type=checkbox]:indeterminate::before{transform:translateX(8px)}
+input[type=checkbox]:disabled{opacity:.5;cursor:not-allowed}
+input[type=checkbox]:focus-visible{outline:2px solid #22A35A;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){input[type=checkbox],input[type=checkbox]::before{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="centro">Carregando o pedido…</div></div>
+<script>
+(function(){
+  'use strict';
+  var URL_SB = 'https://qjmqburjyqlgwjihvlgp.supabase.co';
+  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFqbXFidXJqeXFsZ3dqaWh2bGdwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg4NzU0NzIsImV4cCI6MjEwNDQ1MTQ3Mn0.cOdmVw3W0HCilACqZIVFMCwsr6zxA0g_3CreKIuk9kw';
+  var token = new URLSearchParams(location.search).get('t') || '';
+  var app = document.getElementById('app');
+  var dados = null;
+  var ST = { aprovado: 'Aprovado', enviado: 'Aguardando entrega', recebido_parcial: 'Entregue em parte', recebido: 'Entregue', encerrado: 'Encerrado' };
+
+  function h(s){ return (s == null ? '' : String(s)).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function money(v){ return 'R$ ' + (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function num(v){ return (Number(v) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 }); }
+  function dataHora(iso){ if (!iso) return '—'; var d = new Date(iso); return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+  function data(s){ var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : '—'; }
+  function hoje(){ var d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
+  function numPc(id){ return 'PC-' + String(id).padStart(5, '0'); }
+
+  function rpc(fn, body){
+    return fetch(URL_SB + '/rest/v1/rpc/' + fn, {
+      method: 'POST', headers: { 'apikey': KEY, 'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    }).then(function(r){
+      return r.json().then(function(j){ if (!r.ok) throw new Error((j && (j.message || j.hint)) || ('Erro ' + r.status)); return j; });
+    });
+  }
+
+  function carregar(aviso){
+    if (!/^[0-9a-f-]{36}$/i.test(token)) { app.innerHTML = '<div class="centro">Link inválido. Confira o link recebido pelo WhatsApp.</div>'; return; }
+    rpc('compras_portal_pedido', { p_token: token }).then(function(j){
+      if (j.erro) { app.innerHTML = '<div class="centro">' + h(j.erro) + '</div>'; return; }
+      dados = j; render(aviso);
+    }).catch(function(e){ app.innerHTML = '<div class="centro">Não foi possível abrir o pedido agora. Tente de novo em instantes.<br><small>' + h(e.message) + '</small></div>'; });
+  }
+
+  function render(aviso){
+    var p = dados.pedido, itens = dados.itens || [];
+    var aberto = p.status === 'enviado' || p.status === 'recebido_parcial' || p.status === 'aprovado';
+    var parcial = itens.some(function(i){ return Number(i.recebida) > 0; });
+    var html = '<header class="top"><div class="logo">PC</div><div><h1>Pedido de compra ' + numPc(p.numero) + '</h1>' +
+      '<div class="sub">' + (p.empresa ? '<span class="emp">' + h(p.empresa) + '</span> · ' : '') + 'para ' + h(p.fornecedor || '') + '</div></div></header>';
+    if (aviso) html += aviso;
+    if (p.confirmado_em) html += '<div class="msg ok">✔ Pedido confirmado por ' + h(p.confirmado_nome) + ' em ' + dataHora(p.confirmado_em) + ' · previsão de entrega ' + data(p.previsao_entrega) + '.</div>';
+    if (!aberto) html += '<div class="msg info">Situação: <b>' + h(ST[p.status] || p.status) + '</b>.</div>';
+    html += '<div class="card"><div class="meta">' +
+      '<div>Situação<b>' + h(ST[p.status] || p.status) + '</b></div>' +
+      '<div>Entrega em<b>' + h(p.obra || '—') + '</b>' + (p.local_entrega && p.local_entrega !== p.obra ? h(p.local_entrega) : '') + '</div>' +
+      '<div>Prazo de entrega<b>' + h(p.prazo_entrega || '—') + '</b></div>' +
+      '<div>Pagamento<b>' + h(p.condicao_pagamento || '—') + '</b></div>' +
+      '<div>Aprovado em<b>' + dataHora(p.aprovado_em) + '</b></div>' +
+      '<div>Comprador<b>' + h(p.comprador || '—') + '</b>' + (p.comprador_telefone ? h(p.comprador_telefone) : '') + '</div>' +
+      '</div>' + (p.observacao ? '<p class="sub" style="margin:10px 0 0">Observação: ' + h(p.observacao) + '</p>' : '') + '</div>';
+    html += '<div class="card">' + itens.map(function(i){
+      return '<div class="item"><div class="nome">' + h(i.descricao || i.code) + '</div>' +
+        '<div class="qtd">' + num(i.quantidade) + ' ' + h(i.unidade || '') + (i.marca ? ' · ' + h(i.marca) : '') + ' × ' + money(i.valor_unitario) + ' = <b>' + money(i.valor_total) + '</b>' +
+        (parcial ? ' · entregue ' + num(i.recebida) : '') + '</div></div>';
+    }).join('') +
+      '<div class="tot">Itens ' + money(p.valor_itens) + (Number(p.frete) ? ' · frete ' + money(p.frete) : '') + '</div>' +
+      '<div class="tot" style="font-size:16px;color:var(--text)"><b>Total ' + money(p.valor_total) + '</b></div></div>';
+    html += '<div class="msg info">Mencione o número <b>' + numPc(p.numero) + '</b> na nota fiscal (campo de pedido ou informações complementares).</div>';
+    if (aberto) {
+      html += '<div class="card"><b>' + (p.confirmado_em ? 'Atualizar a confirmação' : 'Confirmar o pedido') + '</b>' +
+        '<p class="sub" style="margin:4px 0 10px">Confirme que recebeu o pedido e informe quando a entrega deve chegar.</p>' +
+        '<div class="row"><label>Seu nome <span class="req">*</span><input id="cNome" autocomplete="name" value="' + h(p.confirmado_nome || '') + '"></label>' +
+        '<label>Previsão de entrega <span class="req">*</span><input id="cPrev" type="date" min="' + hoje() + '" value="' + h(p.previsao_entrega || '') + '"></label></div>' +
+        '<label style="margin-top:8px">Observação (opcional)<textarea id="cObs" rows="2" maxlength="500">' + h(p.confirmado_obs || '') + '</textarea></label>' +
+        '<div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="pri" id="cOk">' + (p.confirmado_em ? 'Atualizar' : 'Confirmar pedido') + '</button></div></div>';
+    }
+    app.innerHTML = html;
+    var ok = document.getElementById('cOk');
+    if (ok) ok.onclick = confirmar;
+  }
+
+  function confirmar(){
+    var nome = document.getElementById('cNome'), prev = document.getElementById('cPrev'), obs = document.getElementById('cObs');
+    [nome, prev].forEach(function(e){ e.classList.remove('falta'); });
+    if (!nome.value.trim()) { nome.classList.add('falta'); nome.focus(); return; }
+    if (!prev.value) { prev.classList.add('falta'); prev.focus(); return; }
+    var b = document.getElementById('cOk'); b.disabled = true; b.textContent = 'Enviando…';
+    rpc('compras_portal_pedido_confirmar', { p_token: token, p_dados: { nome: nome.value.trim(), previsao_entrega: prev.value, observacao: obs.value.trim() } }).then(function(j){
+      if (j.erro) { b.disabled = false; b.textContent = 'Confirmar pedido'; alert(j.erro); return; }
+      carregar('<div class="msg ok">Obrigado! A confirmação foi enviada ao comprador.</div>');
+      window.scrollTo(0, 0);
+    }).catch(function(e){ b.disabled = false; b.textContent = 'Confirmar pedido'; alert('Não foi possível enviar agora: ' + e.message); });
+  }
+
+  carregar();
+})();
+</script>
+</body>
+</html>
