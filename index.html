@@ -9430,7 +9430,7 @@ async function scFichaImprimir(id){ const FF=await scFichaPronta(); FF.imprimir(
 function scFichaSt(f){ const FF=window.FICHA_FORN; if(!FF)return {t:'—',cls:'cancelada',completa:false};
   const st=FF.status(f); return {...st,cls:!f.ficha_atualizada_em&&!f.regime_ibs_cbs?'cancelada':!st.completa||/Revisar/.test(st.t)?'high':'good'}; }
 async function scDrawForn(){ const box=$('#scBody'); if(!box)return; if(!await sc2Pronto(box))return;
-  $('#topActions').innerHTML=`<button class="btn ghost sm" onclick="scFichaImprimir(null)" title="Ficha cadastral em branco para imprimir ou enviar em PDF">🖨 Ficha em branco</button><button class="btn ghost sm" onclick="scFornImportar()">Importar planilha</button><button class="btn primary sm" onclick="scFornEditar(null)">+ Novo fornecedor</button>`;
+  $('#topActions').innerHTML=`<button class="btn ghost sm" onclick="scFichaImprimir(null)" title="Ficha cadastral em branco para imprimir ou enviar em PDF">🖨 Ficha em branco</button><button class="btn ghost sm" onclick="scPainelSync(true)" title="Traz os fornecedores do Painel de Suprimentos (e leva os daqui), sem duplicar">⇄ Painel</button><button class="btn ghost sm" onclick="scFornImportar()">Importar planilha</button><button class="btn primary sm" onclick="scFornEditar(null)">+ Novo fornecedor</button>`;
   box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
   try{ await Promise.all([scLoadForn(true),scFichaPronta()]); }catch(e){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(e)}</div></div>`; return; }
   if(_scAba!=='fornecedores'||!$('#scBody'))return;
@@ -10178,7 +10178,8 @@ async function scExportarRelatorio(){ const {data,error}=await sb.rpc('compras_r
    com ele e troca a foto das compras do estoque no Painel, que as junta ao relatório do Sienge. Roda sozinha depois
    das ações no módulo (no máximo uma vez por minuto, só para compradores) e pelo botão em Indicadores.
    A mesma chamada leva os fornecedores do Estoque (com a ficha de IBS/CBS) ao cadastro de fornecedores do Painel,
-   sem duplicar: acha pelo CNPJ e vale a ficha atualizada por último (Painel: supabase/fornecedores_estoque.sql). */
+   sem duplicar: acha pelo CNPJ e vale a ficha atualizada por último (Painel: supabase/fornecedores_estoque.sql),
+   e traz de volta os fornecedores do Painel pelas mesmas regras (Estoque: scripts/compras_fornecedores_painel.sql). */
 const PAINEL_COMPRAS_SYNC='https://xuukjnpkltvgzjfgivnd.supabase.co/functions/v1/compras-estoque-sync';
 let _scPainelT=null, _scPainelInfo=null;
 function scPainelAuto(){ if(!scPode('comprador')||_sc4Ok===false)return; const ult=Number(localStorage.getItem('scPainelEm')||0);
@@ -10188,8 +10189,9 @@ async function scPainelSync(manual){ clearTimeout(_scPainelT);
     const res=await fetch(PAINEL_COMPRAS_SYNC,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:'{}'});
     const r=await res.json().catch(()=>({})); if(!res.ok)throw new Error(r.error||('HTTP '+res.status));
     localStorage.setItem('scPainelEm',String(Date.now())); _scPainelInfo={ok:true,linhas:r.linhas,em:Date.now()};
-    const fo=r.fornecedores; _scPainelInfo.forn=fo;
-    if(manual)toast(`Painel de Suprimentos atualizado: ${r.linhas} linha(s) de compras${fo&&!fo.erro?` · fornecedores: ${fo.novos} novo(s), ${fo.atualizados} conferido(s)${fo.sem_whatsapp?`, ${fo.sem_whatsapp} sem WhatsApp (não vão)`:''}`:fo&&fo.erro?' · fornecedores: '+esc(fo.erro):''}.`,'ok');
+    const fo=r.fornecedores, dp=r.fornecedoresDoPainel; _scPainelInfo.forn=fo; _scPainelInfo.doPainel=dp;
+    if(dp&&!dp.erro&&(dp.novos||dp.atualizados)){ _scForn=null; if(_scAba==='fornecedores'&&$('#scfoBody'))scDrawForn(); }
+    if(manual)toast(`Painel de Suprimentos atualizado: ${r.linhas} linha(s) de compras${fo&&!fo.erro?` · fornecedores enviados: ${fo.novos} novo(s), ${fo.atualizados} conferido(s)${fo.sem_whatsapp?`, ${fo.sem_whatsapp} sem WhatsApp (não vão)`:''}`:fo&&fo.erro?' · fornecedores: '+esc(fo.erro):''}${dp&&!dp.erro?` · trazidos do Painel: ${dp.novos} novo(s), ${dp.atualizados} conferido(s)${dp.repetidos?`, ${dp.repetidos} com CNPJ repetido no Painel (não vêm)`:''}`:dp&&dp.erro?' · fornecedores do Painel: '+esc(dp.erro):''}.`,'ok');
   }catch(e){ _scPainelInfo={ok:false,erro:(e&&e.message)||String(e),em:Date.now()}; if(manual)toast('Não foi possível atualizar o Painel: '+esc(_scPainelInfo.erro),'err'); else console.warn('Painel (compras):',e); }
   const el=$('#scPainelSt'); if(el)el.innerHTML=scPainelStHtml(); }
 function scPainelStHtml(){ const i=_scPainelInfo, ult=Number(localStorage.getItem('scPainelEm')||0);
