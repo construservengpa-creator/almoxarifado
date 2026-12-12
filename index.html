@@ -1229,6 +1229,7 @@ input[type=checkbox]:focus-visible{outline:2px solid #22A35A;outline-offset:2px}
 
     <div class="navgrp-divider"></div>
     <button data-tab="suprimentos" data-role="compras_novo"><span class="ic">🛍</span><span>Compras (novo)</span><span class="badge" id="navBadgeSup" style="display:none"></span></button>
+    <button data-tab="fiscal" data-role="fiscal_acesso"><span class="ic">🧾</span><span>Fiscal</span></button>
     <button data-tab="admin" data-role="admin"><span class="ic">⚿</span><span>Administração</span></button>
   </nav>
   <div class="userbox">
@@ -2551,7 +2552,7 @@ function requireSupervisor(title,onOk){
   $('#rsOk').onclick=()=>{ closeModal(); onOk&&onOk(); };
 }
 function papelLabel(p){ return p==='admin'?'Administrador':p==='encarregado'?'Encarregado':'Operador'; }
-function setorLabel(s){ return s==='almoxarifado'?'Almoxarifado':s==='compras'?'Compras':s==='frotas'?'Frotas':s==='oficina'?'Oficina':''; }
+function setorLabel(s){ return s==='almoxarifado'?'Almoxarifado':s==='compras'?'Compras':s==='frotas'?'Frotas':s==='oficina'?'Oficina':s==='fiscal'?'Fiscal':s==='financeiro'?'Financeiro':''; }
 
 /* ===== Scanner de câmera (celular / tablet) ===== */
 let camScanner=null;
@@ -2595,6 +2596,7 @@ const titles={ painel:['Painel','Visão por obra'],entrada:['Entrada / Nota Fisc
   mutuo:['Mútuo entre Empresas','Controle de valores entre empresas e fechamento por período'],
   devolucao:['Devolução de Materiais','Ao fornecedor (nota de devolução) e de requisição (retorno ao estoque)'],
   compras:['Compras','Faltantes de requisições e reposição de estoque'],
+  fiscal:['Fiscal','Notas recebidas no Ambiente Nacional: manifestação, XML, DANFE e entrada no estoque'],
   suprimentos:['Compras (novo fluxo)','Solicitação, aprovação, cotação, pedido, recebimento, acompanhamento e indicadores'],
   transfer:['Transferência entre Obras','Mover saldo de uma obra para outra'],consulta:['Consulta','Buscar por nome, código ou equipamento'],
   obras:['Obras','Cadastro de obras'],aplic:['Aplicações','Equipamentos e veículos (placa/tag)'],tiposetor:['Tipos & Setores','Opções de tipo e setor usadas em Aplicações'],produtos:['Produtos & Etiquetas','Catálogo e códigos de barras'],importar:['Importar Planilha','Carga inicial por obra'],empresas:['Empresas','Razão social, CNPJ e endereço'],admin:['Administração','Usuários e exclusões protegidas'],relatorios:['Relatórios','Consumo por aplicação, tipo, obra e produto'],
@@ -2630,7 +2632,7 @@ function atualizarTrilha(tab){ const el=document.getElementById('crumb'); if(!el
 }
 /* Desenha a tela sem mexer na navegação (usado pelo go() e pela atualização ao vivo) */
 function renderAba(tab){ $('#topActions').innerHTML='';
-  ({painel:renderPainel,entrada:renderEntrada,baixa:renderBaixa,notificacoes:renderNotificacoes,ajuste:renderAjuste,avaria:renderAvaria,inventario:renderInventario,aprovacoes:renderAprovacoes,separacao:renderSeparacao,expedicao:renderExpedicao,retiradas:renderRetiradaPendente,comprovantes:renderComprovantes,pneus:renderPneus,compras:renderCompras,suprimentos:renderSuprimentos,transfer:renderTransfer,mutuo:renderMutuo,devolucao:renderDevolucao,consulta:renderConsulta,obras:renderObras,aplic:renderAplic,tiposetor:renderTipoSetor,produtos:renderProdutos,importar:renderImportar,empresas:renderEmpresas,admin:renderAdmin,relatorios:renderRelatorios,auditoria:renderAuditoria,patrimonio:renderPatrimonio,patlocal:renderPatLocal,patmov:renderPatMov,patdeprec:renderPatDeprec}[tab])();
+  ({painel:renderPainel,fiscal:renderFiscal,entrada:renderEntrada,baixa:renderBaixa,notificacoes:renderNotificacoes,ajuste:renderAjuste,avaria:renderAvaria,inventario:renderInventario,aprovacoes:renderAprovacoes,separacao:renderSeparacao,expedicao:renderExpedicao,retiradas:renderRetiradaPendente,comprovantes:renderComprovantes,pneus:renderPneus,compras:renderCompras,suprimentos:renderSuprimentos,transfer:renderTransfer,mutuo:renderMutuo,devolucao:renderDevolucao,consulta:renderConsulta,obras:renderObras,aplic:renderAplic,tiposetor:renderTipoSetor,produtos:renderProdutos,importar:renderImportar,empresas:renderEmpresas,admin:renderAdmin,relatorios:renderRelatorios,auditoria:renderAuditoria,patrimonio:renderPatrimonio,patlocal:renderPatLocal,patmov:renderPatMov,patdeprec:renderPatDeprec}[tab])();
 }
 function abaPermitida(t){ if(!t||!titles[t])return false;
   if(isEncAlmox()&&ABAS_BLOQUEADAS_ENCALMOX.includes(t))return false;
@@ -2681,7 +2683,7 @@ function refreshFluxoGroupBadge(){ const ids=['navBadgeAprov','navBadgeSeparacao
 function applyRoleNav(){
   document.querySelectorAll('#nav button[data-role]').forEach(b=>{
     const need=b.dataset.role;
-    const ok=need==='auditoria'?(isEncarregado()&&!isEncAlmox()):need==='sem_encalmox'?!isEncAlmox():need==='compras_novo'?scVeModulo():need==='avaria'?podeOperarRetiradas():need==='admin'?isAdmin():need==='almoxarife'?isAlmoxarife():need==='compras'?isCompras():need==='separacao_acesso'?podeVerCompras():need==='retiradas_acesso'?podeVerRetiradas():need==='notif_acesso'?podeVerNotificacoes():need==='pneus_acesso'?podeVerPneus():need==='aprovador'?podeAprovar():isEncarregado()&&!(isEncFrotas()&&ABAS_BLOQUEADAS_ENCFROTAS.includes(b.dataset.tab));
+    const ok=need==='auditoria'?(isEncarregado()&&!isEncAlmox()):need==='sem_encalmox'?!isEncAlmox():need==='compras_novo'?scVeModulo():need==='fiscal_acesso'?fsVeModulo():need==='avaria'?podeOperarRetiradas():need==='admin'?isAdmin():need==='almoxarife'?isAlmoxarife():need==='compras'?isCompras():need==='separacao_acesso'?podeVerCompras():need==='retiradas_acesso'?podeVerRetiradas():need==='notif_acesso'?podeVerNotificacoes():need==='pneus_acesso'?podeVerPneus():need==='aprovador'?podeAprovar():isEncarregado()&&!(isEncFrotas()&&ABAS_BLOQUEADAS_ENCFROTAS.includes(b.dataset.tab));
     b.style.display=ok?'':'none';
   });
   $('#uAvatar').textContent=(profile.nome||'?').trim().charAt(0).toUpperCase();
@@ -3607,6 +3609,7 @@ async function processNf(force){
   if(ctrl.obraId){ if(!state.obraControleMap)state.obraControleMap={}; state.obraControleMap[obra]=ctrl.obraId; } /* lembra a obra do Controle para esta obra do estoque */
   state.notas.unshift(Object.assign({id:notaId,numero,forn,dataEmissao,cnpjTomador:cnpjTom,cnpjEmit,obra,valor:total,itens:notaItens,ts,controle:ctrl},session?{porId:session.user.id,porNome:(profile&&(profile.nome||profile.email))||''}:{},totCte>0?{freteCteValor:+totCte.toFixed(2)}:{},xmlExtra.chave?{chave:xmlExtra.chave}:{},xmlExtra.dest?{destinatario:xmlExtra.dest}:{},xmlExtra.vNF>0?{valorNF:xmlExtra.vNF}:{},xmlExtra.ibsCbs?{ibsCbs:Object.assign({},xmlExtra.ibsCbs,{noCusto:notaItens.some(i=>i.ibs>0||i.cbs>0)})}:{}));
   save('Entrada NF '+numero+' em '+obraName(obra)); const n=nfItems.length; nfItems=[];
+  if(xmlExtra.chave)fsMarcarEntrada(xmlExtra.chave,notaId,obra); /* módulo Fiscal: a nota recebida passa a constar como lançada */
   if(anexosCtrl.length)ctrlEnviarAnexos(ctrlRes.id,notaId,anexosCtrl);
   toast(`Entrada em ${esc(obraName(obra))} · ${n} item(ns).`,'ok'); alerts.forEach(a=>toast('⚠ '+a,'warn'));
   if(_nfPc){ const ctx=_nfPc; _nfPc=null; scPcAposNota(ctx,obra,movsNota); return; }
@@ -3615,6 +3618,278 @@ async function processNf(force){
   if(apd){ requisicaoAplicacaoDireta({obra,itens:notaItens,numero,forn,aplic:apd.aplic,os:apd.os}); return; }
   go('produtos');
 }
+/* ===== Módulo Fiscal — Notas recebidas (Ambiente Nacional) =====
+   As notas chegam pela Edge Function fiscal-dfe (certificado A1 da empresa): NF-e e CT-e da Distribuição DF-e
+   da SEFAZ, NFS-e do ADN. Aqui: manifestação do destinatário, XML completo, DANFE/DACTE/DANFSe e a entrada
+   no estoque (a mesma tela de Entrada / Nota Fiscal, já com o XML lido). SQL: scripts/fiscal_fase1.sql. */
+let _fsOk=null, _fsPainel=null, _fsAba='notas', _fsNotas=[], _fsSincronizadas=new Set();
+let _fsFiltro={q:'',tipo:'',sit:'pend_manif',empresa:'',desde:'',ate:''};
+const FS_MANIF={'':['Sem manifestação','pendente'],ciencia:['Ciência','em_separacao'],confirmada:['Confirmada','aprovada'],desconhecida:['Desconhecida','rejeitada'],nao_realizada:['Não realizada','rejeitada']};
+const FS_ENTRADA={pendente:['Entrada pendente','pendente'],lancada:['Lançada no estoque','aprovada'],ignorada:['Sem entrada','cancelada']};
+const FS_SIT={autorizada:['Autorizada','aprovada'],cancelada:['Cancelada','rejeitada'],denegada:['Denegada','rejeitada']};
+const FS_TIPO={nfe:'NF-e',cte:'CT-e',nfse:'NFS-e'};
+const FS_EVENTOS={'210210':['Ciência da operação','Reconhece que a nota existe e libera o XML completo. Não confirma o recebimento.'],
+  '210200':['Confirmação da operação','A operação aconteceu: a mercadoria/serviço foi recebido conforme a nota.'],
+  '210220':['Desconhecimento da operação','A empresa não reconhece esta nota (não fez o pedido).'],
+  '210240':['Operação não realizada','A nota é conhecida, mas a operação não aconteceu (devolução, recusa no recebimento...). Exige justificativa.']};
+const FS_EV_NOME={'110111':'Cancelamento','110112':'Cancelamento por substituição','110110':'Carta de correção','210200':'Confirmação da operação','210210':'Ciência da operação','210220':'Desconhecimento da operação','210240':'Operação não realizada','610110':'Prestação de serviço em desacordo'};
+function fsVeModulo(){ return !!profile&&profile.ativo&&(profile.papel==='admin'||profile.acesso_fiscal===true||['fiscal','financeiro','compras','almoxarifado'].includes(profile.setor)); }
+function fsGestor(){ return !!(_fsPainel&&_fsPainel.gestor); }
+const fsCnpj=v=>{ const d=onlyDigits(v); return d.length===14?d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'):d.length===11?d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,'$1.$2.$3-$4'):(v||''); };
+const fsChave=v=>String(v||'').replace(/(\d{4})(?=\d)/g,'$1 ');
+function fsEmpresaNome(cnpj){ const d=onlyDigits(cnpj); const e=(state.empresas||[]).find(x=>onlyDigits(x.cnpj)===d); return e?(e.razaoSocial||fsCnpj(d)):fsCnpj(d); }
+/* nota de entrada do Estoque com a mesma chave de acesso */
+function fsNotaEstoque(chave){ return chave?(state.notas||[]).find(n=>onlyDigits(n.chave)===chave)||null:null; }
+function fsEntradaDe(n){ if(n.entrada!=='pendente')return n.entrada; return n.tipo==='nfe'&&fsNotaEstoque(n.chave)?'lancada':'pendente'; }
+/* dias desde a emissão — prazo de manifestação: ciência até 10 dias para não perder o XML no fluxo do fornecedor
+   (boa prática); conclusiva (confirmação/desconhecimento/não realizada) até 180 dias da autorização */
+function fsDias(n){ if(!n.data_emissao)return null; return Math.floor((Date.now()-new Date(n.data_emissao+'T12:00:00').getTime())/864e5); }
+async function fsApi(body){
+  const {data,error}=await sb.functions.invoke('fiscal-dfe',{body});
+  if(error){ let msg=error.message||String(error); try{ const j=await error.context.json(); if(j&&j.error)msg=j.error; }catch(e){} throw new Error(msg); }
+  if(data&&data.error)throw new Error(data.error);
+  return data; }
+async function fsCheck(){ const r=await sb.rpc('fiscal_painel'); if(r.error){ _fsOk=/fiscal_painel|does not exist|schema cache/i.test(r.error.message||'')?false:true; if(_fsOk)throw r.error; return; } _fsOk=true; _fsPainel=r.data||{}; }
+async function renderFiscal(){
+  $('#view').innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  if(!fsVeModulo()){ $('#view').innerHTML='<div class="tbl-wrap"><div class="empty">Você não tem acesso ao módulo Fiscal.</div></div>'; return; }
+  try{ await fsCheck(); }catch(e){ $('#view').innerHTML=`<div class="tbl-wrap"><div class="empty">Erro: ${esc(scErr(e))}</div></div>`; return; }
+  if(activeTab!=='fiscal')return;
+  if(!_fsOk){ $('#view').innerHTML=`<div class="panel"><h3>🧾 Fiscal — falta configurar o banco</h3>
+      <p class="desc">As tabelas do módulo Fiscal ainda não existem no Supabase. Copie o script e rode uma vez no <b>SQL Editor</b> do Supabase (projeto Estoque); depois publique a Edge Function <b>fiscal-dfe</b> e clique em Atualizar.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary sm" onclick="copiarScSQL('fiscal_fase1.sql')">Copiar script SQL</button><button class="btn ghost sm" onclick="_fsOk=null;renderFiscal()">Atualizar</button></div>
+      <p class="muted" style="font-size:12px;margin-top:10px">Arquivos no repositório: scripts/fiscal_fase1.sql e supabase/functions/fiscal-dfe</p></div>`; return; }
+  const abas=[['notas','Notas recebidas'],['certificados','Certificados e busca']];
+  $('#view').innerHTML=`<div class="tabs" style="flex-wrap:wrap">${abas.map(([k,t])=>`<button id="fsTab_${k}" onclick="fsSetAba('${k}')">${t}</button>`).join('')}</div><div id="fsBody"></div>`;
+  fsSetAba(_fsAba); }
+function fsSetAba(a){ _fsAba=a; document.querySelectorAll('#view .tabs button[id^="fsTab_"]').forEach(b=>b.classList.toggle('on',b.id==='fsTab_'+a)); $('#topActions').innerHTML='';
+  if(a==='certificados')fsDrawCert(); else fsDrawNotas(); }
+
+/* ---------- Notas recebidas ---------- */
+async function fsDrawNotas(){ const box=$('#fsBody'); if(!box)return;
+  $('#topActions').innerHTML=`<button class="btn primary sm" id="fsBtnBuscar" onclick="fsBuscar()">⟳ Buscar notas na SEFAZ</button>`;
+  box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  const f=_fsFiltro;
+  let q=sb.from('fiscal_notas').select('id,tipo,chave,cnpj_interessado,numero,serie,emitente,cnpj_emitente,destinatario,cnpj_destinatario,valor,data_emissao,situacao,tem_xml,manifestacao,manifestacao_em,manifestacao_por,entrada,entrada_ref,entrada_obra,entrada_em,entrada_por,entrada_obs,pedido_id,recebido_em,dados,eventos')
+    .order('data_emissao',{ascending:false,nullsFirst:false}).order('id',{ascending:false}).limit(1000);
+  if(f.desde)q=q.gte('data_emissao',f.desde); if(f.ate)q=q.lte('data_emissao',f.ate);
+  const r=await q; if(_fsAba!=='notas'||!$('#fsBody'))return;
+  if(r.error){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${esc(scErr(r.error))}</div></div>`; return; }
+  _fsNotas=r.data||[];
+  fsSincronizarEntradas();
+  fsDrawLista(); }
+/* notas que já entraram no estoque (mesma chave) mas ainda constam como pendentes no Fiscal: grava o vínculo */
+function fsSincronizarEntradas(){ const pend=_fsNotas.filter(n=>n.tipo==='nfe'&&n.entrada==='pendente'&&!_fsSincronizadas.has(n.id)&&fsNotaEstoque(n.chave)).slice(0,30);
+  pend.forEach(n=>{ _fsSincronizadas.add(n.id); const ne=fsNotaEstoque(n.chave);
+    sb.rpc('fiscal_nota_entrada',{p_id:n.id,p_chave:null,p_status:'lancada',p_ref:String(ne.id),p_obra:ne.obra||null,p_obs:null}).then(({error})=>{ if(!error){ n.entrada='lancada'; n.entrada_ref=String(ne.id); n.entrada_obra=ne.obra||null; } }); }); }
+function fsFiltrar(){ const f=_fsFiltro, q=f.q.trim().toLowerCase(), qd=onlyDigits(q);
+  return _fsNotas.filter(n=>{
+    if(f.tipo&&n.tipo!==f.tipo)return false;
+    if(f.empresa&&n.cnpj_interessado!==f.empresa)return false;
+    const ent=fsEntradaDe(n);
+    if(f.sit==='pend_manif'&&!(n.tipo==='nfe'&&n.situacao==='autorizada'&&(!n.manifestacao||n.manifestacao==='ciencia')))return false;
+    if(f.sit==='sem_xml'&&!(n.tipo==='nfe'&&!n.tem_xml&&n.situacao==='autorizada'))return false;
+    if(f.sit==='pend_entrada'&&!(ent==='pendente'&&n.situacao==='autorizada'))return false;
+    if(f.sit==='lancadas'&&ent!=='lancada')return false;
+    if(f.sit==='ignoradas'&&ent!=='ignorada')return false;
+    if(f.sit==='canceladas'&&n.situacao==='autorizada')return false;
+    if(q){ const txt=[n.numero,n.emitente,n.destinatario,n.chave,n.cnpj_emitente].join(' ').toLowerCase();
+      if(!txt.includes(q)&&!(qd.length>=4&&((n.chave||'').includes(qd)||(n.cnpj_emitente||'').includes(qd))))return false; }
+    return true; }); }
+function fsDrawLista(){ const box=$('#fsBody'); if(!box)return; const f=_fsFiltro, l=fsFiltrar(), todas=_fsNotas;
+  const nfeAut=todas.filter(n=>n.tipo==='nfe'&&n.situacao==='autorizada');
+  const kSemManif=nfeAut.filter(n=>!n.manifestacao).length, kCiencia=nfeAut.filter(n=>n.manifestacao==='ciencia').length;
+  const kSemXml=nfeAut.filter(n=>!n.tem_xml).length;
+  const pendEnt=todas.filter(n=>n.situacao==='autorizada'&&fsEntradaDe(n)==='pendente');
+  const cancLanc=todas.filter(n=>n.situacao!=='autorizada'&&fsEntradaDe(n)==='lancada');
+  const card=(cls,lbl,val,sub,sit)=>`<div class="card ${cls}" style="flex:1;min-width:170px;cursor:pointer" onclick="_fsFiltro.sit='${sit}';fsDrawLista()"><div class="stripe"></div><div class="lbl">${lbl}</div><div class="val" style="font-size:21px">${val}</div><div class="sub">${sub||''}</div></div>`;
+  const empresas=[...new Set(todas.map(n=>n.cnpj_interessado))];
+  const ctl=(_fsPainel&&_fsPainel.controle)||[]; const ult=ctl.map(c=>c.ultima_consulta).filter(Boolean).sort().pop();
+  const totalSel=l.reduce((t,n)=>t+(Number(n.valor)||0),0);
+  box.innerHTML=`<div class="cards" style="margin-bottom:12px">
+      ${card(kSemManif?'alert':'ok','NF-e sem manifestação',kSemManif,kCiencia?`+ ${kCiencia} só com ciência (falta a conclusiva)`:'ciência / confirmação','pend_manif')}
+      ${card(kSemXml?'alert':'ok','Só o resumo (sem XML)',kSemXml,'a ciência libera o XML completo','sem_xml')}
+      ${card(pendEnt.length?'neutral':'ok','Entrada no estoque pendente',pendEnt.length,money(pendEnt.reduce((t,n)=>t+(Number(n.valor)||0),0)),'pend_entrada')}
+      ${card(cancLanc.length?'alert':'ok','Canceladas com entrada lançada',cancLanc.length,cancLanc.length?'estornar a entrada no estoque':'nenhuma','canceladas')}</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+      <div class="field" style="margin:0;min-width:220px;flex:1"><label>Buscar</label><input id="fsQ" value="${esc(f.q)}" placeholder="Nº, fornecedor, CNPJ ou chave" oninput="_fsFiltro.q=this.value;clearTimeout(window._fsT);window._fsT=setTimeout(()=>{fsDrawLista();const e=$('#fsQ');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},250)"></div>
+      <div class="field" style="margin:0"><label>Situação</label><select onchange="_fsFiltro.sit=this.value;fsDrawLista()" style="width:auto">${[['pend_manif','Pendentes de manifestação'],['sem_xml','Sem XML completo'],['pend_entrada','Entrada pendente'],['lancadas','Lançadas no estoque'],['ignoradas','Sem entrada (ignoradas)'],['canceladas','Canceladas / denegadas'],['todas','Todas']].map(([k,t])=>`<option value="${k}"${f.sit===k?' selected':''}>${t}</option>`).join('')}</select></div>
+      <div class="field" style="margin:0"><label>Tipo</label><select onchange="_fsFiltro.tipo=this.value;fsDrawLista()" style="width:auto"><option value="">Todos</option>${Object.entries(FS_TIPO).map(([k,t])=>`<option value="${k}"${f.tipo===k?' selected':''}>${t}</option>`).join('')}</select></div>
+      ${empresas.length>1?`<div class="field" style="margin:0"><label>Empresa</label><select onchange="_fsFiltro.empresa=this.value;fsDrawLista()" style="width:auto"><option value="">Todas</option>${empresas.map(c=>`<option value="${c}"${f.empresa===c?' selected':''}>${esc(fsEmpresaNome(c))}</option>`).join('')}</select></div>`:''}
+      <div class="field" style="margin:0"><label>Emissão de</label><input type="date" value="${f.desde}" onchange="_fsFiltro.desde=this.value;fsDrawNotas()"></div>
+      <div class="field" style="margin:0"><label>até</label><input type="date" value="${f.ate}" onchange="_fsFiltro.ate=this.value;fsDrawNotas()"></div>
+      <div class="muted" style="font-size:12px;padding-bottom:8px;margin-left:auto">${ult?'Última consulta à SEFAZ: '+scQuando(ult):'Ainda sem consulta à SEFAZ'}</div></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Emissão</th><th>Nota</th><th>Emitente</th><th class="num">Valor</th><th>SEFAZ</th><th>Manifestação</th><th>Estoque</th><th></th></tr></thead><tbody>
+    ${l.slice(0,400).map(n=>{ const ent=fsEntradaDe(n), d=fsDias(n);
+      const alertaPrazo=n.tipo==='nfe'&&n.situacao==='autorizada'&&(!n.manifestacao||n.manifestacao==='ciencia')&&d!=null&&d>=150;
+      return `<tr style="cursor:pointer" onclick="fsAbrir(${n.id})"><td>${scData(n.data_emissao)}${d!=null?`<div class="muted" style="font-size:11px">${d} dia(s)</div>`:''}</td>
+      <td class="mono"><b>${FS_TIPO[n.tipo]} ${esc(n.numero||'—')}</b>${n.serie?`<span class="muted" style="font-size:11px"> · série ${esc(n.serie)}</span>`:''}${!n.tem_xml?`<div class="muted" style="font-size:11px">só resumo</div>`:''}</td>
+      <td>${esc(n.emitente||'—')}<div class="muted" style="font-size:11px">${esc(fsCnpj(n.cnpj_emitente))}${empresas.length>1?' → '+esc(fsEmpresaNome(n.cnpj_interessado)):''}</div></td>
+      <td class="num"><b>${money(n.valor)}</b></td>
+      <td>${scPill(FS_SIT,n.situacao)}</td>
+      <td>${n.tipo==='nfe'?scPill(FS_MANIF,n.manifestacao||'')+(alertaPrazo?`<div style="font-size:11px;color:var(--red)">prazo: ${180-d} dia(s)</div>`:''):'<span class="muted" style="font-size:12px">—</span>'}</td>
+      <td>${n.situacao!=='autorizada'&&ent==='pendente'?'<span class="muted" style="font-size:12px">—</span>':scPill(FS_ENTRADA,ent)}</td>
+      <td style="white-space:nowrap" onclick="event.stopPropagation()"><button class="btn ghost sm" title="Ver DANFE / documento" onclick="fsDanfe(${n.id})">📄</button> <button class="btn ghost sm" title="Baixar XML" onclick="fsBaixarArquivoXml(${n.id})">⤓ XML</button></td></tr>`; }).join('')
+      ||'<tr><td colspan="8" class="empty" style="padding:20px">Nenhuma nota aqui.'+(todas.length?'':' Cadastre o certificado em "Certificados e busca" e clique em "Buscar notas na SEFAZ".')+'</td></tr>'}</tbody></table></div>
+    <div class="muted" style="font-size:12px;margin-top:6px">${l.length} nota(s) · ${money(totalSel)}${l.length>400?' · mostrando as 400 mais recentes — use os filtros':''}</div>`; }
+
+async function fsBuscar(){ const b=$('#fsBtnBuscar'); if(b){ b.disabled=true; b.textContent='Consultando a SEFAZ...'; }
+  try{ const r=await fsApi({acao:'buscar'}); const cs=r.consultas||[];
+    const novos=cs.reduce((t,c)=>t+(c.novos||0),0), erros=cs.filter(c=>c.erro);
+    toast(`Consulta concluída: ${novos} documento(s) novo(s).`+(erros.length?` ${erros.length} com erro.`:''),erros.length?'warn':'ok');
+    if(erros.length||cs.some(c=>c.adiado))modal(`<h3>Resultado da consulta</h3><div class="tbl-wrap"><table><thead><tr><th>Empresa</th><th>Tipo</th><th class="num">Novos</th><th>Retorno</th></tr></thead><tbody>
+      ${cs.map(c=>`<tr><td>${esc(fsEmpresaNome(c.cnpj))}</td><td>${FS_TIPO[c.tipo]||c.tipo}</td><td class="num">${c.novos||0}</td><td style="font-size:12.5px;${c.erro?'color:var(--red)':''}">${esc((c.status?c.status+' · ':'')+(c.mensagem||''))}</td></tr>`).join('')}</tbody></table></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn primary sm" onclick="closeModal()">Fechar</button></div>`);
+  }catch(e){ toast('Não foi possível consultar: '+esc(e.message),'err'); }
+  await fsCheck().catch(()=>{}); if(_fsAba==='notas')fsDrawNotas(); }
+
+/* ---------- Detalhe ---------- */
+function fsAbrir(id){ const n=_fsNotas.find(x=>x.id===id); if(!n)return; const d=n.dados||{}, ent=fsEntradaDe(n), dias=fsDias(n), ne=fsNotaEstoque(n.chave);
+  const g=fsGestor(), nfe=n.tipo==='nfe', aut=n.situacao==='autorizada';
+  const campo=(l,v)=>`<div><div class="muted" style="font-size:11px">${l}</div><div style="font-size:13.5px">${v}</div></div>`;
+  const dup=(d.duplicatas||[]).filter(x=>x&&(x.vDup||x.dVenc));
+  const evs=(n.eventos||[]);
+  const ibs=d.vIBS!=null||d.vCBS!=null;
+  const bt=(tp,cls)=>`<button class="btn ${cls} sm" onclick="fsManifestar(${n.id},'${tp}')" title="${esc(FS_EVENTOS[tp][1])}">${FS_EVENTOS[tp][0]}</button>`;
+  modal(`<h3>${FS_TIPO[n.tipo]} ${esc(n.numero||'—')}${n.serie?' · série '+esc(n.serie):''} <span style="font-weight:400">${scPill(FS_SIT,n.situacao)}</span></h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:8px 0 12px">
+      ${campo('Emitente',esc(n.emitente||'—')+'<br><span class="muted" style="font-size:12px">'+esc(fsCnpj(n.cnpj_emitente))+'</span>')}
+      ${campo('Destinatário',esc(n.destinatario||fsEmpresaNome(n.cnpj_interessado))+'<br><span class="muted" style="font-size:12px">'+esc(fsCnpj(n.cnpj_destinatario||n.cnpj_interessado))+'</span>')}
+      ${campo('Emissão',scData(n.data_emissao)+(dias!=null?` <span class="muted" style="font-size:12px">(${dias} dia(s))</span>`:''))}
+      ${campo('Valor da nota','<b>'+money(n.valor)+'</b>'+(d.vNFTot&&Math.abs(d.vNFTot-(n.valor||0))>=0.01?`<br><span class="muted" style="font-size:12px">com IBS/CBS: ${money(d.vNFTot)}</span>`:''))}
+      ${d.natOp?campo('Natureza da operação',esc(d.natOp)):''}
+      ${d.nProt?campo('Protocolo de autorização','<span class="mono">'+esc(d.nProt)+'</span>'):''}
+    </div>
+    <div class="muted" style="font-size:11px">Chave de acesso</div><div class="mono" style="font-size:13px;margin-bottom:12px;word-break:break-all">${esc(fsChave(n.chave))}</div>
+    ${ibs?`<div class="panel" style="padding:10px 12px;margin-bottom:10px"><b style="font-size:13px">IBS e CBS destacados</b>
+      <div style="display:flex;gap:18px;flex-wrap:wrap;font-size:13px;margin-top:4px"><span>Base: <b>${money(d.vBCIBSCBS)}</b></span><span>IBS: <b>${money(d.vIBS)}</b>${d.vIBSUF||d.vIBSMun?` <span class="muted">(UF ${money(d.vIBSUF)} · mun. ${money(d.vIBSMun)})</span>`:''}</span><span>CBS: <b>${money(d.vCBS)}</b></span></div></div>`:''}
+    ${dup.length?`<div style="margin-bottom:10px"><b style="font-size:13px">Duplicatas</b><div class="tbl-wrap" style="margin-top:4px"><table><thead><tr><th>Nº</th><th>Vencimento</th><th class="num">Valor</th></tr></thead><tbody>${dup.map(x=>`<tr><td class="mono">${esc(x.nDup||'—')}</td><td>${scData(x.dVenc)}</td><td class="num">${money(x.vDup)}</td></tr>`).join('')}</tbody></table></div></div>`:''}
+    ${nfe?`<div class="panel" style="padding:10px 12px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">Manifestação do destinatário</b>${scPill(FS_MANIF,n.manifestacao||'')}</div>
+      ${n.manifestacao?`<div class="muted" style="font-size:12px;margin-top:4px">${n.manifestacao_em?scQuando(n.manifestacao_em):''}${n.manifestacao_por?' · '+esc(n.manifestacao_por):''}</div>`:''}
+      ${g&&(aut||!n.manifestacao)?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+        ${!n.manifestacao&&aut?bt('210210','ghost'):''}
+        ${aut&&(!n.manifestacao||n.manifestacao==='ciencia')?bt('210200','primary')+bt('210240','ghost'):''}
+        ${!n.manifestacao||n.manifestacao==='ciencia'?bt('210220','ghost'):''}</div>
+        <div class="muted" style="font-size:11.5px;margin-top:6px">A confirmação, o desconhecimento e a operação não realizada são definitivos (prazo: 180 dias da autorização). Passe o mouse no botão para ver o que cada um significa.</div>`
+      :!g?'<div class="muted" style="font-size:12px;margin-top:6px">A manifestação é feita pelo gestor fiscal.</div>':''}</div>`:''}
+    <div class="panel" style="padding:10px 12px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">Entrada no estoque</b>${scPill(FS_ENTRADA,ent)}</div>
+      ${ent==='lancada'?`<div class="muted" style="font-size:12px;margin-top:4px">${ne?'Entrada em '+esc(obraName(ne.obra))+' · '+fmtDate(ne.ts)+(ne.porNome?' · '+esc(ne.porNome):''):(n.entrada_obra?esc(obraName(n.entrada_obra))+' · ':'')+(n.entrada_em?scQuando(n.entrada_em):'')+(n.entrada_por?' · '+esc(n.entrada_por):'')}</div>`:''}
+      ${ent==='ignorada'?`<div class="muted" style="font-size:12px;margin-top:4px">${esc(n.entrada_obs||'')}${n.entrada_por?' · '+esc(n.entrada_por):''}</div>`:''}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+        ${ent==='pendente'&&nfe&&aut?`<button class="btn primary sm" onclick="fsDarEntrada(${n.id})">↧ Dar entrada no estoque</button>`:''}
+        ${ent==='pendente'?`<button class="btn ghost sm" onclick="fsIgnorar(${n.id})">Não entra no estoque…</button>`:''}
+        ${ent==='ignorada'||(ent==='lancada'&&!ne)?`<button class="btn ghost sm" onclick="fsEntradaPendente(${n.id})">Voltar para pendente</button>`:''}</div>
+      ${ent==='pendente'&&nfe&&!n.tem_xml?'<div class="muted" style="font-size:11.5px;margin-top:6px">Para dar entrada é preciso o XML completo: faça a ciência da operação (ou “Buscar XML completo”).</div>':''}</div>
+    ${evs.length?`<div style="margin-bottom:10px"><b style="font-size:13px">Eventos</b><ul style="margin:4px 0 0 18px;font-size:12.5px">${evs.map(e=>`<li>${esc(FS_EV_NOME[e.tp]||e.desc||e.tp)} · ${e.dh?scQuando(e.dh):''}${e.por?' · '+esc(e.por):''}${e.protocolo?' · prot. <span class="mono">'+esc(e.protocolo)+'</span>':''}${e.just?'<br><span class="muted">'+esc(e.just)+'</span>':''}${e.correcao?'<br><span class="muted">'+esc(e.correcao)+'</span>':''}</li>`).join('')}</ul></div>`:''}
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn ghost sm" onclick="fsDanfe(${n.id})">📄 ${n.tipo==='cte'?'DACTE':n.tipo==='nfse'?'DANFSe':'DANFE'} / PDF</button><button class="btn ghost sm" onclick="fsBaixarArquivoXml(${n.id})">⤓ Baixar XML</button>
+        ${nfe&&!n.tem_xml?`<button class="btn ghost sm" id="fsBtnXml" onclick="fsBuscarXml(${n.id})">⟳ Buscar XML completo</button>`:''}</div>
+      <button class="btn primary sm" onclick="closeModal()">Fechar</button></div>`); }
+
+async function fsManifestar(id,tp){ const n=_fsNotas.find(x=>x.id===id); if(!n)return; const [nome,txt]=FS_EVENTOS[tp];
+  let just='';
+  if(tp==='210240'){ just=(prompt(`Operação não realizada — NF ${n.numero} de ${n.emitente}\n\nJustificativa (15 a 255 caracteres):`)||'').trim(); if(!just)return;
+    if(just.length<15){ toast('A justificativa precisa ter pelo menos 15 caracteres.','err'); return; } }
+  else if(!confirm(`${nome} — NF ${n.numero} de ${n.emitente} (${money(n.valor)})\n\n${txt}\n\nO evento é assinado com o certificado da empresa e enviado à SEFAZ.${tp==='210210'?'':' Não tem como desfazer.'} Continuar?`))return;
+  toast('Enviando a manifestação para a SEFAZ...','ok');
+  try{ const r=await fsApi({acao:'manifestar',id,tpEvento:tp,justificativa:just});
+    if(!r.ok){ toast('A SEFAZ recusou: '+esc(r.mensagem||''),'err'); return; }
+    toast(`${nome} registrada${r.protocolo?' · protocolo '+esc(r.protocolo):''}.`+(r.xml?(r.xml.ok?' XML completo recebido.':' '+esc(r.xml.mensagem||'')):''),r.xml&&!r.xml.ok?'warn':'ok');
+  }catch(e){ toast('Não foi possível manifestar: '+esc(e.message),'err'); return; }
+  closeModal(); await fsDrawNotas(); fsAbrir(id); }
+async function fsBuscarXml(id){ const b=$('#fsBtnXml'); if(b){ b.disabled=true; b.textContent='Consultando...'; }
+  try{ const r=await fsApi({acao:'baixar_xml',id}); toast(esc(r.mensagem||'Pronto.'),r.ok?'ok':'warn');
+    if(r.ok){ closeModal(); await fsDrawNotas(); fsAbrir(id); return; } }
+  catch(e){ toast('Não foi possível buscar o XML: '+esc(e.message),'err'); }
+  if(b){ b.disabled=false; b.textContent='⟳ Buscar XML completo'; } }
+async function fsXml(id){ const {data,error}=await sb.rpc('fiscal_nota_xml',{p_id:id}); if(error)throw error; return data||{}; }
+async function fsDanfe(id){ const w=window.open('','_blank'); if(!w){ toast('O navegador bloqueou a nova aba. Permita pop-ups para este site.','err'); return; }
+  w.document.write('<p style="font-family:sans-serif;padding:20px">Montando o documento...</p>');
+  try{ const [x]=await Promise.all([fsXml(id),loadScriptOnce('danfe.js')]); if(!x.xml)throw new Error('a nota ainda não tem XML');
+    const n=_fsNotas.find(y=>y.id===id)||{};
+    const html=window.gerarDocumentoAuxiliarHtml(x.xml,{nomeArquivo:`${FS_TIPO[n.tipo]||''} ${n.numero||''} · ${x.completo?'XML completo':'resumo (falta a ciência para o XML completo)'}`});
+    if(!html)throw new Error('não reconheci o XML desta nota');
+    w.document.open(); w.document.write(html); w.document.close();
+  }catch(e){ w.close(); toast('Não foi possível montar o documento: '+esc(e.message||String(e)),'err'); } }
+async function fsBaixarArquivoXml(id){ try{ const x=await fsXml(id); if(!x.xml)throw new Error('a nota ainda não tem XML'); const n=_fsNotas.find(y=>y.id===id)||{};
+    const blob=new Blob([x.xml],{type:'application/xml'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+    a.download=`${n.chave||('nota_'+id)}${x.completo?'':'_resumo'}.xml`; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500);
+  }catch(e){ toast('Não foi possível baixar: '+esc(e.message||String(e)),'err'); } }
+async function fsIgnorar(id){ const n=_fsNotas.find(x=>x.id===id); if(!n)return;
+  const obs=(prompt(`NF ${n.numero} de ${n.emitente} não entra no estoque.\n\nMotivo (ex.: serviço, uso e consumo lançado direto, nota de outra obra...):`)||'').trim(); if(!obs)return;
+  const {error}=await sb.rpc('fiscal_nota_entrada',{p_id:id,p_chave:null,p_status:'ignorada',p_ref:null,p_obra:null,p_obs:obs});
+  if(error){ toast('Erro: '+esc(scErr(error)),'err'); return; } toast('Marcada como sem entrada no estoque.','ok'); closeModal(); fsDrawNotas(); }
+async function fsEntradaPendente(id){ const {error}=await sb.rpc('fiscal_nota_entrada',{p_id:id,p_chave:null,p_status:'pendente',p_ref:null,p_obra:null,p_obs:null});
+  if(error){ toast('Erro: '+esc(scErr(error)),'err'); return; } _fsSincronizadas.add(id); toast('Entrada voltou para pendente.','ok'); closeModal(); fsDrawNotas(); }
+/* Dar entrada: abre Entrada / Nota Fiscal com o XML já lido. Se houver pedido de compra do mesmo fornecedor
+   aguardando entrega, oferece receber pelo pedido (a nota fica vinculada ao pedido). */
+async function fsDarEntrada(id){ const n=_fsNotas.find(x=>x.id===id); if(!n)return;
+  if(typeof nfItems!=='undefined'&&nfItems.some(i=>!i.reposPre)){ toast('Já existe uma nota em inserção na Entrada / Nota Fiscal. Conclua ou cancele essa nota antes.','err'); closeModal(); go('entrada'); return; }
+  let x; try{ x=await fsXml(id); }catch(e){ toast('Erro: '+esc(scErr(e)),'err'); return; }
+  if(!x.completo){ toast('A nota ainda não tem o XML completo: faça a ciência da operação primeiro.','err'); return; }
+  let pcs=[]; if(scVeModulo()||isAlmoxarife()){ try{ const r=await sb.rpc('compras_pc_a_receber',{p_obra:null}); pcs=((r&&r.data)||[]).filter(p=>onlyDigits(p.fornecedor_cnpj)===n.cnpj_emitente); }catch(e){} }
+  if(pcs.length){ modal(`<h3>Dar entrada · NF ${esc(n.numero)} de ${esc(n.emitente)}</h3>
+      <p class="desc">Há pedido(s) de compra deste fornecedor aguardando entrega. Receber pelo pedido vincula a nota a ele (baixa o saldo do pedido).</p>
+      <div style="display:flex;flex-direction:column;gap:6px">${pcs.map(p=>`<button class="btn ghost" style="text-align:left" onclick="fsEntradaComXml(${id},${p.id})"><b>${scPcNum(p.id)}</b> · ${esc(p.obra_nome||p.obra_id)} · ${money(p.valor_total)}</button>`).join('')}
+        <button class="btn primary" onclick="fsEntradaComXml(${id},null)">Sem pedido de compra</button></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn ghost sm" onclick="closeModal()">Cancelar</button></div>`); _fsXmlEntrada={id,xml:x.xml}; return; }
+  _fsXmlEntrada={id,xml:x.xml}; fsEntradaComXml(id,null); }
+let _fsXmlEntrada=null;
+async function fsEntradaComXml(id,pcId){ const ctx=_fsXmlEntrada; if(!ctx||ctx.id!==id)return; _fsXmlEntrada=null; closeModal();
+  if(pcId){ await scPcReceber(pcId); if(activeTab!=='entrada')return; } else go('entrada');
+  if(typeof setEntradaTab==='function')setEntradaTab('xml');
+  importXml(ctx.xml); toast('XML da nota carregado na Entrada. Confira a obra, os vínculos dos itens e clique em "Dar entrada no estoque".','ok'); }
+/* chamado depois de salvar uma entrada com chave de acesso (XML): registra no Fiscal que a nota entrou */
+function fsMarcarEntrada(chave,notaId,obra){ if(!chave||_fsOk===false)return;
+  sb.rpc('fiscal_nota_entrada',{p_id:null,p_chave:chave,p_status:'lancada',p_ref:String(notaId),p_obra:obra||null,p_obs:null}).then(()=>{},()=>{}); }
+
+/* ---------- Certificados e busca ---------- */
+function fsDrawCert(){ const box=$('#fsBody'); if(!box)return; const P=_fsPainel||{}, certs=P.certificados||[], ctl=P.controle||[], cfg=P.config||{};
+  const adm=!!P.admin, g=!!P.gestor;
+  const venc=c=>{ if(!c.validade)return ''; const d=Math.floor((new Date(c.validade).getTime()-Date.now())/864e5); return d<0?'<span style="color:var(--red)">vencido</span>':d<=30?`<span style="color:var(--red)">vence em ${d} dia(s)</span>`:`válido até ${new Date(c.validade).toLocaleDateString('pt-BR')}`; };
+  box.innerHTML=`<div class="panel"><h3>Certificados A1 das empresas</h3>
+      <p class="desc">Com o certificado A1 (.pfx) de cada empresa, o sistema busca no Ambiente Nacional as NF-e e CT-e emitidas contra ela (Distribuição DF-e da SEFAZ) e as NFS-e (ADN), e assina a manifestação do destinatário. O arquivo e a senha ficam cifrados no Vault do Supabase: ninguém consegue baixá-los de volta.</p>
+      <div class="tbl-wrap"><table><thead><tr><th>Empresa</th><th>Titular do certificado</th><th>Validade</th><th>Busca</th><th></th></tr></thead><tbody>
+      ${certs.map(c=>`<tr><td>${esc(fsEmpresaNome(c.cnpj))}<div class="muted mono" style="font-size:11px">${esc(fsCnpj(c.cnpj))} · UF ${esc(c.uf)}</div></td><td style="font-size:12.5px">${esc(c.titular||'—')}<div class="muted" style="font-size:11px">${esc(fsCnpj(c.cnpjCertificado))}</div></td>
+        <td style="font-size:12.5px">${venc(c)}</td><td style="font-size:12.5px">${(c.tipos||[]).map(t=>FS_TIPO[t]||t).join(', ')}</td>
+        <td style="white-space:nowrap">${adm?`<button class="btn ghost sm" onclick="fsCertModal('${c.cnpj}')">Trocar</button> <button class="btn ghost sm" onclick="fsCertRemover('${c.cnpj}')">Remover</button>`:''}</td></tr>`).join('')
+        ||'<tr><td colspan="5" class="empty" style="padding:16px">Nenhum certificado cadastrado.</td></tr>'}</tbody></table></div>
+      ${adm?`<div style="margin-top:10px"><button class="btn primary sm" onclick="fsCertModal('')">+ Cadastrar certificado</button></div>`:'<p class="muted" style="font-size:12px;margin-top:8px">Só administradores cadastram certificados.</p>'}</div>
+    <div class="panel"><h3>Leitura do Ambiente Nacional</h3>
+      <div class="tbl-wrap"><table><thead><tr><th>Empresa</th><th>Tipo</th><th class="num">Último NSU</th><th>Última consulta</th><th>Retorno</th></tr></thead><tbody>
+      ${ctl.map(k=>`<tr><td>${esc(fsEmpresaNome(k.cnpj))}</td><td>${FS_TIPO[k.tipo]||k.tipo}</td><td class="num mono">${k.ult_nsu??'—'}${k.max_nsu?' / '+k.max_nsu:''}</td><td style="font-size:12.5px">${scQuando(k.ultima_consulta)}${k.proxima_consulta&&new Date(k.proxima_consulta)>new Date()?`<div class="muted" style="font-size:11px">próxima liberada ${scQuando(k.proxima_consulta)}</div>`:''}</td><td style="font-size:12.5px">${esc((k.ultimo_status?k.ultimo_status+' · ':'')+(k.ultima_mensagem||''))}</td></tr>`).join('')
+        ||'<tr><td colspan="5" class="empty" style="padding:16px">Ainda sem consultas.</td></tr>'}</tbody></table></div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:12px">
+        <div class="field" style="margin:0"><label>Guardar notas emitidas a partir de</label><input type="date" id="fsCfgInicio" value="${esc(cfg.data_inicio||'')}"${g?'':' disabled'}></div>
+        <label style="display:flex;gap:6px;align-items:center;font-size:13px;padding-bottom:8px"><input type="checkbox" id="fsCfgAuto"${cfg.busca_automatica?' checked':''}${g?'':' disabled'}> Busca automática (a cada hora, no minuto 37)</label>
+        ${g?`<button class="btn primary sm" onclick="fsCfgSalvar()" style="margin-bottom:4px">Salvar</button>`:''}</div>
+      <p class="muted" style="font-size:12px;margin-top:8px">A SEFAZ bloqueia por 1 hora (erro 656) a empresa que consulta de novo antes de passar 1 hora do fim da fila. O Controle de Notas também consulta (no minuto 7): enquanto os dois rodarem, deixe a busca automática ligada em só um deles, ou use os minutos diferentes como já estão.</p></div>`; }
+async function fsCfgSalvar(){ const {error}=await sb.rpc('fiscal_config_salvar',{p_data_inicio:$('#fsCfgInicio').value||null,p_busca_automatica:$('#fsCfgAuto').checked});
+  if(error){ toast('Erro: '+esc(scErr(error)),'err'); return; } toast('Configuração salva.','ok'); await fsCheck().catch(()=>{}); fsDrawCert(); }
+function fsCertModal(cnpj){ const c=((_fsPainel&&_fsPainel.certificados)||[]).find(x=>x.cnpj===cnpj)||{};
+  const ufs=[['15','PA'],['13','AM'],['16','AP'],['21','MA'],['17','TO'],['51','MT'],['52','GO'],['53','DF'],['35','SP'],['33','RJ'],['31','MG'],['41','PR'],['42','SC'],['43','RS'],['29','BA'],['23','CE'],['26','PE']];
+  const tipos=c.tipos||['nfe','cte','nfse'];
+  modal(`<h3>${cnpj?'Trocar':'Cadastrar'} certificado A1</h3>
+    <div class="field"><label>Empresa (CNPJ consultado)</label>${cnpj?`<input value="${esc(fsCnpj(cnpj))}" disabled><input type="hidden" id="fsCertCnpj" value="${cnpj}">`
+      :`<select id="fsCertCnpj"><option value="">Escolha a empresa…</option>${(state.empresas||[]).filter(e=>onlyDigits(e.cnpj).length===14).map(e=>`<option value="${onlyDigits(e.cnpj)}">${esc(e.razaoSocial||'')} · ${esc(fsCnpj(e.cnpj))}</option>`).join('')}</select><div class="muted" style="font-size:11.5px;margin-top:4px">As empresas vêm de Cadastros › Empresas.</div>`}</div>
+    <div class="field"><label>UF da empresa</label><select id="fsCertUf">${ufs.map(([k,t])=>`<option value="${k}"${(c.uf||'15')===k?' selected':''}>${t}</option>`).join('')}</select></div>
+    <div class="field"><label>Buscar</label><div style="display:flex;gap:14px;font-size:13px">${Object.entries(FS_TIPO).map(([k,t])=>`<label><input type="checkbox" class="fsCertTipo" value="${k}"${tipos.includes(k)?' checked':''}> ${t}</label>`).join('')}</div></div>
+    <div class="field"><label>Arquivo do certificado (.pfx / .p12)</label><input type="file" id="fsCertArq" accept=".pfx,.p12,application/x-pkcs12"></div>
+    <div class="field"><label>Senha do certificado</label><input type="password" id="fsCertSenha" autocomplete="new-password"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn ghost sm" onclick="closeModal()">Cancelar</button><button class="btn primary sm" id="fsCertBtn" onclick="fsCertSalvar()">Salvar certificado</button></div>`); }
+async function fsCertSalvar(){ const cnpj=onlyDigits($('#fsCertCnpj').value), f=$('#fsCertArq').files[0], senha=$('#fsCertSenha').value;
+  if(cnpj.length!==14){ toast('Escolha a empresa.','err'); return; } if(!f){ toast('Selecione o arquivo do certificado.','err'); return; }
+  const tipos=[...document.querySelectorAll('.fsCertTipo:checked')].map(e=>e.value); if(!tipos.length){ toast('Marque ao menos um tipo de nota.','err'); return; }
+  const b=$('#fsCertBtn'); b.disabled=true; b.textContent='Conferindo...';
+  try{ const pfxBase64=await ctrlArquivoBase64(f);
+    const r=await fsApi({acao:'salvar_certificado',cnpj,uf:$('#fsCertUf').value,tipos,pfxBase64,senha});
+    closeModal(); toast(`Certificado de ${esc(r.titular||'')} salvo.`,'ok'); (r.avisos||[]).forEach(a=>toast('⚠ '+esc(a),'warn'));
+    await fsCheck().catch(()=>{}); fsDrawCert();
+  }catch(e){ toast('Não foi possível salvar: '+esc(e.message),'err'); b.disabled=false; b.textContent='Salvar certificado'; } }
+async function fsCertRemover(cnpj){ if(!confirm(`Remover o certificado de ${fsEmpresaNome(cnpj)}? A busca e a manifestação desta empresa param até cadastrar outro.`))return;
+  try{ await fsApi({acao:'remover_certificado',cnpj}); toast('Certificado removido.','ok'); await fsCheck().catch(()=>{}); fsDrawCert(); }
+  catch(e){ toast('Erro: '+esc(e.message),'err'); } }
+
 /* ===== Integração com o Controle de Notas Fiscais =====
    Após a entrada, avisa o Controle de Notas (outro sistema/projeto Supabase) pela API receber-nota-estoque:
    se a nota já estiver lá, só vincula; senão é incluída em "Entradas". A API confere o login deste usuário.
@@ -7758,7 +8033,7 @@ async function renderAdmin(){
     return `<tr>
     <td>${esc(u.nome||'—')}<div class="muted" style="font-size:11px">${esc(u.email)}</div></td>
     <td><select id="up_${u.id}" ${u.id===profile.id?'disabled':''} style="width:auto"><option value="operador"${u.papel==='operador'?' selected':''}>Operador</option><option value="encarregado"${u.papel==='encarregado'?' selected':''}>Encarregado</option><option value="admin"${u.papel==='admin'?' selected':''}>Admin</option></select></td>
-    <td><select id="us_${u.id}" style="width:auto"><option value=""${!u.setor?' selected':''}>—</option><option value="almoxarifado"${u.setor==='almoxarifado'?' selected':''}>Almoxarifado</option><option value="compras"${u.setor==='compras'?' selected':''}>Compras</option><option value="frotas"${u.setor==='frotas'?' selected':''}>Frotas</option><option value="oficina"${u.setor==='oficina'?' selected':''}>Oficina</option></select></td>
+    <td><select id="us_${u.id}" style="width:auto"><option value=""${!u.setor?' selected':''}>—</option><option value="almoxarifado"${u.setor==='almoxarifado'?' selected':''}>Almoxarifado</option><option value="compras"${u.setor==='compras'?' selected':''}>Compras</option><option value="frotas"${u.setor==='frotas'?' selected':''}>Frotas</option><option value="oficina"${u.setor==='oficina'?' selected':''}>Oficina</option><option value="fiscal"${u.setor==='fiscal'?' selected':''}>Fiscal</option><option value="financeiro"${u.setor==='financeiro'?' selected':''}>Financeiro</option></select></td>
     <td>${obrasCell}</td>
     <td><label style="display:flex;align-items:center;gap:6px;text-transform:none;font-weight:500;margin:0" title="${u.papel==='admin'?'Admin sempre aprova':'Marque para permitir que este usuário aprove requisições (no sistema e no app de Aprovações)'}"><input type="checkbox" id="uap_${u.id}" ${aprova||u.papel==='admin'?'checked':''} ${u.papel==='admin'?'disabled':''} style="width:auto"> Aprova</label></td>
     <td class="num"><label style="display:flex;align-items:center;gap:6px;justify-content:flex-end;text-transform:none;font-weight:500;margin:0"><input type="checkbox" id="ua_${u.id}" ${u.ativo?'checked':''} ${u.id===profile.id?'disabled':''} style="width:auto"> Ativo</label></td>
