@@ -126,7 +126,7 @@ input[type=checkbox]:focus-visible{outline:2px solid #22A35A;outline-offset:2px}
     var html = '<header class="top"><div class="logo">PC</div><div><h1>Pedido de compra ' + numPc(p.numero) + '</h1>' +
       '<div class="sub">' + (p.empresa ? '<span class="emp">' + h(p.empresa) + '</span> · ' : '') + 'para ' + h(p.fornecedor || '') + '</div></div></header>';
     if (aviso) html += aviso;
-    if (p.confirmado_em) html += '<div class="msg ok">✔ Pedido confirmado por ' + h(p.confirmado_nome) + ' em ' + dataHora(p.confirmado_em) + ' · previsão de entrega ' + data(p.previsao_entrega) + '.</div>';
+    if (p.confirmado_em) html += '<div class="msg ok">✔ Pedido confirmado e assinado eletronicamente por ' + h(p.confirmado_nome) + (p.confirmado_cargo ? ' (' + h(p.confirmado_cargo) + ')' : '') + ' em ' + dataHora(p.confirmado_em) + ' · previsão de entrega ' + data(p.previsao_entrega) + '.</div>';
     if (!aberto) html += '<div class="msg info">Situação: <b>' + h(ST[p.status] || p.status) + '</b>.</div>';
     html += '<div class="card"><div class="meta">' +
       '<div>Situação<b>' + h(ST[p.status] || p.status) + '</b></div>' +
@@ -146,10 +146,13 @@ input[type=checkbox]:focus-visible{outline:2px solid #22A35A;outline-offset:2px}
     html += '<div class="msg info">Mencione o número <b>' + numPc(p.numero) + '</b> na nota fiscal (campo de pedido ou informações complementares).</div>';
     if (aberto) {
       html += '<div class="card"><b>' + (p.confirmado_em ? 'Atualizar a confirmação' : 'Confirmar o pedido') + '</b>' +
-        '<p class="sub" style="margin:4px 0 10px">Confirme que recebeu o pedido e informe quando a entrega deve chegar.</p>' +
-        '<div class="row"><label>Seu nome <span class="req">*</span><input id="cNome" autocomplete="name" value="' + h(p.confirmado_nome || '') + '"></label>' +
+        '<p class="sub" style="margin:4px 0 10px">Confirme que recebeu o pedido e informe quando a entrega deve chegar. A confirmação vale como sua <b>assinatura eletrônica</b> no pedido de compra.</p>' +
+        '<div class="row"><label>Seu nome completo <span class="req">*</span><input id="cNome" autocomplete="name" value="' + h(p.confirmado_nome || '') + '"></label>' +
+        '<label>Cargo / função<input id="cCargo" autocomplete="organization-title" maxlength="80" value="' + h(p.confirmado_cargo || '') + '"></label></div>' +
+        '<div class="row" style="margin-top:8px">' +
         '<label>Previsão de entrega <span class="req">*</span><input id="cPrev" type="date" min="' + hoje() + '" value="' + h(p.previsao_entrega || '') + '"></label></div>' +
         '<label style="margin-top:8px">Observação (opcional)<textarea id="cObs" rows="2" maxlength="500">' + h(p.confirmado_obs || '') + '</textarea></label>' +
+        '<label style="margin-top:10px;display:flex;gap:8px;align-items:flex-start;font-weight:400"><input id="cAceite" type="checkbox" style="width:auto;margin-top:3px"> <span>Declaro, em nome de <b>' + h(p.fornecedor || 'fornecedor') + '</b>, que recebi o pedido ' + numPc(p.numero) + ' e aceito os itens, preços e condições nele descritos. Reconheço esta confirmação como assinatura eletrônica, registrada com data, hora e endereço de acesso.</span></label>' +
         '<div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="pri" id="cOk">' + (p.confirmado_em ? 'Atualizar' : 'Confirmar pedido') + '</button></div></div>';
     }
     app.innerHTML = html;
@@ -158,12 +161,13 @@ input[type=checkbox]:focus-visible{outline:2px solid #22A35A;outline-offset:2px}
   }
 
   function confirmar(){
-    var nome = document.getElementById('cNome'), prev = document.getElementById('cPrev'), obs = document.getElementById('cObs');
+    var nome = document.getElementById('cNome'), prev = document.getElementById('cPrev'), obs = document.getElementById('cObs'), cargo = document.getElementById('cCargo'), ace = document.getElementById('cAceite');
     [nome, prev].forEach(function(e){ e.classList.remove('falta'); });
     if (!nome.value.trim()) { nome.classList.add('falta'); nome.focus(); return; }
     if (!prev.value) { prev.classList.add('falta'); prev.focus(); return; }
+    if (!ace.checked) { alert('Marque a declaração de aceite para confirmar o pedido.'); ace.focus(); return; }
     var b = document.getElementById('cOk'); b.disabled = true; b.textContent = 'Enviando…';
-    rpc('compras_portal_pedido_confirmar', { p_token: token, p_dados: { nome: nome.value.trim(), previsao_entrega: prev.value, observacao: obs.value.trim() } }).then(function(j){
+    rpc('compras_portal_pedido_confirmar', { p_token: token, p_dados: { nome: nome.value.trim(), cargo: cargo.value.trim(), aceite: true, previsao_entrega: prev.value, observacao: obs.value.trim() } }).then(function(j){
       if (j.erro) { b.disabled = false; b.textContent = 'Confirmar pedido'; alert(j.erro); return; }
       carregar('<div class="msg ok">Obrigado! A confirmação foi enviada ao comprador.</div>');
       window.scrollTo(0, 0);

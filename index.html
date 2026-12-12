@@ -10045,6 +10045,14 @@ async function scPcImprimir(id){ const w=window.open('','_blank'); if(!w){ toast
   const compNome=(cot&&cot.comprador_nome)||p.criado_por_nome||'', compTel=(cot&&cot.comprador_telefone)||'';
   const empNome=emp?emp.razaoSocial:(p.empresa_faturada||''), empCnpj=emp&&emp.cnpj?emp.cnpj:'', empEnd=emp&&emp.endereco?emp.endereco:'';
   const stTxt=(SC_PC_ST[p.status]||[p.status])[0];
+  const envio=['rascunho','reprovado'].includes(p.status)?null:[...(d.eventos||[])].reverse().find(x=>x.tipo==='enviado'), ultApr=apr.length?apr[apr.length-1]:null, aprFinal=valido&&ultApr;
+  const sigs=[
+    envio?{ok:1,nome:envio.usuario_nome||compNome,papel:'Comprador · emitiu e enviou para aprovação',em:envio.criado_em}:{ok:0,pend:'Aguardando envio para aprovação',papel:'Comprador'},
+    aprFinal?{ok:1,nome:ultApr.usuario_nome,papel:'Aprovação final · '+scAlcNome(ultApr.nivel),em:ultApr.criado_em}:{ok:0,pend:canc?'Pedido cancelado':p.status==='em_aprovacao'?'Em aprovação':'Aguardando aprovação',papel:'Aprovação'},
+    p.confirmado_em?{ok:1,nome:p.confirmado_nome,papel:[p.confirmado_cargo,f.nome||p.fornecedor_nome].filter(Boolean).join(' · ')||'Fornecedor',em:p.confirmado_em,extra:['Aceite pela página do pedido',p.confirmado_ip?'IP '+p.confirmado_ip:''].filter(Boolean).join(' · ')}
+      :{ok:0,pend:valido?'Aguardando confirmação do fornecedor':'Após a aprovação',papel:'Fornecedor · '+(f.nome||p.fornecedor_nome||'')}];
+  let hashTxt='—'; try{ const base=JSON.stringify([p.id,p.fornecedor_cnpj||'',empCnpj,p.valor_total,p.frete,p.condicao_pagamento,p.prazo_entrega,d.itens.map(i=>[i.code,i.quantidade,i.valor_unitario,i.valor_total]),sigs.filter(g=>g.ok).map(g=>[g.nome,g.em])]);
+    const hb=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(base)); hashTxt=[...new Uint8Array(hb)].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase().match(/.{4}/g).join('-'); }catch(_){}
   const css=`*{box-sizing:border-box}body{font:11px/1.45 Arial,Helvetica,sans-serif;color:#1a1a1a;margin:0;padding:22px 26px 60px}
     .top{display:flex;justify-content:space-between;align-items:stretch;gap:18px;border-bottom:3px solid #1f2a37;padding-bottom:10px}
     .emp h1{font-size:15px;margin:0 0 2px;text-transform:uppercase;letter-spacing:.3px}.emp div{color:#444}
@@ -10062,7 +10070,10 @@ async function scPcImprimir(id){ const w=window.open('','_blank'); if(!w){ toast
     td small{color:#6b7280}.tot{width:330px;margin-left:auto;margin-top:6px}.tot td{border:0;padding:3px 6px}.tot tr.big td{border-top:2px solid #1f2a37;font-size:13px;font-weight:700;padding-top:6px}
     .tot tr.sub td{color:#555}.obs{font-size:10px;color:#444}
     ol.cl{margin:0;padding-left:16px;font-size:9.8px;color:#333}ol.cl li{margin:1.5px 0}
-    .ass{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;margin-top:34px}.ass div{border-top:1px solid #333;padding-top:4px;text-align:center;font-size:10px}.ass small{display:block;color:#666}
+    .ass{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.sig{border:1.5px solid #1b5e20;border-radius:6px;padding:8px 10px;background:#f4faf4;page-break-inside:avoid}
+    .sig .sl{font-size:9px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#1b5e20}.sig .sn{font-size:12.5px;font-weight:700;margin-top:3px}.sig .sr{font-size:10px;color:#444}
+    .sig .sd{font-size:10px;margin-top:2px}.sig .sx{font-size:8.8px;color:#6b7280;margin-top:2px;word-break:break-all}.sig.pend{border:1.5px dashed #b0b6bf;background:#fff}.sig.pend .sl{color:#8a6d00}
+    .aut{margin-top:8px;font-size:8.8px;color:#555;border-top:1px dashed #c9ced6;padding-top:5px}.mono{font-family:Consolas,monospace;font-size:10px;color:#111;letter-spacing:.5px}
     .rod{position:fixed;left:26px;right:26px;bottom:14px;border-top:1px solid #c9ced6;padding-top:4px;display:flex;justify-content:space-between;font-size:9px;color:#6b7280}
     .marca{position:fixed;top:38%;left:0;right:0;text-align:center;font-size:64px;color:rgba(190,0,0,.12);transform:rotate(-22deg);font-weight:700;pointer-events:none;letter-spacing:4px}
     .acoes{display:flex;justify-content:flex-end;margin:-8px 0 10px}.acoes button{padding:8px 14px;font-weight:700;cursor:pointer}
@@ -10120,10 +10131,10 @@ async function scPcImprimir(id){ const w=window.open('','_blank'); if(!w){ toast
       <li>O pagamento segue a condição acima, contada a partir do recebimento do material com a nota fiscal correta.</li>
       ${p.token&&valido?`<li>Confirme o recebimento deste pedido e a previsão de entrega pelo link: <span style="word-break:break-all">${e(scLinkPedido(p.token))}</span></li>`:''}</ol>
 
-    <h2>Aprovações</h2>
-    ${apr.length?`<table><thead><tr><th>Alçada</th><th>Aprovador</th><th>Data</th><th>Observação</th></tr></thead><tbody>${apr.map(a=>`<tr><td>${e(scAlcNome(a.nivel))}</td><td>${e(a.usuario_nome||'')}</td><td style="white-space:nowrap">${dh(a.criado_em)}</td><td>${e(a.motivo||'')}</td></tr>`).join('')}</tbody></table>`:`<div class="obs">${p.status==='em_aprovacao'?'Em aprovação.':'Sem aprovações registradas.'}</div>`}
-
-    <div class="ass"><div>${e(compNome||'Comprador')}<small>Comprador</small></div><div>${e(apr.length?apr[apr.length-1].usuario_nome:'')}<small>Aprovação</small></div><div>&nbsp;<small>Aceite do fornecedor (nome, data e assinatura)</small></div></div>
+    <h2>Assinaturas eletrônicas</h2>
+    <div class="ass">${sigs.map(g=>g.ok?`<div class="sig"><div class="sl">✔ Assinado eletronicamente</div><div class="sn">${e(g.nome)}</div><div class="sr">${e(g.papel)}</div><div class="sd">${dh(g.em)}</div>${g.extra?`<div class="sx">${e(g.extra)}</div>`:''}</div>`
+      :`<div class="sig pend"><div class="sl">${e(g.pend)}</div><div class="sr">${e(g.papel)}</div></div>`).join('')}</div>
+    <div class="aut"><b>Código de autenticidade:</b> <span class="mono">${hashTxt}</span><br>Assinaturas eletrônicas simples (Lei 14.063/2020, art. 4º, I), registradas no sistema com a identificação do usuário autenticado e a data/hora. A do fornecedor foi registrada pela página exclusiva do pedido, com a declaração de aceite. O código muda se o pedido ou as assinaturas forem alterados.</div>
     <div class="rod"><span>${scPcNum(id)} · ${e(p.fornecedor_nome||'')} · ${e(empNome)}</span><span>Emitido em ${dh(new Date())}${p.criado_por_nome?' · gerado por '+e(p.criado_por_nome):''}</span></div>
     </body></html>`;
   w.document.open(); w.document.write(html); w.document.close(); }
@@ -10344,7 +10355,7 @@ function scPcPainelEntrega(d){ const p=d.pc, id=p.id; if(_sc3Ok===false||!['apro
   return `<div class="panel"><h3>Fornecedor e entrega</h3>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;font-size:13px;margin-bottom:10px">
       <div><span class="muted">Enviado ao fornecedor</span><br><b>${p.enviado_fornecedor_em?scQuando(p.enviado_fornecedor_em):'ainda não'}</b>${p.enviado_fornecedor_por?`<div class="muted" style="font-size:11.5px">por ${esc(p.enviado_fornecedor_por)}</div>`:''}</div>
-      <div><span class="muted">Confirmação do fornecedor</span><br><b>${p.confirmado_em?'✔ '+esc(p.confirmado_nome||''):'aguardando'}</b>${p.confirmado_em?`<div class="muted" style="font-size:11.5px">${scQuando(p.confirmado_em)}</div>`:''}</div>
+      <div><span class="muted">Confirmação do fornecedor</span><br><b>${p.confirmado_em?'✔ '+esc(p.confirmado_nome||'')+(p.confirmado_cargo?' · '+esc(p.confirmado_cargo):''):'aguardando'}</b>${p.confirmado_em?`<div class="muted" style="font-size:11.5px">${scQuando(p.confirmado_em)}</div>`:''}</div>
       <div><span class="muted">Previsão de entrega</span><br><b style="${p.previsao_entrega&&aberto&&String(p.previsao_entrega)<scHoje()?'color:#c0392b':''}">${p.previsao_entrega?scData(p.previsao_entrega):'—'}</b>${p.previsao_entrega&&aberto&&String(p.previsao_entrega)<scHoje()?'<div style="font-size:11.5px;color:#c0392b">atrasado</div>':''}</div>
       <div><span class="muted">Recebimento</span><br><b>${p.recebido_em?'Completo em '+scQuando(p.recebido_em):p.encerrado_em?'Encerrado em '+scQuando(p.encerrado_em):rc.length?'Parcial':'Nada recebido'}</b></div></div>
     ${p.confirmado_obs?`<p style="font-size:12.5px;margin:0 0 8px"><span class="muted">Observação do fornecedor:</span> ${esc(p.confirmado_obs)}</p>`:''}
