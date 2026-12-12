@@ -3688,11 +3688,123 @@ async function renderFiscal(){
       <p class="desc">As tabelas do módulo Fiscal ainda não existem no Supabase. Copie o script e rode uma vez no <b>SQL Editor</b> do Supabase (projeto Estoque); depois publique a Edge Function <b>fiscal-dfe</b> e clique em Atualizar.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary sm" onclick="copiarScSQL('fiscal_fase1.sql')">Copiar script SQL</button><button class="btn ghost sm" onclick="_fsOk=null;renderFiscal()">Atualizar</button></div>
       <p class="muted" style="font-size:12px;margin-top:10px">Arquivos no repositório: scripts/fiscal_fase1.sql e supabase/functions/fiscal-dfe</p></div>`; return; }
-  const abas=[['notas','Notas recebidas'],['certificados','Certificados e busca']];
+  const abas=[['notas','Notas recebidas'],...(fsGestor()?[['creditos','Créditos IBS/CBS']]:[]),['certificados','Certificados e busca']];
+  if(_fsAba==='creditos'&&!fsGestor())_fsAba='notas';
   $('#view').innerHTML=`<div class="tabs" style="flex-wrap:wrap">${abas.map(([k,t])=>`<button id="fsTab_${k}" onclick="fsSetAba('${k}')">${t}</button>`).join('')}</div><div id="fsBody"></div>`;
   fsSetAba(_fsAba); }
 function fsSetAba(a){ _fsAba=a; document.querySelectorAll('#view .tabs button[id^="fsTab_"]').forEach(b=>b.classList.toggle('on',b.id==='fsTab_'+a)); $('#topActions').innerHTML='';
-  if(a==='certificados')fsDrawCert(); else fsDrawNotas(); }
+  if(a==='certificados'){ fsDrawCert(); if(fsGestor()&&_fsCredCache===null)fsCbsCredCarregar().then(()=>{ if(_fsAba==='certificados')fsDrawCert(); }); }
+  else if(a==='creditos')fsDrawCreditos(); else fsDrawNotas(); }
+
+/* ---------- Créditos IBS/CBS (fase 2) ----------
+   CBS: apuração oficial pela API da Receita (créditos e débitos, consulta assíncrona e incremental, até 4 por dia).
+   IBS: estimado pelo IBS destacado nas notas recebidas, até o Comitê Gestor publicar a API de apuração do IBS.
+   SQL: scripts/fiscal_fase2.sql. */
+let _fsCred=null, _fsCredPer='6', _fsCredEmp='';
+const FS_DOC={55:'NF-e',57:'CT-e',62:'NFCom',63:'BP-e',65:'NFC-e',66:'NF3-e',67:'CT-e OS',91:'NFS-e',98:'PUC'};
+const FS_SOL_ST={PENDENTE:['Na fila da Receita','pendente'],EM_PROCESSAMENTO:['Processando','em_separacao'],CONCLUIDA:['Pronta para importar','em_separacao'],IMPORTADA:['Importada','aprovada'],ERRO:['Erro','rejeitada'],EXPIRADA:['Expirada','rejeitada']};
+const fsMesTxt=m=>{ const [a,b]=String(m).split('-'); return b+'/'+a; };
+function fsCredPeriodo(){ const hoje=new Date(); const ate=new Date(hoje.getFullYear(),hoje.getMonth(),1); const n=_fsCredPer==='ano'?hoje.getMonth():Number(_fsCredPer)-1;
+  const desde=new Date(ate.getFullYear(),ate.getMonth()-n,1); const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'; return [iso(desde),iso(ate)]; }
+async function fsDrawCreditos(){ const box=$('#fsBody'); if(!box)return;
+  if(!fsGestor()){ box.innerHTML='<div class="tbl-wrap"><div class="empty">Os créditos são vistos pelo gestor fiscal.</div></div>'; return; }
+  box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  const [d0,d1]=fsCredPeriodo(); const r=await sb.rpc('fiscal_creditos_painel',{p_desde:d0,p_ate:d1});
+  if(_fsAba!=='creditos'||!$('#fsBody'))return;
+  if(r.error){ if(/fiscal_creditos_painel|does not exist|schema cache/i.test(r.error.message||'')){ box.innerHTML=`<div class="panel"><h3>Créditos IBS/CBS — falta configurar o banco</h3>
+      <p class="desc">Rode uma vez no <b>SQL Editor</b> do Supabase (projeto Estoque) o script da fase 2 e publique de novo a Edge Function <b>fiscal-dfe</b>.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary sm" onclick="copiarScSQL('fiscal_fase2.sql')">Copiar script SQL</button><button class="btn ghost sm" onclick="fsDrawCreditos()">Atualizar</button></div></div>`; return; }
+    box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${esc(scErr(r.error))}</div></div>`; return; }
+  const D=_fsCred=r.data||{};
+  const bases=[...new Set([...(D.credenciais||[]).map(c=>c.cnpjBase),...(D.notas||[]).map(x=>x.cnpj_base),...(D.creditos||[]).map(x=>x.cnpj_base)])];
+  if(_fsCredEmp&&!bases.includes(_fsCredEmp))_fsCredEmp='';
+  const emp=_fsCredEmp, so=x=>!emp||x.cnpj_base===emp||x.cnpjBase===emp;
+  const nomeBase=b=>{ const e=(state.empresas||[]).find(x=>onlyDigits(x.cnpj).slice(0,8)===b); return e?e.razaoSocial:b.replace(/^(\d{2})(\d{3})(\d{3})$/,'$1.$2.$3'); };
+  const soma=(l,k)=>l.reduce((t,x)=>t+(Number(x[k])||0),0);
+  const notas=(D.notas||[]).filter(so), cred=(D.creditos||[]).filter(so), deb=(D.debitos||[]).filter(so);
+  const saldo=soma((D.saldo||[]).filter(so),'saldo_credor'), aAprop=soma((D.saldo||[]).filter(so),'a_apropriar'), devedor=soma((D.saldo_devedor||[]).filter(so),'saldo_devedor');
+  const ibs=soma(notas,'ibs'), cbsNotas=soma(notas,'cbs');
+  const credenciais=(D.credenciais||[]).filter(so), temCred=credenciais.length>0;
+  const card=(cls,lbl,val,sub)=>`<div class="card ${cls}" style="flex:1;min-width:180px"><div class="stripe"></div><div class="lbl">${lbl}</div><div class="val" style="font-size:21px">${val}</div><div class="sub">${sub||''}</div></div>`;
+  // linhas por mês: notas (mês de emissão) × Receita (período de apuração)
+  const meses=new Set(); notas.forEach(x=>meses.add(x.mes)); cred.forEach(x=>meses.add(String(x.competencia).slice(0,7))); deb.forEach(x=>meses.add(String(x.competencia).slice(0,7)));
+  const lin=[...meses].sort().reverse().map(m=>{ const n=notas.filter(x=>x.mes===m), c=cred.filter(x=>String(x.competencia).slice(0,7)===m), d=deb.filter(x=>String(x.competencia).slice(0,7)===m);
+    return {m,qtd:soma(n,'qtd'),base:soma(n,'base'),ibs:soma(n,'ibs'),ibsUf:soma(n,'ibs_uf'),ibsMun:soma(n,'ibs_mun'),cbsN:soma(n,'cbs'),semXml:soma(n,'sem_xml'),
+      ap:soma(c,'apurado'),apr:soma(c,'apropriado'),aap:soma(c,'a_apropriar'),ut:soma(c,'utilizado'),sc:soma(c,'saldo_credor'),qc:soma(c,'qtd'),deb:soma(d,'apurado'),sd:soma(d,'saldo_devedor'),temRF:c.length+d.length>0}; });
+  const sols=(D.solicitacoes||[]).filter(so); const hoje=new Date(); hoje.setHours(0,0,0,0);
+  const usadas=api=>sols.filter(s=>s.api===api&&new Date(s.solicitado_em)>=hoje).length;
+  const andamento=sols.filter(s=>['PENDENTE','EM_PROCESSAMENTO','CONCLUIDA'].includes(s.situacao));
+  $('#topActions').innerHTML=temCred?`<button class="btn primary sm" id="fsBtnCbs" onclick="fsCbsSolicitar()">⟳ Consultar CBS na Receita</button>${andamento.length?` <button class="btn ghost sm" onclick="fsCbsAtualizar()">Conferir andamento (${andamento.length})</button>`:''}`:'';
+  const semCred=(D.sem_credito||[]).filter(so), semNota=(D.sem_nota||[]).filter(so);
+  box.innerHTML=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
+      ${bases.length>1?`<div class="field" style="margin:0"><label>Empresa (matriz)</label><select onchange="_fsCredEmp=this.value;fsDrawCreditos()" style="width:auto"><option value="">Todas</option>${bases.map(b=>`<option value="${b}"${emp===b?' selected':''}>${esc(nomeBase(b))}</option>`).join('')}</select></div>`:''}
+      <div class="field" style="margin:0"><label>Período</label><select onchange="_fsCredPer=this.value;fsDrawCreditos()" style="width:auto">${[['3','Últimos 3 meses'],['6','Últimos 6 meses'],['12','Últimos 12 meses'],['ano','Este ano']].map(([v,t])=>`<option value="${v}"${_fsCredPer===v?' selected':''}>${t}</option>`).join('')}</select></div>
+      <div class="muted" style="font-size:12px;padding-bottom:8px">${scData(D.desde)} a ${scData(D.ate)}</div>
+      <div class="muted" style="font-size:12px;padding-bottom:8px;margin-left:auto">${temCred?`Consultas hoje: créditos ${usadas('creditos')}/4 · débitos ${usadas('debitos')}/4`:''}</div></div>
+    ${temCred?'':`<div class="panel" style="border-left:4px solid var(--amber,#f5a623)"><b>Falta a credencial da API da CBS.</b> <span class="desc">Gere em “Gerar Credencial de Acesso” (portal de Serviços da Receita ou portal da Tributação sobre o Consumo), com o certificado ou a conta gov.br da matriz, e cadastre em <a href="javascript:void(0)" onclick="fsSetAba('certificados')">Certificados e busca</a>. Enquanto isso, a tela mostra o IBS e a CBS destacados nas notas.</span></div>`}
+    <div class="cards" style="margin-bottom:12px">
+      ${card(saldo>0?'ok':'neutral','CBS — saldo credor (Receita)',money(saldo),'apropriado e ainda não utilizado · todos os períodos')}
+      ${card('neutral','CBS — a apropriar (Receita)',money(aAprop),'apurado, ainda não liberado para uso')}
+      ${card(devedor>0?'alert':'neutral','CBS — saldo devedor (Receita)',money(devedor),devedor>saldo?'maior que o saldo credor':'débitos ainda não extintos')}
+      ${card('neutral','IBS destacado nas notas',money(ibs),'estimativa do crédito no período · sem API do IBS ainda')}
+      ${card('neutral','CBS destacada nas notas',money(cbsNotas),'notas recebidas no período')}</div>
+    <div class="tbl-wrap"><table style="white-space:nowrap"><thead><tr><th rowspan="2">Mês</th><th colspan="4" style="text-align:center;border-bottom:1px solid #eee">Notas recebidas (emissão)</th><th colspan="5" style="text-align:center;border-bottom:1px solid #eee">CBS pela Receita (período de apuração)</th></tr>
+      <tr><th class="num">Notas</th><th class="num">Base IBS/CBS</th><th class="num">IBS destacado</th><th class="num">CBS destacada</th><th class="num">Apurado</th><th class="num">A apropriar</th><th class="num">Apropriado</th><th class="num">Utilizado</th><th class="num">Saldo credor</th></tr></thead><tbody>
+      ${lin.map(x=>`<tr><td><b>${fsMesTxt(x.m)}</b></td><td class="num">${x.qtd||'—'}${x.semXml?`<div class="muted" style="font-size:11px">${x.semXml} só resumo</div>`:''}</td><td class="num">${money(x.base)}</td>
+        <td class="num">${money(x.ibs)}${x.ibs?`<div class="muted" style="font-size:11px">UF ${money(x.ibsUf)} · mun. ${money(x.ibsMun)}</div>`:''}</td><td class="num">${money(x.cbsN)}</td>
+        ${x.temRF?`<td class="num">${money(x.ap)}<div class="muted" style="font-size:11px">${x.qc} doc.</div></td><td class="num">${money(x.aap)}</td><td class="num">${money(x.apr)}</td><td class="num">${money(x.ut)}</td><td class="num"><b>${money(x.sc)}</b>${x.sd?`<div style="font-size:11px;color:var(--red)">débito ${money(x.sd)}</div>`:''}</td>`
+          :'<td colspan="5" class="muted" style="text-align:center;font-size:12px">sem dados da Receita</td>'}</tr>`).join('')
+        ||'<tr><td colspan="10" class="empty" style="padding:18px">Nada no período.</td></tr>'}</tbody></table></div>
+    <p class="muted" style="font-size:11.5px;margin-top:6px">A nota entra no mês da emissão; a Receita agrupa pelo período de apuração (PA), então um mês pode não bater com o outro. Ficam fora as notas canceladas, desconhecidas ou com operação não realizada. Em 2026 (ano de teste) a CBS de 0,9% e o IBS de 0,1% são compensados com PIS/COFINS. O crédito de IBS só é apropriado com o pagamento do tributo pelo fornecedor (split payment / extinção do débito): o valor destacado é uma estimativa.</p>
+    ${semCred.length||semNota.length?`<div class="panel" style="margin-top:12px"><h3>Conferência notas × Receita</h3>
+      ${semCred.length?`<p class="desc"><b>${semCred.length}</b> nota(s) com CBS destacada que ainda não aparecem nos créditos da Receita (o fornecedor pode não ter transmitido, a nota pode estar em outro PA, ou a consulta ainda não trouxe):</p>
+        <div class="tbl-wrap"><table><thead><tr><th>Emissão</th><th>Nota</th><th>Emitente</th><th class="num">CBS</th></tr></thead><tbody>${semCred.slice(0,100).map(n=>`<tr style="cursor:pointer" onclick="fsSetAba('notas');setTimeout(()=>fsAbrir(${n.id}),900)"><td>${scData(n.data_emissao)}</td><td class="mono">${FS_TIPO[n.tipo]||''} ${esc(n.numero||'')}</td><td>${esc(n.emitente||'')}</td><td class="num">${money(n.cbs)}</td></tr>`).join('')}</tbody></table></div>`:''}
+      ${semNota.length?`<p class="desc" style="margin-top:10px"><b>${semNota.length}</b> crédito(s) na Receita de documentos que não chegaram ao sistema (CT-e, NFS-e ou notas fora da busca automática):</p>
+        <div class="tbl-wrap"><table><thead><tr><th>PA</th><th>Documento</th><th>Chave</th><th class="num">Apurado</th></tr></thead><tbody>${semNota.slice(0,100).map(c=>`<tr><td>${esc(c.pa)}</td><td>${FS_DOC[c.documento]||c.documento||''}<div class="muted" style="font-size:11px">${c.emissao?scQuando(c.emissao):''}</div></td><td class="mono" style="font-size:11.5px;word-break:break-all">${esc(fsChave(c.chave))}</td><td class="num">${money(c.apurado)}</td></tr>`).join('')}</tbody></table></div>`:''}</div>`:''}
+    ${sols.length?`<div class="panel" style="margin-top:12px"><h3>Consultas à Receita</h3><div class="tbl-wrap"><table><thead><tr><th>Quando</th><th>Empresa</th><th>Consulta</th><th>Situação</th><th class="num">Documentos</th><th>Por</th></tr></thead><tbody>
+      ${sols.slice(0,15).map(s=>`<tr><td style="font-size:12.5px">${scQuando(s.solicitado_em)}</td><td style="font-size:12.5px">${esc(nomeBase(s.cnpj_base))}</td><td>${s.api==='creditos'?'Créditos':'Débitos'}</td>
+        <td>${scPill(FS_SOL_ST,s.situacao)}${s.mensagem_erro?`<div style="font-size:11px;color:var(--red)">${esc(s.mensagem_erro)}</div>`:''}${['PENDENTE','EM_PROCESSAMENTO'].includes(s.situacao)&&s.tea_segundos>0?`<div class="muted" style="font-size:11px">estimativa da Receita: ${Math.ceil(s.tea_segundos/60)} min</div>`:''}</td>
+        <td class="num">${s.registros??'—'}</td><td style="font-size:12.5px">${esc(s.solicitado_por||'')}</td></tr>`).join('')}</tbody></table></div>
+      <p class="muted" style="font-size:11.5px;margin-top:6px">A Receita processa em até 4 horas e avisa o sistema quando termina; a busca automática de hora em hora também confere. Cada consulta traz só o que mudou desde a anterior (até 8 dias para trás) — consulte ao menos uma vez por semana para não perder movimentos.</p></div>`:''}`; }
+async function fsCbsSolicitar(){ const D=_fsCred||{}; const bases=(D.credenciais||[]).map(c=>c.cnpjBase).filter(b=>!_fsCredEmp||b===_fsCredEmp); if(!bases.length)return;
+  if(!confirm(`Consultar na Receita os créditos e os débitos de CBS de ${bases.length} empresa(s)?\n\nCada consulta usa 1 das 4 permitidas por dia. A Receita processa em segundo plano (até 4 horas) e o resultado entra sozinho.`))return;
+  const b=$('#fsBtnCbs'); if(b){ b.disabled=true; b.textContent='Enviando...'; }
+  const msgs=[];
+  for(const base of bases){ try{ const r=await fsApi({acao:'cbs_solicitar',cnpjBase:base,api:'ambas'}); (r.resultados||[]).forEach(x=>msgs.push(`${x.api==='creditos'?'Créditos':'Débitos'}: ${x.mensagem}`)); }
+    catch(e){ msgs.push(base+': '+e.message); } }
+  toast(esc(msgs.join(' · ')),msgs.some(m=>/aceita/.test(m))?'ok':'warn'); fsDrawCreditos(); }
+async function fsCbsAtualizar(){ try{ const r=await fsApi({acao:'cbs_atualizar'}); const l=r.resultados||[]; const imp=l.filter(x=>x.situacao==='IMPORTADA');
+    toast(imp.length?`${imp.length} consulta(s) importada(s): ${imp.reduce((t,x)=>t+(x.registros||0),0)} documento(s).`:'A Receita ainda está processando.',imp.length?'ok':'warn'); }
+  catch(e){ toast('Erro: '+esc(e.message),'err'); } fsDrawCreditos(); }
+/* credencial da API da CBS (na aba Certificados e busca) */
+function fsCbsCredHtml(){ const P=_fsPainel||{}, adm=!!P.admin; const creds=(_fsCredCache||[]);
+  return `<div class="panel"><h3>Credencial da API da CBS (Receita Federal)</h3>
+    <p class="desc">Para consultar os créditos e débitos de CBS apurados pela Receita. A credencial (client_id e client_secret) é gerada pela matriz no serviço <b>“Gerar Credencial de Acesso”</b> do portal de Serviços da Receita Federal ou do portal da Tributação sobre o Consumo. Uma por empresa (CNPJ base). O client_secret fica cifrado no Vault.</p>
+    <div class="tbl-wrap"><table><thead><tr><th>Empresa (CNPJ base)</th><th>client_id</th><th>Ambiente</th><th>Teste</th><th></th></tr></thead><tbody>
+    ${creds.map(c=>`<tr><td class="mono">${esc(c.cnpjBase.replace(/^(\d{2})(\d{3})(\d{3})$/,'$1.$2.$3'))}</td><td class="mono" style="font-size:12px">${esc(String(c.clientId).slice(0,10))}…</td><td>${c.ambiente==='restrita'?'Produção restrita (teste)':'Produção'}</td>
+      <td style="font-size:12.5px">${esc(c.teste||'')}<div class="muted" style="font-size:11px">${c.testadoEm?scQuando(c.testadoEm):''}${c.atualizadoPor?' · '+esc(c.atualizadoPor):''}</div></td>
+      <td style="white-space:nowrap">${adm?`<button class="btn ghost sm" onclick="fsCbsCredModal('${c.cnpjBase}')">Trocar</button> <button class="btn ghost sm" onclick="fsCbsCredRemover('${c.cnpjBase}')">Remover</button>`:''}</td></tr>`).join('')
+      ||'<tr><td colspan="5" class="empty" style="padding:16px">Nenhuma credencial cadastrada.</td></tr>'}</tbody></table></div>
+    ${adm?`<div style="margin-top:10px"><button class="btn primary sm" onclick="fsCbsCredModal('')">+ Cadastrar credencial</button></div>`:''}</div>`; }
+let _fsCredCache=null;
+async function fsCbsCredCarregar(){ try{ const d1=fsCredPeriodo()[1]; const r=await sb.rpc('fiscal_creditos_painel',{p_desde:d1,p_ate:d1}); _fsCredCache=r.error?null:((r.data||{}).credenciais||[]); }catch(e){ _fsCredCache=null; } return _fsCredCache; }
+function fsCbsCredModal(base){ const c=(_fsCredCache||[]).find(x=>x.cnpjBase===base)||{};
+  const opts=[...new Set((state.empresas||[]).map(e=>onlyDigits(e.cnpj).slice(0,8)).filter(b=>b.length===8))];
+  modal(`<h3>${base?'Trocar':'Cadastrar'} credencial da API da CBS</h3>
+    <div class="field"><label>Empresa (matriz)</label>${base?`<input value="${esc(base)}" disabled><input type="hidden" id="fsCbsBase" value="${base}">`
+      :`<select id="fsCbsBase"><option value="">Escolha…</option>${opts.map(b=>{ const e=(state.empresas||[]).find(x=>onlyDigits(x.cnpj).slice(0,8)===b); return `<option value="${b}">${esc(e?e.razaoSocial:b)} · ${b.replace(/^(\d{2})(\d{3})(\d{3})$/,'$1.$2.$3')}</option>`; }).join('')}</select>`}</div>
+    <div class="field"><label>client_id</label><input id="fsCbsId" value="${esc(c.clientId||'')}" autocomplete="off"></div>
+    <div class="field"><label>client_secret</label><input id="fsCbsSecret" type="password" autocomplete="new-password"></div>
+    <div class="field"><label>Ambiente</label><select id="fsCbsAmb"><option value="producao"${c.ambiente!=='restrita'?' selected':''}>Produção</option><option value="restrita"${c.ambiente==='restrita'?' selected':''}>Produção restrita (teste)</option></select></div>
+    <p class="muted" style="font-size:12px">Ao salvar, o sistema pede um token à Receita para conferir a credencial.</p>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn ghost sm" onclick="closeModal()">Cancelar</button><button class="btn primary sm" id="fsCbsBtn" onclick="fsCbsCredSalvar()">Salvar</button></div>`); }
+async function fsCbsCredSalvar(){ const cnpjBase=onlyDigits($('#fsCbsBase').value), clientId=$('#fsCbsId').value.trim(), clientSecret=$('#fsCbsSecret').value.trim();
+  if(cnpjBase.length!==8){ toast('Escolha a empresa.','err'); return; } if(!clientId||!clientSecret){ toast('Informe o client_id e o client_secret.','err'); return; }
+  const b=$('#fsCbsBtn'); b.disabled=true; b.textContent='Conferindo na Receita...';
+  try{ await fsApi({acao:'cbs_salvar_credencial',cnpjBase,clientId,clientSecret,ambiente:$('#fsCbsAmb').value}); closeModal(); toast('Credencial conferida e salva.','ok'); await fsCbsCredCarregar(); fsDrawCert(); }
+  catch(e){ toast('Não foi possível salvar: '+esc(e.message),'err'); b.disabled=false; b.textContent='Salvar'; } }
+async function fsCbsCredRemover(base){ if(!confirm('Remover a credencial da API da CBS desta empresa?'))return;
+  try{ await fsApi({acao:'cbs_remover_credencial',cnpjBase:base}); toast('Credencial removida.','ok'); await fsCbsCredCarregar(); fsDrawCert(); }catch(e){ toast('Erro: '+esc(e.message),'err'); } }
 
 /* ---------- Notas recebidas ---------- */
 async function fsDrawNotas(){ const box=$('#fsBody'); if(!box)return;
@@ -3892,7 +4004,7 @@ function fsDrawCert(){ const box=$('#fsBody'); if(!box)return; const P=_fsPainel
         <div class="field" style="margin:0"><label>Guardar notas emitidas a partir de</label><input type="date" id="fsCfgInicio" value="${esc(cfg.data_inicio||'')}"${g?'':' disabled'}></div>
         <label style="display:flex;gap:6px;align-items:center;font-size:13px;padding-bottom:8px"><input type="checkbox" id="fsCfgAuto"${cfg.busca_automatica?' checked':''}${g?'':' disabled'}> Busca automática (a cada hora, no minuto 37)</label>
         ${g?`<button class="btn primary sm" onclick="fsCfgSalvar()" style="margin-bottom:4px">Salvar</button>`:''}</div>
-      <p class="muted" style="font-size:12px;margin-top:8px">A SEFAZ bloqueia por 1 hora (erro 656) a empresa que consulta de novo antes de passar 1 hora do fim da fila. O Controle de Notas também consulta (no minuto 7): enquanto os dois rodarem, deixe a busca automática ligada em só um deles, ou use os minutos diferentes como já estão.</p></div>`; }
+      <p class="muted" style="font-size:12px;margin-top:8px">A SEFAZ bloqueia por 1 hora (erro 656) a empresa que consulta de novo antes de passar 1 hora do fim da fila. O Controle de Notas também consulta (no minuto 7): enquanto os dois rodarem, deixe a busca automática ligada em só um deles, ou use os minutos diferentes como já estão.</p></div>${g&&_fsCredCache?fsCbsCredHtml():''}`; }
 async function fsCfgSalvar(){ const {error}=await sb.rpc('fiscal_config_salvar',{p_data_inicio:$('#fsCfgInicio').value||null,p_busca_automatica:$('#fsCfgAuto').checked});
   if(error){ toast('Erro: '+esc(scErr(error)),'err'); return; } toast('Configuração salva.','ok'); await fsCheck().catch(()=>{}); fsDrawCert(); }
 function fsCertModal(cnpj){ const c=((_fsPainel&&_fsPainel.certificados)||[]).find(x=>x.cnpj===cnpj)||{};

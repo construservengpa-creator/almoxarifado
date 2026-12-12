@@ -159,6 +159,18 @@ function tributosReforma(inf: No): Record<string, number | null> {
   };
 }
 
+// IBS e CBS de CT-e e NFS-e: o grupo IBSCBS (ou IBSCBSTot) muda de lugar entre os leiautes; procura em qualquer
+// profundidade os valores totais do IBS e da CBS.
+function tributosGenericos(raiz: No): Record<string, number | null> {
+  const g = achar(raiz, "IBSCBSTot") ?? achar(raiz, "IBSCBS");
+  if (!g) return {};
+  const v = (...nomes: string[]) => { for (const n of nomes) { const x = numero(achar(g, n)); if (x !== null) return x; } return null; };
+  const vIBS = v("vIBSTot", "vIBS");
+  const vCBS = v("vCBSTot", "vCBS");
+  if (vIBS === null && vCBS === null) return {};
+  return { vBCIBSCBS: v("vBCIBSCBS", "vBC"), vIBS, vIBSUF: v("vIBSUF"), vIBSMun: v("vIBSMun"), vCBS };
+}
+
 // ------------------------------------------------------------------------------------- CT-e
 const TOMADOR_GRUPO: Record<string, string> = { "0": "rem", "1": "exped", "2": "receb", "3": "dest" };
 
@@ -192,6 +204,7 @@ export function interpretarCTe(schema: string, xml: string): Documento {
     dados: {
       tomadorNome: texto(grupoToma?.xNome), tomadorCnpj: doc(grupoToma), codTomador: codToma,
       nfeChaves, cStat, cSit: cStat && !["100", "150"].includes(cStat) ? null : "1",
+      ...tributosGenericos(inf),
     },
   };
 }
@@ -237,6 +250,7 @@ export function interpretarNFSe(tipoDocumento: string, xml: string): Documento {
       servico: texto(achar(infDps?.serv, "xDescServ")),
       municipio: texto(inf.xLocPrestacao) ?? texto(inf.xLocEmi),
       competencia: data(infDps?.dCompet),
+      ...tributosGenericos(inf),
     },
   };
 }
