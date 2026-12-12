@@ -2939,12 +2939,19 @@ function renderObras(){
   if(!state.obras.length){ html+=`<div class="tbl-wrap"><div class="empty"><div class="ico">⌂</div>Nenhuma obra cadastrada.<br><button class="btn primary" onclick="obraModal()">+ Cadastrar primeira obra</button></div></div>`; $('#view').innerHTML=html; return; }
   html+=`<div class="tbl-wrap"><table><thead><tr><th>Obra</th><th>Empresa</th><th>Local</th><th class="num">Itens c/ saldo</th><th class="num">Valor em estoque</th><th></th></tr></thead><tbody>`;
   state.obras.forEach(o=>{ let itens=0,val=0; state.products.forEach(p=>{const s=saldoContabilOf(o.id,p.code); if(s>0){itens++;val+=s*(p.custo||0);}});
-    html+=`<tr><td><b>${esc(o.nome)}</b>${o.ehEstoque?' <span class="pill disponivel" style="font-size:10px">Estoque</span>':''}</td><td class="muted">${esc(o.empresa||'—')}</td><td class="muted">${esc(o.local||'—')}</td><td class="num">${itens}</td><td class="num">${money(val)}</td>
+    html+=`<tr><td><b>${esc(o.nome)}</b>${o.ehEstoque?' <span class="pill disponivel" style="font-size:10px">Estoque</span>':''}</td><td class="muted">${esc(o.empresa||'—')}</td><td class="muted">${esc(o.local||'—')}${obraEndereco(o,true)?`<div style="font-size:11px">📍 ${esc(obraEndereco(o,true))}</div>`:''}</td><td class="num">${itens}</td><td class="num">${money(val)}</td>
     <td class="num" style="white-space:nowrap"><button class="btn ghost sm" onclick="obraModal('${o.id}')">✎</button> <button class="btn danger sm" onclick="delObra('${o.id}')">✕</button></td></tr>`; });
   html+=`</tbody></table></div>`;
   $('#view').innerHTML=html;
 }
-function obraModal(id){ const o=id?state.obras.find(x=>x.id===id):null;
+/* Endereço da obra (cadastro de Obras): usado no pedido de compra como local de entrega. */
+function obraEndereco(o,curto){ if(!o)return ''; const a=o.end||{};
+  const l1=[[a.logradouro,a.numero].filter(Boolean).join(', '),a.complemento].filter(Boolean).join(' - ');
+  const l2=[a.bairro,[a.cidade,a.uf].filter(Boolean).join('/'),a.cep?'CEP '+a.cep:''].filter(Boolean).join(' · ');
+  const t=[l1,l2].filter(Boolean).join(' · '); if(curto)return t;
+  return [t,a.referencia?'Ref.: '+a.referencia:''].filter(Boolean).join(' · '); }
+function obraRecebedor(o){ const a=(o&&o.end)||{}; return [a.responsavel,a.telefone].filter(Boolean).join(' · '); }
+function obraModal(id){ const o=id?state.obras.find(x=>x.id===id):null; const a=(o&&o.end)||{}; const v=k=>esc(a[k]||'');
   modal(`<h3>${o?'Editar obra':'Nova obra'}</h3>
     <div class="field"><label>Nome da obra</label><input id="obNome" value="${o?esc(o.nome):''}" placeholder="Ex.: Obra 57 — Vias Guajará"></div>
     <div class="field"><label>Empresa (razão social)</label>${state.empresas&&state.empresas.length?`<select id="obEmpresaId">
@@ -2952,6 +2959,21 @@ function obraModal(id){ const o=id?state.obras.find(x=>x.id===id):null;
       </select><div class="muted" style="font-size:11px;margin-top:4px">Não achou a empresa? <a href="javascript:void(0)" onclick="closeModal();go('empresas')">cadastre em Empresas</a>.</div>`
       :`<input disabled placeholder="cadastre em Empresas primeiro">`}</div>
     <div class="field"><label>Local / referência (opcional)</label><input id="obLocal" value="${o?esc(o.local||''):''}" placeholder="Cidade, contrato..."></div>
+    <div style="border:1px solid #e4dfd4;border-radius:10px;padding:10px 12px;margin:6px 0 10px"><div style="font-weight:700;font-size:13px;margin-bottom:2px">📍 Endereço da obra (entrega)</div>
+      <div class="muted" style="font-size:11.5px;margin-bottom:8px">Vai no pedido de compra como local de entrega, para o fornecedor.</div>
+      <div style="display:grid;grid-template-columns:120px 1fr 90px;gap:8px">
+        <div class="field" style="margin:0"><label>CEP</label><input id="obeCep" value="${v('cep')}" inputmode="numeric" placeholder="00000-000" onblur="obraBuscaCep()"></div>
+        <div class="field" style="margin:0"><label>Logradouro</label><input id="obeLog" value="${v('logradouro')}" placeholder="Rua, avenida, rodovia..."></div>
+        <div class="field" style="margin:0"><label>Número</label><input id="obeNum" value="${v('numero')}" placeholder="s/n"></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 70px;gap:8px;margin-top:8px">
+        <div class="field" style="margin:0"><label>Complemento</label><input id="obeCompl" value="${v('complemento')}" placeholder="Km, lote, quadra..."></div>
+        <div class="field" style="margin:0"><label>Bairro</label><input id="obeBairro" value="${v('bairro')}"></div>
+        <div class="field" style="margin:0"><label>Cidade</label><input id="obeCidade" value="${v('cidade')}"></div>
+        <div class="field" style="margin:0"><label>UF</label><input id="obeUf" value="${v('uf')}" maxlength="2"></div></div>
+      <div class="field" style="margin:8px 0 0"><label>Ponto de referência / acesso</label><input id="obeRef" value="${v('referencia')}" placeholder="Ex.: portão 2, ao lado da subestação"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+        <div class="field" style="margin:0"><label>Responsável pelo recebimento</label><input id="obeResp" value="${v('responsavel')}"></div>
+        <div class="field" style="margin:0"><label>Telefone do recebimento</label><input id="obeTel" value="${v('telefone')}" inputmode="tel"></div></div></div>
     <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-weight:500;font-size:13px;margin:4px 0 0"><input type="checkbox" id="obEhEstoque" style="width:auto" ${o&&o.ehEstoque?'checked':''}> Esta obra é o estoque/almoxarifado central da empresa</label>
     <p class="muted" style="font-size:11px;margin:4px 0 0">Requisições formais de centros de custo dessa empresa são verificadas e separadas a partir do saldo desta obra.</p>
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="saveObra('${id||''}')">Salvar</button></div>`);
@@ -2959,8 +2981,15 @@ function obraModal(id){ const o=id?state.obras.find(x=>x.id===id):null;
 function saveObra(id){ const nome=$('#obNome').value.trim(); if(!nome){toast('Informe o nome da obra.','err');return;} const local=$('#obLocal').value.trim();
   const empresaId=$('#obEmpresaId')?$('#obEmpresaId').value:''; const emp=empresaId?state.empresas.find(e=>e.id===empresaId):null; const empresa=emp?emp.razaoSocial:'';
   const ehEstoque=$('#obEhEstoque')?$('#obEhEstoque').checked:false;
-  if(id){ const o=state.obras.find(x=>x.id===id); o.nome=nome; o.local=local; o.empresa=empresa; o.empresaId=empresaId||null; o.ehEstoque=ehEstoque; } else { const nid=uid(); state.obras.push({id:nid,nome,local,empresa,empresaId:empresaId||null,ehEstoque}); if(!state.currentObra)state.currentObra=nid; }
+  const ev=k=>{ const el=$('#obe'+k); return el?el.value.trim():''; };
+  const end={cep:ev('Cep'),logradouro:ev('Log'),numero:ev('Num'),complemento:ev('Compl'),bairro:ev('Bairro'),cidade:ev('Cidade'),uf:ev('Uf').toUpperCase(),referencia:ev('Ref'),responsavel:ev('Resp'),telefone:ev('Tel')};
+  Object.keys(end).forEach(k=>{ if(!end[k])delete end[k]; });
+  if(id){ const o=state.obras.find(x=>x.id===id); o.nome=nome; o.local=local; o.empresa=empresa; o.empresaId=empresaId||null; o.ehEstoque=ehEstoque; if(Object.keys(end).length)o.end=end; else delete o.end; } else { const nid=uid(); const no={id:nid,nome,local,empresa,empresaId:empresaId||null,ehEstoque}; if(Object.keys(end).length)no.end=end; state.obras.push(no); if(!state.currentObra)state.currentObra=nid; }
   save(); closeModal(); renderObras(); toast('Obra salva.','ok'); }
+async function obraBuscaCep(){ const el=$('#obeCep'); if(!el)return; const c=el.value.replace(/\D/g,''); if(c.length!==8)return;
+  try{ const r=await fetch('https://viacep.com.br/ws/'+c+'/json/'); const j=await r.json(); if(j.erro)return;
+    const put=(id,v)=>{ const x=$('#'+id); if(x&&!x.value.trim()&&v)x.value=v; }; put('obeLog',j.logradouro); put('obeBairro',j.bairro); put('obeCidade',j.localidade); put('obeUf',j.uf);
+    el.value=c.slice(0,5)+'-'+c.slice(5); }catch(e){} }
 function delObra(id){ const itens=state.products.filter(p=>saldoContabilOf(id,p.code)>0).length;
   if(itens>0){ toast('A obra tem saldo em estoque. Zere ou transfira antes de excluir.','err'); return; }
   const nomeObra=obraName(id); requireSupervisor(`Excluir obra "${nomeObra}"`,()=>{ state.obras=state.obras.filter(o=>o.id!==id); delete state.estoque[id];
@@ -9957,7 +9986,10 @@ async function scPcAbrir(id){ _scPcDet=id; if(!['pedidos','aprovpc'].includes(_s
       ${p.justificativa?`<p style="font-size:12.5px;margin:0 0 10px"><span class="muted">Justificativa:</span> ${esc(p.justificativa)}</p>`:''}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
         ${inp('empresa_faturada','Faturar para (empresa)','list="scpcEmpL"')}<datalist id="scpcEmpL">${(state.empresas||[]).map(e=>`<option value="${esc(e.razaoSocial)}">`).join('')}</datalist>
-        ${inp('local_entrega','Local de entrega')}${inp('condicao_pagamento','Condição de pagamento *')}${inp('prazo_entrega','Prazo de entrega *')}${inp('frete','Frete (R$)','inputmode="decimal"')}
+        ${(()=>{ const ob=state.obras.find(o=>o.id===p.obra_id), en=obraEndereco(ob), le=String(p.local_entrega||'').trim(), soNome=!le||(ob&&le.toUpperCase()===String(ob.nome||'').toUpperCase())||le.toUpperCase()===String(p.obra_nome||'').toUpperCase();
+          const val=edit&&soNome&&en?en:le;
+          return `<div class="field" style="margin:0"><label>Local de entrega${en?' <span class="muted" style="font-weight:400;text-transform:none">· endereço da obra</span>':''}</label><input id="scpc_local_entrega" value="${esc(val)}" ${edit?'':'disabled'}>
+            ${edit&&en&&val!==en?`<a href="javascript:void(0)" style="font-size:11.5px" onclick="$('#scpc_local_entrega').value=${esc(JSON.stringify(en))}">usar o endereço da obra</a>`:''}${!en?`<div class="muted" style="font-size:11px">Obra sem endereço: cadastre em Obras.</div>`:''}</div>`; })()}${inp('condicao_pagamento','Condição de pagamento *')}${inp('prazo_entrega','Prazo de entrega *')}${inp('frete','Frete (R$)','inputmode="decimal"')}
         <div class="field" style="margin:0;grid-column:1/-1"><label>Observação</label><input id="scpc_observacao" value="${esc(p.observacao||'')}" ${edit?'':'disabled'}></div></div>
       ${edit?`<div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn ghost sm" onclick="scPcSalvar(${id})">Salvar condições</button></div>`:''}
       <div class="tbl-wrap" style="margin-top:12px"><table><thead><tr><th>Item</th><th class="num">Qtd</th>${pos?'<th class="num">Recebido</th>':''}<th class="num">Preço un.</th><th class="num">CBS/IBS</th><th class="num">Total</th></tr></thead><tbody>
@@ -10043,6 +10075,8 @@ async function scPcImprimir(id){ const w=window.open('','_blank'); if(!w){ toast
   const tribTot=linhas.reduce((s,l)=>s+l.trib,0), notaTot=Number(p.valor_itens||0)+(porFora?tribTot:0)+Number(p.frete||0);
   const endForn=[[f.logradouro,f.numero].filter(Boolean).join(', '),f.complemento,f.bairro,[f.cidade,f.uf].filter(Boolean).join('/'),f.cep?'CEP '+f.cep:''].filter(Boolean).join(' · ');
   const compNome=(cot&&cot.comprador_nome)||p.criado_por_nome||'', compTel=(cot&&cot.comprador_telefone)||'';
+  const obEnd=obraEndereco(obra), obRec=obraRecebedor(obra), leTxt=String(p.local_entrega||'').trim(), leExtra=leTxt&&leTxt!==obEnd&&leTxt.toUpperCase()!==String(p.obra_nome||'').toUpperCase()&&leTxt.toUpperCase()!==String(obra&&obra.nome||'').toUpperCase()?leTxt:'';
+  const entregaTxt=obEnd||leTxt||p.obra_nome||'local indicado';
   const empNome=emp?emp.razaoSocial:(p.empresa_faturada||''), empCnpj=emp&&emp.cnpj?emp.cnpj:'', empEnd=emp&&emp.endereco?emp.endereco:'';
   const stTxt=(SC_PC_ST[p.status]||[p.status])[0];
   const envio=['rascunho','reprovado'].includes(p.status)?null:[...(d.eventos||[])].reverse().find(x=>x.tipo==='enviado'), ultApr=apr.length?apr[apr.length-1]:null, aprFinal=valido&&ultApr;
@@ -10100,8 +10134,10 @@ async function scPcImprimir(id){ const w=window.open('','_blank'); if(!w){ toast
         <div class="kv">${[f.contato?'<span>Contato</span> '+e(f.contato):'',p.fornecedor_telefone||f.telefone?'<span>Tel.</span> '+e(p.fornecedor_telefone||f.telefone):'',p.fornecedor_email||f.email?'<span>E-mail</span> '+e(p.fornecedor_email||f.email):''].filter(Boolean).join(' · ')}</div>
         <div class="kv"><span>Regime IBS/CBS</span> ${e(reg?SC_REGIME[reg]||reg:'não informado')}${f.email_nfe?` · <span>E-mail NF-e</span> ${e(f.email_nfe)}`:''}</div></div>
       <div class="box"><div class="h">Faturamento e entrega</div><b>${e(empNome||'—')}</b>${empCnpj?`<div class="kv"><span>CNPJ</span> ${e(empCnpj)}</div>`:''}${empEnd?`<div class="kv">${e(empEnd)}</div>`:''}
-        <div class="kv" style="margin-top:4px"><span>Local de entrega</span> ${e(p.local_entrega||p.obra_nome||'—')}</div>
-        <div class="kv"><span>Obra</span> ${e(p.obra_nome||p.obra_id)}</div></div></div>
+        <div class="kv" style="margin-top:6px"><span>Obra</span> <b>${e(p.obra_nome||p.obra_id)}</b></div>
+        <div class="kv"><span>Endereço de entrega</span> ${obEnd?e(obEnd):leTxt?e(leTxt):'<i>não cadastrado</i>'}</div>
+        ${leExtra&&obEnd?`<div class="kv"><span>Local indicado</span> ${e(leExtra)}</div>`:''}
+        ${obRec?`<div class="kv"><span>Recebimento</span> ${e(obRec)}</div>`:''}</div></div>
 
     <h2>Itens</h2>
     <table><thead><tr><th class="c">#</th><th>Código</th><th>Descrição</th><th>Marca</th><th class="c">Un</th><th class="n">Qtd</th><th class="n">Preço unit.</th><th class="n">CBS</th><th class="n">IBS</th><th class="n">IBS/CBS</th><th class="n">Total</th></tr></thead><tbody>
@@ -10126,7 +10162,7 @@ async function scPcImprimir(id){ const w=window.open('','_blank'); if(!w){ toast
     <ol class="cl">
       <li>Informe o número <b>${scPcNum(id)}</b> na nota fiscal e em todos os documentos de entrega. Notas sem o número do pedido podem ser recusadas.</li>
       <li>Emita a nota fiscal em nome de <b>${e(empNome||'empresa indicada')}</b>${empCnpj?`, CNPJ ${e(empCnpj)}`:''}, com os mesmos itens, quantidades e preços deste pedido, destacando IBS/CBS conforme a legislação e o regime informado.</li>
-      <li>Entregue em <b>${e(p.local_entrega||p.obra_nome||'local indicado')}</b>, dentro do prazo acordado. Qualquer atraso, falta ou substituição de marca deve ser comunicado ao comprador antes da entrega.</li>
+      <li>Entregue na obra <b>${e(p.obra_nome||'')}</b>, em <b>${e(entregaTxt)}</b>${obRec?` (recebimento: ${e(obRec)})`:''}, dentro do prazo acordado. Qualquer atraso, falta ou substituição de marca deve ser comunicado ao comprador antes da entrega.</li>
       <li>Materiais fora da especificação, avariados ou em quantidade diferente da pedida poderão ser recusados no recebimento.</li>
       <li>O pagamento segue a condição acima, contada a partir do recebimento do material com a nota fiscal correta.</li>
       ${p.token&&valido?`<li>Confirme o recebimento deste pedido e a previsão de entrega pelo link: <span style="word-break:break-all">${e(scLinkPedido(p.token))}</span></li>`:''}</ol>
