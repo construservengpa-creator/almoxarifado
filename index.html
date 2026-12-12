@@ -3675,7 +3675,7 @@ function fsEntradaDe(n){ if(n.entrada!=='pendente')return n.entrada; return n.ti
 function fsDias(n){ if(!n.data_emissao)return null; return Math.floor((Date.now()-new Date(n.data_emissao+'T12:00:00').getTime())/864e5); }
 async function fsApi(body){
   const {data,error}=await sb.functions.invoke('fiscal-dfe',{body});
-  if(error){ let msg=error.message||String(error); try{ const j=await error.context.json(); if(j&&j.error)msg=j.error; }catch(e){} throw new Error(msg); }
+  if(error){ let msg=error.message||String(error); if(error.name==='FunctionsFetchError'||/Failed to send a request/i.test(msg))throw new Error('A Edge Function fiscal-dfe não respondeu. Confira no Supabase (projeto Estoque › Edge Functions) se ela está publicada, com "Verify JWT" desligado, e tente de novo.'); try{ const j=await error.context.json(); if(j&&j.error)msg=j.error; }catch(e){} throw new Error(msg); }
   if(data&&data.error)throw new Error(data.error);
   return data; }
 async function fsCheck(){ const r=await sb.rpc('fiscal_painel'); if(r.error){ _fsOk=/fiscal_painel|does not exist|schema cache/i.test(r.error.message||'')?false:true; if(_fsOk)throw r.error; return; } _fsOk=true; _fsPainel=r.data||{}; }
