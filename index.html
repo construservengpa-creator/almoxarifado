@@ -8951,6 +8951,14 @@ function scGeral(s,its){ its=its||[]; const fora=['reprovado','cancelado'], ok=[
   let st='ativa'; if(['cancelada','reprovada'].includes(s.status)||(its.length&&!val.length))st='cancelada';
   else if(['aprovada','aprovada_parcial'].includes(s.status)&&val.length&&at===val.length)st='atendida';
   return {st,at,n:val.length}; }
+/* Pedidos de compra gerados a partir dos itens da SC (via compras_pedido_itens.sc_item_id). */
+function scScPedidos(its){ const m=new Map(); (its||[]).forEach(i=>(i.compras_pedido_itens||[]).forEach(pi=>{ const pc=pi.compras_pedidos||{id:pi.pedido_id}; if(pc.id&&!m.has(pc.id))m.set(pc.id,pc); }));
+  return [...m.values()].sort((a,b)=>a.id-b.id); }
+function scPcIr(id){ _scPcDet=id; scSetAba('pedidos'); }
+function scPcLinks(pcs,compacto){ if(!pcs.length)return '<span class="muted">—</span>'; const ver=scPode('comprador')||scPode('aprov_pc');
+  return pcs.map(pc=>{ const canc=pc.status==='cancelado', st=(SC_PC_ST[pc.status]||[pc.status||''])[0];
+    const nome=ver?`<a href="javascript:void(0)" onclick="event.stopPropagation();scPcIr(${pc.id})" style="font-weight:600${canc?';text-decoration:line-through;color:#999':''}">${scPcNum(pc.id)}</a>`:`<b${canc?' style="text-decoration:line-through;color:#999"':''}>${scPcNum(pc.id)}</b>`;
+    return `<div style="white-space:nowrap">${nome}${st?` <span class="muted" style="font-size:11px">${compacto?'· ':''}${esc(st)}</span>`:''}</div>`; }).join(''); }
 function scGeralPill(s,its,det){ const g=scGeral(s,its);
   return scPill(SC_GERAL,g.st)+(g.st==='ativa'&&g.at?`<div class="muted" style="font-size:11px">${g.at}/${g.n} itens atendidos</div>`:det&&g.st==='atendida'&&g.n?`<div class="muted" style="font-size:11px">${g.n} ${g.n>1?'itens':'item'}</div>`:''); }
 const scPill=(map,s)=>{ const x=map[s]||[s,'']; return `<span class="pill ${x[1]}">${esc(x[0])}</span>`; };
@@ -9018,7 +9026,8 @@ async function scDrawLista(){ const box=$('#scBody'); if(!box)return; _scDet=nul
   $('#topActions').innerHTML=scPode('comprador')?`<button class="btn primary sm" onclick="scNova()">+ Nova solicitação</button>`:'';
   box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
   const f=_scFiltro, grupos={andamento:['rascunho','aguardando_aprovacao','devolvida'],aprovadas:['aprovada','aprovada_parcial'],encerradas:['reprovada','cancelada']};
-  let q=sb.from('compras_solicitacoes').select('*,compras_solicitacao_itens(id,status)').order('id',{ascending:false}).limit(300);
+  if(_sc2Ok===null)await sc2Check();
+  let q=sb.from('compras_solicitacoes').select(_sc2Ok===true?'*,compras_solicitacao_itens(id,status,compras_pedido_itens(pedido_id,compras_pedidos(id,status)))':'*,compras_solicitacao_itens(id,status)').order('id',{ascending:false}).limit(300);
   if(grupos[f.st])q=q.in('status',grupos[f.st]); if(f.obra)q=q.eq('obra_id',f.obra);
   const {data,error}=await q;
   if(_scAba!=='solicitacoes'||_scForm||_scDet||!$('#scBody'))return;
@@ -9030,18 +9039,18 @@ async function scDrawLista(){ const box=$('#scBody'); if(!box)return; _scDet=nul
       <div class="field" style="margin:0"><label>Status</label><select id="scfGe" onchange="_scFiltro.geral=this.value;if(this.value&&_scFiltro.st!=='todas'){_scFiltro.st='todas';scDrawLista();}else scDrawListaLinhas()" style="width:auto">
         ${[['','Todos'],['ativa','Ativas'],['atendida','Atendidas'],['cancelada','Canceladas']].map(([k,t])=>`<option value="${k}"${(f.geral||'')===k?' selected':''}>${t}</option>`).join('')}</select></div>
       <div class="field" style="margin:0"><label>Obra (centro de custo)</label><select id="scfOb" onchange="_scFiltro.obra=this.value;scDrawLista()" style="width:auto;max-width:260px"><option value="">Todas</option>${state.obras.map(o=>`<option value="${esc(o.id)}"${f.obra===o.id?' selected':''}>${esc(o.nome)}</option>`).join('')}</select></div>
-      <div class="field" style="margin:0;flex:1;min-width:180px"><label>Buscar</label><div class="search" style="max-width:none"><span class="si">⌕</span><input id="scfQ" value="${esc(f.q)}" placeholder="Nº, obra, solicitante ou justificativa (use % para busca composta)" autocomplete="off" oninput="_scFiltro.q=this.value;scDrawListaLinhas()"></div></div></div>
-    <div class="tbl-wrap"><table><thead><tr><th>Nº</th><th>Obra</th><th>Solicitante</th><th>Necessidade</th><th>Prioridade</th><th class="num">Itens</th><th class="num">Valor estimado</th><th>Aprovação</th><th>Status</th></tr></thead><tbody id="scListBody"></tbody></table></div>`;
+      <div class="field" style="margin:0;flex:1;min-width:180px"><label>Buscar</label><div class="search" style="max-width:none"><span class="si">⌕</span><input id="scfQ" value="${esc(f.q)}" placeholder="Nº da SC ou do pedido, obra, solicitante ou justificativa (use % para busca composta)" autocomplete="off" oninput="_scFiltro.q=this.value;scDrawListaLinhas()"></div></div></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Nº</th><th>Obra</th><th>Solicitante</th><th>Necessidade</th><th>Prioridade</th><th class="num">Itens</th><th class="num">Valor estimado</th><th>Aprovação</th><th>Status</th><th>Pedido</th></tr></thead><tbody id="scListBody"></tbody></table></div>`;
   scDrawListaLinhas(); }
 function scDrawListaLinhas(){ const tb=$('#scListBody'); if(!tb)return; const q=(_scFiltro.q||'').trim(), m=buscaTexto(q); const hoje=scHoje();
-  const ge=_scFiltro.geral||''; const l=_scLista.filter(s=>(!q||[scNum(s.id),s.obra_nome,s.solicitado_por_nome,s.justificativa].some(m))&&(!ge||scGeral(s,s.compras_solicitacao_itens).st===ge));
+  const ge=_scFiltro.geral||''; const l=_scLista.filter(s=>(!q||[scNum(s.id),s.obra_nome,s.solicitado_por_nome,s.justificativa,...scScPedidos(s.compras_solicitacao_itens).map(pc=>scPcNum(pc.id))].some(m))&&(!ge||scGeral(s,s.compras_solicitacao_itens).st===ge));
   tb.innerHTML=l.map(s=>{ const its=(s.compras_solicitacao_itens||[]); const vivo=['rascunho','aguardando_aprovacao','devolvida'].includes(s.status);
     const atras=vivo&&s.data_necessidade&&s.data_necessidade<hoje;
     return `<tr style="cursor:pointer" onclick="scAbrir(${s.id})"><td class="mono"><b>${scNum(s.id)}</b></td><td>${esc(s.obra_nome||s.obra_id)}</td>
       <td>${esc(s.solicitado_por_nome||'—')}<div class="muted" style="font-size:11px">${scQuando(s.criado_em)}</div></td>
       <td${atras?' style="color:#c0392b;font-weight:600"':''}>${scData(s.data_necessidade)}</td><td>${scPill(SC_PRIOR,s.prioridade)}</td>
-      <td class="num">${its.length}</td><td class="num">${money(s.valor_estimado)}</td><td>${scPill(SC_ST,s.status)}</td><td>${scGeralPill(s,its)}</td></tr>`; }).join('')
-    ||`<tr><td colspan="9" class="empty" style="padding:20px">Nenhuma solicitação ${_scFiltro.st==='andamento'?'em andamento':'encontrada'}.</td></tr>`; }
+      <td class="num">${its.length}</td><td class="num">${money(s.valor_estimado)}</td><td>${scPill(SC_ST,s.status)}</td><td>${scGeralPill(s,its)}</td><td style="font-size:12.5px">${scPcLinks(scScPedidos(its),true)}</td></tr>`; }).join('')
+    ||`<tr><td colspan="10" class="empty" style="padding:20px">Nenhuma solicitação ${_scFiltro.st==='andamento'?'em andamento':'encontrada'}.</td></tr>`; }
 
 /* ---------- Solicitações: detalhe ---------- */
 async function scAbrir(id){ _scDet=id; _scForm=null; if(_scAba!=='solicitacoes'){ scSetAba('solicitacoes'); return; }
@@ -9052,7 +9061,10 @@ async function scAbrir(id){ _scDet=id; _scForm=null; if(_scAba!=='solicitacoes')
     sb.from('compras_eventos').select('*').eq('solicitacao_id',id).order('id',{ascending:false})]);
   if(_scDet!==id||_scAba!=='solicitacoes'||!$('#scBody'))return;
   const s=r1.data; if(r1.error||!s){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">${r1.error?scErr(r1.error):'Solicitação não encontrada.'} <button class="btn ghost sm" onclick="scDrawLista()">Voltar</button></div></div>`; return; }
-  const its=r2.data||[], evs=r3.data||[]; const edita=['rascunho','devolvida'].includes(s.status), cancela=['rascunho','aguardando_aprovacao','devolvida'].includes(s.status);
+  const its=r2.data||[], evs=r3.data||[];
+  if(its.length&&(_sc2Ok===true||await sc2Check().catch(()=>false))){ const r=await sb.from('compras_pedido_itens').select('sc_item_id,pedido_id,quantidade,quantidade_recebida,compras_pedidos(id,status)').in('sc_item_id',its.map(i=>i.id));
+    if(!r.error)its.forEach(i=>i.compras_pedido_itens=(r.data||[]).filter(x=>x.sc_item_id===i.id)); if(_scDet!==id||_scAba!=='solicitacoes'||!$('#scBody'))return; }
+  const pcsSc=scScPedidos(its); const edita=['rascunho','devolvida'].includes(s.status), cancela=['rascunho','aguardando_aprovacao','devolvida'].includes(s.status);
   const decidido=!['rascunho','aguardando_aprovacao'].includes(s.status)||s.decidido_em;
   const saldo=['aprovada','aprovada_parcial'].includes(s.status)?its.filter(i=>['aprovado','em_cotacao'].includes(i.status)):[]; _scSaldoIts=saldo;
   box.innerHTML=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn ghost sm" onclick="scDrawLista()">← Voltar</button>
@@ -9066,15 +9078,17 @@ async function scAbrir(id){ _scDet=id; _scForm=null; if(_scAba!=='solicitacoes')
         <div><div class="muted" style="font-size:11.5px">Necessário em</div>${scData(s.data_necessidade)}</div>
         <div><div class="muted" style="font-size:11.5px">Enviada para aprovação</div>${scQuando(s.enviado_em)}</div>
         <div><div class="muted" style="font-size:11.5px">Valor estimado</div><b>${money(s.valor_estimado)}</b></div></div>
+      ${pcsSc.length?`<div style="margin-top:12px;font-size:13px;display:flex;gap:10px;flex-wrap:wrap;align-items:baseline"><span class="muted">Pedido(s) de compra gerado(s):</span>${scPcLinks(pcsSc,true).replace(/<div style="white-space:nowrap">/g,'<span style="white-space:nowrap;margin-right:10px">').replace(/<\/div>/g,'</span>')}</div>`:''}
       ${s.justificativa?`<p style="margin-top:12px;font-size:13px"><span class="muted">Justificativa:</span> ${esc(s.justificativa)}</p>`:''}
       ${decidido&&s.decidido_por_nome?`<p style="margin-top:8px;font-size:13px;padding:8px 10px;background:#f7f5f0;border-radius:8px"><b>${esc((SC_ST[s.status]||[s.status])[0])}</b> por ${esc(s.decidido_por_nome)} em ${scQuando(s.decidido_em)}${s.motivo_decisao?' — '+esc(s.motivo_decisao):''}</p>`
         :s.status==='cancelada'&&s.motivo_decisao?`<p style="margin-top:8px;font-size:13px"><b>Cancelada:</b> ${esc(s.motivo_decisao)}</p>`:''}</div>
-    <div class="tbl-wrap" style="margin-bottom:18px"><table><thead><tr><th>Produto</th><th class="num">Solicitado</th><th class="num">Aprovado</th><th class="num">Valor unit. est.</th><th class="num">Subtotal</th><th>Origem</th><th>Situação</th><th>Comprador</th></tr></thead><tbody>
+    <div class="tbl-wrap" style="margin-bottom:18px"><table><thead><tr><th>Produto</th><th class="num">Solicitado</th><th class="num">Aprovado</th><th class="num">Valor unit. est.</th><th class="num">Subtotal</th><th>Origem</th><th>Situação</th><th>Pedido</th><th>Comprador</th></tr></thead><tbody>
       ${its.map(i=>{ const qa=i.quantidade_aprovada!=null?Number(i.quantidade_aprovada):null; const base=qa!=null?qa:Number(i.quantidade);
         return `<tr><td>${esc(i.descricao||'')}<div class="muted" style="font-size:11px">${esc(i.code)}${i.grupo?' · '+esc(i.grupo):''}${i.observacao?' · '+esc(i.observacao):''}</div></td>
         <td class="num">${numf(i.quantidade)} ${esc(i.unidade||'')}</td><td class="num">${qa==null?'—':numf(qa)}</td><td class="num">${money(i.valor_unit_estimado)}</td><td class="num">${money(base*Number(i.valor_unit_estimado||0))}</td>
         <td style="font-size:12px">${esc(i.origem_ref||(i.origem_tipo==='reposicao'?'Reposição':'Manual'))}</td>
         <td>${scPill(SC_IT_ST,i.status)}${i.motivo?`<div class="muted" style="font-size:11px">${esc(i.motivo)}</div>`:''}</td>
+        <td style="font-size:12.5px">${scPcLinks(scScPedidos([i]))}${(i.compras_pedido_itens||[]).filter(x=>(x.compras_pedidos||{}).status!=='cancelado'&&Number(x.quantidade_recebida)>0).map(x=>`<div class="muted" style="font-size:11px">recebido ${numf(x.quantidade_recebida)} de ${numf(x.quantidade)}</div>`).join('')}</td>
         <td style="font-size:12.5px">${esc(i.comprador_nome||'—')}</td></tr>`; }).join('')}</tbody></table></div>
     <div class="panel"><h3>Histórico</h3>${evs.length?`<ul style="margin:8px 0 0;padding-left:18px;font-size:13px">${evs.map(e=>`<li style="margin:4px 0">${scQuando(e.criado_em)} · <b>${esc(e.usuario_nome||'')}</b> · ${esc(e.descricao||e.tipo)}</li>`).join('')}</ul>`:'<p class="desc">Sem registros.</p>'}</div>`; }
 function scCancelarModal(id){
