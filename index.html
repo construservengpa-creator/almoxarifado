@@ -9660,10 +9660,10 @@ function scMapaCalc(){ const d=_scCot, c=d.cot, m=scMapa(d), conv=d.convites.fil
   else d.itens.forEach(i=>{ if(_scVenc[i.id]&&fisc(i.id,_scVenc[i.id]))res[i.id]=_scVenc[i.id]; });
   return {d,c,m,conv,fisc,itens,totais,res,aprov:aprov==null?100:Number(aprov),semRegime:conv.filter(v=>!v.regime_tributario)}; }
 function scFornNome(v){ return ((v&&v.compras_fornecedores)||{}).nome||'—'; }
-function scMapaHtml(){ const d=_scCot, c=d.cot; if(!d)return '';
+function scMapaHtml(opt){ opt=opt||{}; const d=_scCot; if(!d)return ''; const c=d.cot;
   const respondidos=d.convites.filter(x=>x.status==='respondido');
   if(!respondidos.length)return `<h3>Mapa comparativo</h3><div class="empty" style="padding:14px">O mapa aparece quando chegar a primeira proposta.</div>`;
-  const X=scMapaCalc(), podeDecidir=['em_cotacao','em_analise'].includes(c.status), crit=c.criterio, nI=d.itens.length;
+  const X=scMapaCalc(), podeDecidir=!opt.leitura&&['em_cotacao','em_analise'].includes(c.status), crit=c.criterio, nI=d.itens.length;
   const qtd=iid=>Number((d.itens.find(i=>i.id===Number(iid))||{}).quantidade||0);
   const ent=Object.entries(X.res);
   const totalVenc=ent.reduce((s,[iid,cid])=>s+X.fisc(Number(iid),cid).liquido*qtd(iid),0);
@@ -9677,16 +9677,16 @@ function scMapaHtml(){ const d=_scCot, c=d.cot; if(!d)return '';
   const reg=v=>v.regime_tributario?SC_REGIME[v.regime_tributario]||v.regime_tributario:'Regime não informado';
   const vazio=crit==='item'?'<td></td><td></td>':'<td></td>';
   const rod=(rot,fn,cls)=>`<tr class="${cls||''}"><td></td><td>${rot}</td><td></td>${X.totais.map(fn).join('')}${vazio}</tr>`;
-  let h=`<h3>Mapa comparativo</h3>
+  let h=`<h3>Mapa comparativo${opt.leitura?` <span class="muted" style="font-size:12.5px;font-weight:400">· ${scCotNum(c.id)}${c.titulo?' · '+esc(c.titulo):''}</span>`:''}</h3>
     <div class="scm-kpis">${kpi('Custo líquido indicado',money(totalVenc+fretesVenc),`itens ${money(totalVenc)} + frete ${money(fretesVenc)}`)}
       ${kpi('Valor na nota (vencedor)',money(notaVenc+fretesVenc),`crédito de IBS/CBS ${money(credVenc)} (${scPct(X.aprov)}% aproveitado)`)}
       ${kpi('Economia × média',money(Math.max(totalMedia-totalVenc,0)),totalMedia?((1-totalVenc/totalMedia)*100).toFixed(1).replace('.',',')+'% abaixo da média das propostas':'—','#1c7a52')}
       ${kpi('Economia × maior preço',money(Math.max(totalMaior-totalVenc,0)))}
       ${kpi('Propostas',X.conv.length,semOferta?`<span style="color:#c0392b">${semOferta} item(ns) sem oferta</span>`:'todos os itens com oferta')}</div>
-    ${X.semRegime.length?`<div class="scm-aviso">${X.semRegime.map(v=>esc(scFornNome(v))).join(', ')} não informou o regime tributário — a proposta entra sem crédito de IBS/CBS (custo = preço). Use “Corrigir proposta” para completar.</div>`:''}
+    ${X.semRegime.length?`<div class="scm-aviso">${X.semRegime.map(v=>esc(scFornNome(v))).join(', ')} não informou o regime tributário — a proposta entra sem crédito de IBS/CBS (custo = preço).${opt.leitura?'':' Use “Corrigir proposta” para completar.'}</div>`:''}
     ${crit==='global'&&!X.totais.some(t=>t.completo)?'<div class="scm-aviso">Critério global: nenhum fornecedor cotou <b>todos</b> os itens. Escolha o vencedor com justificativa.</div>':''}
     <div class="tbl-wrap"><table class="scm-mapa"><thead><tr><th>#</th><th>Insumo</th><th class="num">Qtd.</th>
-      ${X.conv.map(v=>`<th class="forn">${esc(scFornNome(v))}<span class="sub">${esc(reg(v))}</span>${crit==='global'&&podeDecidir?`<label class="radio"><input type="radio" name="scVg" ${_scVencG===v.id?'checked':''} onchange="_scVencG=${v.id};scMapaRedesenhar()"> vencedor</label>`:''}${crit==='global'&&!podeDecidir&&c.vencedor_convite_id===v.id?'<span class="sub">🏆 vencedor</span>':''}</th>`).join('')}
+      ${X.conv.map(v=>`<th class="forn"${opt.destaque===v.id?' style="background:#fff3d6"':''}>${esc(scFornNome(v))}<span class="sub">${esc(reg(v))}</span>${opt.destaque===v.id?'<span class="sub" style="color:#b9770e;font-weight:700">● fornecedor deste pedido</span>':''}${crit==='global'&&podeDecidir?`<label class="radio"><input type="radio" name="scVg" ${_scVencG===v.id?'checked':''} onchange="_scVencG=${v.id};scMapaRedesenhar()"> vencedor</label>`:''}${crit==='global'&&!podeDecidir&&c.vencedor_convite_id===v.id?'<span class="sub">🏆 vencedor</span>':''}</th>`).join('')}
       <th class="num">Média (líquido)</th>${crit==='item'?'<th>Vencedor do item</th>':''}</tr></thead><tbody>
     ${X.itens.map((li,n)=>{ const i=li.i, q=Number(i.quantidade), venc=X.res[i.id];
       return `<tr><td>${n+1}</td><td class="wrap">${esc(i.insumo)}<span class="sub">${esc([i.unidade,i.code,i.obras,i.detalhe].filter(Boolean).join(' · '))}</span></td><td class="num" style="white-space:nowrap">${numf(q)} ${esc(i.unidade||'')}</td>
@@ -9883,6 +9883,7 @@ async function scPcAbrir(id){ _scPcDet=id; if(!['pedidos','aprovpc'].includes(_s
   $('#topActions').innerHTML=''; box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
   let d; try{ d=await scPcCarregar(id); }catch(e){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(e)}</div></div>`; return; }
   if(_scAba!==aba||_scPcDet!==id||!$('#scBody'))return;
+  let dc=null, dcErr=null; if(d.pc.cotacao_id){ try{ dc=await scCotCarregar(d.pc.cotacao_id); }catch(e){ dcErr=e; } if(_scAba!==aba||_scPcDet!==id||!$('#scBody'))return; }
   const p=d.pc, comp=scPode('comprador'), edit=comp&&['rascunho','reprovado'].includes(p.status), pode=scPcPossoDecidir(d);
   const pos=['aprovado','enviado','recebido_parcial','recebido','encerrado'].includes(p.status);
   const niveis=p.status==='em_aprovacao'||pos?p.niveis||[]:scNiveisPara(p.valor_total);
@@ -9920,12 +9921,39 @@ async function scPcAbrir(id){ _scPcDet=id; if(!['pedidos','aprovpc'].includes(_s
         <tr style="font-weight:700"><td colspan="${pos?5:4}" class="num">Total do pedido</td><td class="num">${money(p.valor_total)}</td></tr></tbody></table></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${acoes.join('')}</div></div>
     ${scPcPainelEntrega(d)}
+    ${p.cotacao_id?scPcOrigemHtml(p,dc,dcErr,d.itens):''}
     <div class="panel"><h3>Alçadas de aprovação${p.ciclo>1?` <span class="muted" style="font-size:12px;font-weight:400">· ${p.ciclo}ª rodada</span>`:''}</h3>
       ${!(p.status==='em_aprovacao'||pos)?`<p class="desc">Prévia para ${money(p.valor_total)}: ${niveis.length} alçada(s). Cada alçada decide em sequência; reprovação devolve o pedido para ajuste.</p>`:''}
       ${niveis.length?`<div style="display:flex;gap:8px;flex-wrap:wrap">${cadeia}</div>`:'<div class="empty" style="padding:12px">Nenhuma alçada configurada. Cadastre em Configuração.</div>'}
       ${d.aprov.length?`<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px">Todas as decisões (${d.aprov.length})</summary>${d.aprov.map(a=>`<div style="font-size:12.5px;padding:3px 0">${a.ciclo}ª rodada · ${esc(scAlcNome(a.nivel))} · <b>${a.decisao==='aprovado'?'✔ aprovou':'✕ reprovou'}</b> · ${esc(a.usuario_nome||'')} · <span class="muted">${scQuando(a.criado_em)}</span>${a.motivo?' — '+esc(a.motivo):''}</div>`).join('')}</details>`:''}</div>
     <div class="panel"><h3>Histórico</h3>${d.eventos.map(e=>`<div style="font-size:12.5px;padding:4px 0;border-bottom:1px solid #eee"><span class="muted">${scQuando(e.criado_em)}</span> · <b>${esc(e.usuario_nome||'')}</b> · ${esc(e.descricao||e.tipo)}</div>`).join('')||'<span class="muted">—</span>'}</div>`;
   box.innerHTML=h; }
+/* Pedido vindo de cotação: a proposta do fornecedor e o mapa comparativo, para quem aprova decidir com o quadro todo. */
+function scPcOrigemHtml(p,dc,err,pcItens){
+  if(err||!dc)return `<div class="panel"><h3>Cotação de origem · ${scCotNum(p.cotacao_id)}</h3><div class="empty" style="padding:12px">Não foi possível carregar a cotação${err?': '+esc(scErr(err)):''}.</div></div>`;
+  _scCot=dc; _scVenc={}; _scJust={}; dc.itens.forEach(i=>{ _scVenc[i.id]=i.vencedor_convite_id||null; if(i.justificativa)_scJust[i.id]=i.justificativa; });
+  _scVencG=dc.cot.vencedor_convite_id||null; if(dc.cot.justificativa)_scJust.g=dc.cot.justificativa;
+  const v=dc.convites.find(x=>x.id===p.convite_id), f=(v&&v.compras_fornecedores)||{}, aprov=dc.cot.credito_ibs_cbs_pct;
+  let prop='';
+  if(v){ const noPc=new Set((pcItens||[]).map(i=>i.cotacao_item_id));
+    const linhas=dc.itens.map(i=>{ const r=dc.resp.find(x=>x.convite_id===v.id&&x.item_id===i.id), q=Number(i.quantidade), este=noPc.has(i.id);
+      if(!r||r.valor_unitario==null&&r.disponivel!==false)return `<tr${este?' style="background:#fffaf0"':''}><td class="wrap">${esc(i.insumo)}</td><td class="num">${numf(q)} ${esc(i.unidade||'')}</td><td colspan="5" class="muted">sem resposta</td><td>${este?'✔':''}</td></tr>`;
+      if(r.disponivel===false)return `<tr><td class="wrap">${esc(i.insumo)}</td><td class="num">${numf(q)} ${esc(i.unidade||'')}</td><td colspan="5" class="muted">não fornece${r.observacao?' · '+esc(r.observacao):''}</td><td></td></tr>`;
+      const fx=scFisc(r,v,aprov), parc=r.quantidade_ofertada!=null&&Number(r.quantidade_ofertada)<q;
+      return `<tr${este?' style="background:#fffaf0"':''}><td class="wrap">${esc(i.insumo)}${r.observacao?`<div class="muted" style="font-size:11px">${esc(r.observacao)}</div>`:''}</td>
+        <td class="num" style="white-space:nowrap">${numf(q)} ${esc(i.unidade||'')}${parc?`<div style="color:#b9770e;font-size:11px">oferta ${numf(r.quantidade_ofertada)}</div>`:''}</td>
+        <td>${esc(r.marca||'—')}</td><td class="num">${money(fx.preco)}</td><td class="num" style="font-size:12px">${fx.informado?scPct(fx.cbs)+'% / '+scPct(fx.ibs)+'%':'—'}</td>
+        <td class="num">${money(fx.liquido)}</td><td class="num">${money(fx.liquido*(parc?Number(r.quantidade_ofertada):q))}</td><td style="text-align:center">${este?'✔':''}</td></tr>`; }).join('');
+    const campo=(k,val)=>`<div><span class="muted">${k}</span><br><b>${val}</b></div>`;
+    prop=`<div class="panel"><h3>Proposta do fornecedor · ${esc(f.nome||p.fornecedor_nome||'')}</h3>
+      <p class="desc">Resposta enviada pelo fornecedor na ${scCotNum(p.cotacao_id)}${v.respondido_em?` em ${scQuando(v.respondido_em)}`:''}${v.respondido_via?` (${esc(v.respondido_via==='manual'?'lançada pelo comprador':v.respondido_via)})`:''}${v.editado_em?` · corrigida por ${esc(v.editado_por_nome||'—')} em ${scQuando(v.editado_em)}`:''}. As linhas marcadas (✔) estão neste pedido.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;font-size:13px;margin-bottom:10px">
+        ${campo('Regime tributário',esc(v.regime_tributario?SC_REGIME[v.regime_tributario]||v.regime_tributario:'não informado'))}${campo('Condição de pagamento',esc(v.condicao_pagamento||'—'))}
+        ${campo('Prazo de entrega',esc(v.prazo_entrega||'—'))}${campo('Validade da proposta',scData(v.validade_proposta))}${campo('Frete',money(v.frete_total))}
+        ${v.termo_aceito_em?campo('Termo de responsabilidade',`${esc(v.termo_nome||'—')}${v.termo_cargo?' · '+esc(v.termo_cargo):''}<div class="muted" style="font-size:11px;font-weight:400">aceito em ${scQuando(v.termo_aceito_em)}</div>`):''}</div>
+      ${v.observacao?`<p style="font-size:12.5px;margin:0 0 10px"><span class="muted">Observação do fornecedor:</span> ${esc(v.observacao)}</p>`:''}
+      <div class="tbl-wrap"><table><thead><tr><th>Item</th><th class="num">Qtd</th><th>Marca</th><th class="num">Preço un.</th><th class="num">CBS/IBS</th><th class="num">Líquido un.</th><th class="num">Total líq.</th><th>No pedido</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`; }
+  return prop+`<div class="panel" id="scMapaBox">${scMapaHtml({leitura:true,destaque:p.convite_id})}</div>`; }
 function scPcLerForm(id){ const v=k=>($('#scpc_'+k)||{}).value||''; const fr=scNumIn(v('frete'));
   return {id,empresa_faturada:v('empresa_faturada'),local_entrega:v('local_entrega'),condicao_pagamento:v('condicao_pagamento'),prazo_entrega:v('prazo_entrega'),observacao:v('observacao'),frete:fr==null||isNaN(fr)?0:fr}; }
 async function scPcSalvar(id,quieto){ const {error}=await sb.rpc('compras_pc_salvar',{p:scPcLerForm(id)}); if(error){ toast('Erro: '+scErr(error),'err'); return false; }
