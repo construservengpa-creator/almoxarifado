@@ -9045,7 +9045,9 @@ async function scDrawLista(){ const box=$('#scBody'); if(!box)return; _scDet=nul
   if(_sc2Ok===null)await sc2Check();
   let q=sb.from('compras_solicitacoes').select(_sc2Ok===true?'*,compras_solicitacao_itens(id,status,compras_pedido_itens(pedido_id,compras_pedidos(id,status)))':'*,compras_solicitacao_itens(id,status)').order('id',{ascending:false}).limit(300);
   if(grupos[f.st])q=q.in('status',grupos[f.st]); if(f.obra)q=q.eq('obra_id',f.obra);
-  const {data,error}=await q;
+  let {data,error}=await q;
+  if(error&&_sc2Ok===true){ let q2=sb.from('compras_solicitacoes').select('*,compras_solicitacao_itens(id,status)').order('id',{ascending:false}).limit(300);
+    if(grupos[f.st])q2=q2.in('status',grupos[f.st]); if(f.obra)q2=q2.eq('obra_id',f.obra); ({data,error}=await q2); }
   if(_scAba!=='solicitacoes'||_scForm||_scDet||!$('#scBody'))return;
   if(error){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(error)}</div></div>`; return; }
   _scLista=data||[];
@@ -9905,7 +9907,7 @@ async function scDrawPcs(){ const box=$('#scBody'); if(!box)return; if(!await sc
   if(r.error){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(r.error)}</div></div>`; return; }
   const l=r.data||[];
   box.innerHTML=sc3Aviso()+`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
-      <div class="field" style="margin:0"><label>Situação</label><select onchange="_scPcFiltro=this.value;scDrawPcs()" style="width:auto">${[['andamento','Em aprovação'],['areceber','Aprovados · a receber'],['concluidos','Recebidos e encerrados'],['cancelados','Cancelados'],['todos','Todos']].map(([k,t])=>`<option value="${k}"${_scPcFiltro===k?' selected':''}>${t}</option>`).join('')}</select></div>
+      <div class="field" style="margin:0"><label>Situação</label><select onchange="_scPcFiltro=this.value;scDrawPcs()" style="width:auto">${[['andamento','Pendentes e em aprovação'],['areceber','Aprovados · a receber'],['concluidos','Recebidos e encerrados'],['cancelados','Cancelados'],['todos','Todos']].map(([k,t])=>`<option value="${k}"${_scPcFiltro===k?' selected':''}>${t}</option>`).join('')}</select></div>
       <div class="muted" style="font-size:12px;padding-bottom:8px">Pedidos nascem de uma cotação concluída ("Gerar pedidos") ou da compra direta na mesa.</div></div>
     <div class="tbl-wrap"><table><thead><tr><th>Nº</th><th>Fornecedor</th><th>Obra</th><th>Origem</th><th class="num">Valor</th><th>Situação</th></tr></thead><tbody>
     ${l.map(p=>`<tr style="cursor:pointer" onclick="scPcAbrir(${p.id})"><td class="mono"><b>${scPcNum(p.id)}</b><div class="muted" style="font-size:11px">${scQuando(p.criado_em)}</div></td><td>${esc(p.fornecedor_nome||'—')}</td>
@@ -10022,31 +10024,116 @@ function scPcCancelar(id){ modal(`<h3>Cancelar ${scPcNum(id)}</h3><p class="mp">
 async function scPcImprimir(id){ const w=window.open('','_blank'); if(!w){ toast('Permita pop-ups para imprimir o pedido.','err'); return; }
   w.document.write('<p style="font-family:Arial;padding:30px">Gerando pedido...</p>');
   let d; try{ d=await scPcCarregar(id); }catch(e){ w.close(); toast('Erro: '+scErr(e),'err'); return; }
-  const p=d.pc, obra=state.obras.find(o=>o.id===p.obra_id), emp=(state.empresas||[]).find(e=>e.razaoSocial===p.empresa_faturada)||(obra&&(state.empresas||[]).find(e=>e.id===obra.empresaId))||null;
-  const valido=['aprovado','enviado','recebido_parcial','recebido','encerrado'].includes(p.status), apr=d.aprov.filter(a=>a.ciclo===p.ciclo&&a.decisao==='aprovado');
-  const e=s=>esc(s==null?'':s);
-  w.document.open(); w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${scPcNum(id)} · ${e(p.fornecedor_nome)}</title><style>
-    body{font:12px/1.4 Arial,sans-serif;color:#111;margin:24px}h1{font-size:18px;margin:0}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid #bbb;padding:5px 6px;text-align:left;vertical-align:top}th{background:#f2f2f2}
-    .num{text-align:right;white-space:nowrap}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.box{border:1px solid #bbb;padding:8px;border-radius:4px}.lbl{color:#666;font-size:10.5px;text-transform:uppercase}
-    .marca{position:fixed;top:40%;left:0;right:0;text-align:center;font-size:60px;color:rgba(200,0,0,.13);transform:rotate(-20deg);font-weight:700;pointer-events:none}
-    @media print{body{margin:10mm}button{display:none}}</style></head><body>${valido?'':'<div class="marca">NÃO APROVADO</div>'}
-    <div style="display:flex;justify-content:space-between;gap:20px;align-items:flex-start"><div><h1>Pedido de compra ${scPcNum(id)}</h1><div>${valido?'Aprovado em '+new Date(p.aprovado_em).toLocaleString('pt-BR'):'Situação: '+e((SC_PC_ST[p.status]||[p.status])[0])}</div></div>
-      <div style="text-align:right"><b>${e(emp?emp.razaoSocial:p.empresa_faturada||'')}</b>${emp&&emp.cnpj?'<br>CNPJ '+e(emp.cnpj):''}${emp&&emp.endereco?'<br>'+e(emp.endereco):''}</div></div>
-    <div class="grid"><div class="box"><div class="lbl">Fornecedor</div><b>${e(p.fornecedor_nome)}</b>${p.fornecedor_cnpj?'<br>CNPJ '+e(p.fornecedor_cnpj):''}${p.fornecedor_telefone?'<br>Tel. '+e(p.fornecedor_telefone):''}${p.fornecedor_email?'<br>'+e(p.fornecedor_email):''}</div>
-      <div class="box"><div class="lbl">Entrega</div><b>${e(p.obra_nome||p.obra_id)}</b>${p.local_entrega?'<br>'+e(p.local_entrega):''}<br>Prazo: ${e(p.prazo_entrega||'—')}</div></div>
-    <table><thead><tr><th>#</th><th>Item</th><th>Marca</th><th class="num">Qtd</th><th>Un</th><th class="num">Preço un.</th><th class="num">CBS/IBS</th><th class="num">Total</th></tr></thead><tbody>
-      ${d.itens.map((i,k)=>`<tr><td>${k+1}</td><td>${e(i.descricao||i.code)}<br><small>${e(i.code||'')}</small></td><td>${e(i.marca||'')}</td><td class="num">${numf(i.quantidade)}</td><td>${e(i.unidade||'')}</td><td class="num">${money(i.valor_unitario)}</td><td class="num">${i.aliq_cbs!=null||i.aliq_ibs!=null?numf(i.aliq_cbs)+'% / '+numf(i.aliq_ibs)+'%':'—'}</td><td class="num">${money(i.valor_total)}</td></tr>`).join('')}
-      <tr><td colspan="7" class="num">Itens</td><td class="num">${money(p.valor_itens)}</td></tr><tr><td colspan="7" class="num">Frete</td><td class="num">${money(p.frete)}</td></tr><tr><td colspan="7" class="num"><b>Total</b></td><td class="num"><b>${money(p.valor_total)}</b></td></tr></tbody></table>
-    <div class="grid"><div class="box"><div class="lbl">Condições</div>Pagamento: ${e(p.condicao_pagamento||'—')}<br>Entrega: ${e(p.prazo_entrega||'—')}${p.validade_proposta?'<br>Proposta válida até '+scData(p.validade_proposta):''}${p.cotacao_id?'<br>Cotação '+scCotNum(p.cotacao_id):''}${p.observacao?'<br>Obs.: '+e(p.observacao):''}</div>
-      <div class="box"><div class="lbl">Aprovações</div>${apr.map(a=>`${e(scAlcNome(a.nivel))}: <b>${e(a.usuario_nome)}</b> em ${new Date(a.criado_em).toLocaleString('pt-BR')}`).join('<br>')||'—'}</div></div>
-    <p style="font-size:10.5px;color:#666;margin-top:14px">Favor mencionar o número ${scPcNum(id)} na nota fiscal. Emitido por ${e(p.criado_por_nome||'')} em ${new Date().toLocaleString('pt-BR')}.</p>
-    <button onclick="print()" style="padding:8px 14px">Imprimir / salvar PDF</button></body></html>`); w.document.close(); }
+  const p=d.pc;
+  // dados complementares: ficha do fornecedor, cotação de origem e solicitações de origem dos itens
+  const scIds=[...new Set(d.itens.map(i=>i.sc_item_id).filter(Boolean))];
+  const [rf,rc,rs]=await Promise.all([p.fornecedor_id?sb.from('compras_fornecedores').select('*').eq('id',p.fornecedor_id).maybeSingle():{data:null},
+    p.cotacao_id?sb.from('compras_cotacoes').select('id,titulo,comprador_nome,comprador_telefone,empresa_solicitante').eq('id',p.cotacao_id).maybeSingle():{data:null},
+    scIds.length?sb.from('compras_solicitacao_itens').select('id,solicitacao_id').in('id',scIds):{data:[]}]);
+  const f=(rf&&rf.data)||{}, cot=(rc&&rc.data)||null, scDe={}; ((rs&&rs.data)||[]).forEach(x=>scDe[x.id]=x.solicitacao_id);
+  const scs=[...new Set(Object.values(scDe))].sort((x,y)=>x-y);
+  const obra=state.obras.find(o=>o.id===p.obra_id), emp=(state.empresas||[]).find(e=>e.razaoSocial===p.empresa_faturada)||(obra&&(state.empresas||[]).find(e=>e.id===obra.empresaId))||null;
+  const valido=['aprovado','enviado','recebido_parcial','recebido','encerrado'].includes(p.status), canc=p.status==='cancelado';
+  const apr=(valido||p.status==='em_aprovacao')?d.aprov.filter(a=>a.ciclo===p.ciclo&&a.decisao==='aprovado').sort((x,y)=>x.id-y.id):[];
+  const e=s=>esc(s==null?'':s), dt=v=>v?new Date(v).toLocaleDateString('pt-BR'):'—', dh=v=>v?new Date(v).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'—';
+  const pct=v=>v==null||v===''?'—':numf(v)+'%', mn=v=>money(v||0);
+  const reg=p.regime_tributario||f.regime_ibs_cbs||null, porFora=reg==='regular'||reg==='simples_por_fora';
+  const linhas=d.itens.map((i,k)=>{ const t=(Number(i.aliq_cbs)||0)+(Number(i.aliq_ibs)||0), trib=Number(i.valor_total||0)*t/100;
+    return {i,k,t,trib}; });
+  const tribTot=linhas.reduce((s,l)=>s+l.trib,0), notaTot=Number(p.valor_itens||0)+(porFora?tribTot:0)+Number(p.frete||0);
+  const endForn=[[f.logradouro,f.numero].filter(Boolean).join(', '),f.complemento,f.bairro,[f.cidade,f.uf].filter(Boolean).join('/'),f.cep?'CEP '+f.cep:''].filter(Boolean).join(' · ');
+  const compNome=(cot&&cot.comprador_nome)||p.criado_por_nome||'', compTel=(cot&&cot.comprador_telefone)||'';
+  const empNome=emp?emp.razaoSocial:(p.empresa_faturada||''), empCnpj=emp&&emp.cnpj?emp.cnpj:'', empEnd=emp&&emp.endereco?emp.endereco:'';
+  const stTxt=(SC_PC_ST[p.status]||[p.status])[0];
+  const css=`*{box-sizing:border-box}body{font:11px/1.45 Arial,Helvetica,sans-serif;color:#1a1a1a;margin:0;padding:22px 26px 60px}
+    .top{display:flex;justify-content:space-between;align-items:stretch;gap:18px;border-bottom:3px solid #1f2a37;padding-bottom:10px}
+    .emp h1{font-size:15px;margin:0 0 2px;text-transform:uppercase;letter-spacing:.3px}.emp div{color:#444}
+    .doc{min-width:210px;border:2px solid #1f2a37;border-radius:6px;text-align:center;padding:8px 12px;display:flex;flex-direction:column;justify-content:center}
+    .doc .t{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#555}.doc .n{font-size:22px;font-weight:700;letter-spacing:.5px;margin:2px 0}
+    .doc .s{font-size:10.5px}.st{display:inline-block;padding:1px 8px;border-radius:10px;font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:.4px;background:#e8f5e9;color:#1b5e20}
+    .st.no{background:#fff3e0;color:#8a4b00}.st.x{background:#fdecea;color:#a61b1b}
+    h2{font-size:10.5px;text-transform:uppercase;letter-spacing:1px;color:#1f2a37;margin:14px 0 6px;padding-bottom:3px;border-bottom:1px solid #c9ced6}
+    .g{display:grid;gap:8px}.g2{grid-template-columns:1fr 1fr}.g4{grid-template-columns:repeat(4,1fr)}
+    .box{border:1px solid #c9ced6;border-radius:5px;padding:7px 9px}.box .h{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:#6b7280;margin-bottom:3px;font-weight:700}
+    .box b{font-size:11.5px}.kv{font-size:10.5px;color:#333}.kv span{color:#6b7280}
+    .f{font-size:9px;text-transform:uppercase;letter-spacing:.6px;color:#6b7280}.v{font-weight:700;font-size:11px}
+    table{width:100%;border-collapse:collapse}th{background:#1f2a37;color:#fff;font-size:9px;text-transform:uppercase;letter-spacing:.5px;padding:5px 5px;text-align:left}
+    td{border-bottom:1px solid #e1e4e8;padding:5px;vertical-align:top}tbody tr:nth-child(even) td{background:#f7f8fa}.n{text-align:right;white-space:nowrap}.c{text-align:center}
+    td small{color:#6b7280}.tot{width:330px;margin-left:auto;margin-top:6px}.tot td{border:0;padding:3px 6px}.tot tr.big td{border-top:2px solid #1f2a37;font-size:13px;font-weight:700;padding-top:6px}
+    .tot tr.sub td{color:#555}.obs{font-size:10px;color:#444}
+    ol.cl{margin:0;padding-left:16px;font-size:9.8px;color:#333}ol.cl li{margin:1.5px 0}
+    .ass{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;margin-top:34px}.ass div{border-top:1px solid #333;padding-top:4px;text-align:center;font-size:10px}.ass small{display:block;color:#666}
+    .rod{position:fixed;left:26px;right:26px;bottom:14px;border-top:1px solid #c9ced6;padding-top:4px;display:flex;justify-content:space-between;font-size:9px;color:#6b7280}
+    .marca{position:fixed;top:38%;left:0;right:0;text-align:center;font-size:64px;color:rgba(190,0,0,.12);transform:rotate(-22deg);font-weight:700;pointer-events:none;letter-spacing:4px}
+    .acoes{display:flex;justify-content:flex-end;margin:-8px 0 10px}.acoes button{padding:8px 14px;font-weight:700;cursor:pointer}
+    @page{size:A4;margin:10mm 9mm 14mm}@media print{body{padding:0 0 30px}.acoes{display:none}.rod{left:0;right:0;bottom:0}tr,.box{page-break-inside:avoid}thead{display:table-header-group}}`;
+  const html=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${scPcNum(id)} · ${e(p.fornecedor_nome)}</title><style>${css}</style></head><body>
+    ${canc?'<div class="marca">CANCELADO</div>':valido?'':'<div class="marca">NÃO APROVADO</div>'}
+    <div class="acoes"><button onclick="print()">🖨 Imprimir / salvar PDF</button></div>
+    <div class="top"><div class="emp"><h1>${e(empNome||'—')}</h1>${empCnpj?`<div>CNPJ ${e(empCnpj)}</div>`:''}${empEnd?`<div>${e(empEnd)}</div>`:''}
+        <div style="margin-top:4px">Comprador: <b>${e(compNome||'—')}</b>${compTel?' · '+e(compTel):''}</div></div>
+      <div class="doc"><div class="t">Pedido de compra</div><div class="n">${scPcNum(id)}</div>
+        <div class="s">Emissão ${dt(p.criado_em)}</div><div style="margin-top:4px"><span class="st ${canc?'x':valido?'':'no'}">${e(stTxt)}</span></div></div></div>
+
+    <div class="g g4" style="margin-top:10px">
+      <div><div class="f">Obra / centro de custo</div><div class="v">${e(p.obra_nome||p.obra_id)}</div></div>
+      <div><div class="f">Origem</div><div class="v">${p.cotacao_id?'Cotação '+scCotNum(p.cotacao_id):'Compra direta'}</div>${scs.length?`<div class="kv">${scs.map(scNum).join(', ')}</div>`:''}</div>
+      <div><div class="f">Aprovado em</div><div class="v">${valido&&p.aprovado_em?dh(p.aprovado_em):'—'}</div></div>
+      <div><div class="f">Previsão de entrega</div><div class="v">${p.previsao_entrega?dt(p.previsao_entrega+'T12:00'):e(p.prazo_entrega||'—')}</div>${p.confirmado_em?`<div class="kv">confirmada por ${e(p.confirmado_nome||'')}</div>`:''}</div></div>
+
+    <h2>Partes</h2>
+    <div class="g g2">
+      <div class="box"><div class="h">Fornecedor</div><b>${e(f.nome||p.fornecedor_nome||'—')}</b>${f.nome_fantasia&&f.nome_fantasia!==f.nome?`<div class="kv">${e(f.nome_fantasia)}</div>`:''}
+        <div class="kv">${p.fornecedor_cnpj||f.cnpj?`<span>CNPJ/CPF</span> ${e(p.fornecedor_cnpj||f.cnpj)}`:''}${f.inscricao_estadual?` · <span>IE</span> ${e(f.inscricao_estadual)}`:''}</div>
+        ${endForn?`<div class="kv">${e(endForn)}</div>`:''}
+        <div class="kv">${[f.contato?'<span>Contato</span> '+e(f.contato):'',p.fornecedor_telefone||f.telefone?'<span>Tel.</span> '+e(p.fornecedor_telefone||f.telefone):'',p.fornecedor_email||f.email?'<span>E-mail</span> '+e(p.fornecedor_email||f.email):''].filter(Boolean).join(' · ')}</div>
+        <div class="kv"><span>Regime IBS/CBS</span> ${e(reg?SC_REGIME[reg]||reg:'não informado')}${f.email_nfe?` · <span>E-mail NF-e</span> ${e(f.email_nfe)}`:''}</div></div>
+      <div class="box"><div class="h">Faturamento e entrega</div><b>${e(empNome||'—')}</b>${empCnpj?`<div class="kv"><span>CNPJ</span> ${e(empCnpj)}</div>`:''}${empEnd?`<div class="kv">${e(empEnd)}</div>`:''}
+        <div class="kv" style="margin-top:4px"><span>Local de entrega</span> ${e(p.local_entrega||p.obra_nome||'—')}</div>
+        <div class="kv"><span>Obra</span> ${e(p.obra_nome||p.obra_id)}</div></div></div>
+
+    <h2>Itens</h2>
+    <table><thead><tr><th class="c">#</th><th>Código</th><th>Descrição</th><th>Marca</th><th class="c">Un</th><th class="n">Qtd</th><th class="n">Preço unit.</th><th class="n">CBS</th><th class="n">IBS</th><th class="n">IBS/CBS</th><th class="n">Total</th></tr></thead><tbody>
+      ${linhas.map(({i,k,trib})=>`<tr><td class="c">${k+1}</td><td style="white-space:nowrap">${e(i.code||'')}</td><td>${e(i.descricao||i.code)}${scDe[i.sc_item_id]?`<br><small>${scNum(scDe[i.sc_item_id])}</small>`:''}</td><td>${e(i.marca||'—')}</td><td class="c">${e(i.unidade||'')}</td>
+        <td class="n">${numf(i.quantidade)}</td><td class="n">${mn(i.valor_unitario)}</td><td class="n">${pct(i.aliq_cbs)}</td><td class="n">${pct(i.aliq_ibs)}</td><td class="n">${i.aliq_cbs!=null||i.aliq_ibs!=null?mn(trib):'—'}</td><td class="n"><b>${mn(i.valor_total)}</b></td></tr>`).join('')}</tbody></table>
+    <table class="tot"><tbody>
+      <tr><td>Subtotal dos itens (${d.itens.length})</td><td class="n">${mn(p.valor_itens)}</td></tr>
+      <tr class="sub"><td>IBS/CBS ${porFora?'destacado (por fora)':reg==='simples'?'incluso no preço (Simples)':'(regime não informado)'}</td><td class="n">${porFora?'+ ':''}${mn(tribTot)}</td></tr>
+      <tr><td>Frete</td><td class="n">${mn(p.frete)}</td></tr>
+      <tr class="big"><td>Total do pedido${porFora?' (sem IBS/CBS)':''}</td><td class="n">${mn(p.valor_total)}</td></tr>
+      ${porFora&&tribTot?`<tr class="sub"><td>Total estimado da nota fiscal (com IBS/CBS)</td><td class="n">${mn(notaTot)}</td></tr>`:''}</tbody></table>
+
+    <h2>Condições comerciais</h2>
+    <div class="g g4">
+      <div class="box"><div class="h">Pagamento</div><b>${e(p.condicao_pagamento||'—')}</b></div>
+      <div class="box"><div class="h">Prazo de entrega</div><b>${e(p.prazo_entrega||'—')}</b></div>
+      <div class="box"><div class="h">Frete</div><b>${Number(p.frete)?mn(p.frete):'Incluso / CIF'}</b></div>
+      <div class="box"><div class="h">Validade da proposta</div><b>${p.validade_proposta?dt(p.validade_proposta+'T12:00'):'—'}</b></div></div>
+    ${p.observacao||p.justificativa?`<div class="box obs" style="margin-top:8px">${p.observacao?`<div><b>Observações:</b> ${e(p.observacao)}</div>`:''}${p.justificativa?`<div><b>Justificativa:</b> ${e(p.justificativa)}</div>`:''}</div>`:''}
+
+    <h2>Instruções ao fornecedor</h2>
+    <ol class="cl">
+      <li>Informe o número <b>${scPcNum(id)}</b> na nota fiscal e em todos os documentos de entrega. Notas sem o número do pedido podem ser recusadas.</li>
+      <li>Emita a nota fiscal em nome de <b>${e(empNome||'empresa indicada')}</b>${empCnpj?`, CNPJ ${e(empCnpj)}`:''}, com os mesmos itens, quantidades e preços deste pedido, destacando IBS/CBS conforme a legislação e o regime informado.</li>
+      <li>Entregue em <b>${e(p.local_entrega||p.obra_nome||'local indicado')}</b>, dentro do prazo acordado. Qualquer atraso, falta ou substituição de marca deve ser comunicado ao comprador antes da entrega.</li>
+      <li>Materiais fora da especificação, avariados ou em quantidade diferente da pedida poderão ser recusados no recebimento.</li>
+      <li>O pagamento segue a condição acima, contada a partir do recebimento do material com a nota fiscal correta.</li>
+      ${p.token&&valido?`<li>Confirme o recebimento deste pedido e a previsão de entrega pelo link: <span style="word-break:break-all">${e(scLinkPedido(p.token))}</span></li>`:''}</ol>
+
+    <h2>Aprovações</h2>
+    ${apr.length?`<table><thead><tr><th>Alçada</th><th>Aprovador</th><th>Data</th><th>Observação</th></tr></thead><tbody>${apr.map(a=>`<tr><td>${e(scAlcNome(a.nivel))}</td><td>${e(a.usuario_nome||'')}</td><td style="white-space:nowrap">${dh(a.criado_em)}</td><td>${e(a.motivo||'')}</td></tr>`).join('')}</tbody></table>`:`<div class="obs">${p.status==='em_aprovacao'?'Em aprovação.':'Sem aprovações registradas.'}</div>`}
+
+    <div class="ass"><div>${e(compNome||'Comprador')}<small>Comprador</small></div><div>${e(apr.length?apr[apr.length-1].usuario_nome:'')}<small>Aprovação</small></div><div>&nbsp;<small>Aceite do fornecedor (nome, data e assinatura)</small></div></div>
+    <div class="rod"><span>${scPcNum(id)} · ${e(p.fornecedor_nome||'')} · ${e(empNome)}</span><span>Emitido em ${dh(new Date())}${p.criado_por_nome?' · gerado por '+e(p.criado_por_nome):''}</span></div>
+    </body></html>`;
+  w.document.open(); w.document.write(html); w.document.close(); }
 
 /* ======================= APROVAÇÃO DE PEDIDOS ======================= */
 async function scDrawAprovPc(){ const box=$('#scBody'); if(!box)return; if(!await sc2Pronto(box))return;
   if(_scPcDet)return scPcAbrir(_scPcDet);
   box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
-  const [r]=await Promise.all([sb.from('compras_pedidos').select('*').eq('status','em_aprovacao').order('enviado_em'),scLoadAlc().catch(()=>null)]);
+  const [r,rp]=await Promise.all([sb.from('compras_pedidos').select('*').eq('status','em_aprovacao').order('enviado_em'),
+    scPode('comprador')?sb.from('compras_pedidos').select('*').in('status',['rascunho','reprovado']).order('id'):{data:[]},scLoadAlc().catch(()=>null)]);
   const ids=(r.data||[]).map(p=>p.id), ap=ids.length?await sb.from('compras_pedido_aprovacoes').select('pedido_id,ciclo,nivel,usuario_id').in('pedido_id',ids):{data:[]};
   if(_scAba!=='aprovpc'||_scPcDet||!$('#scBody'))return;
   if(r.error){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(r.error)}</div></div>`; return; }
@@ -10060,7 +10147,11 @@ async function scDrawAprovPc(){ const box=$('#scBody'); if(!box)return; if(!awai
   const cab='<thead><tr><th>Pedido</th><th>Fornecedor</th><th>Obra</th><th class="num">Valor</th><th>Alçada atual</th><th></th></tr></thead>';
   box.innerHTML=`<div class="panel"><h3>Aguardando a sua aprovação (${meus.length})</h3><p class="desc">Pedidos na alçada em que você é aprovador. Abra o pedido para ver itens, condições e a cotação de origem.</p>
       <div class="tbl-wrap"><table>${cab}<tbody>${meus.map(p=>linha(p,true)).join('')||'<tr><td colspan="6" class="empty" style="padding:16px">Nada aguardando você.</td></tr>'}</tbody></table></div></div>
-    <div class="panel"><h3>Em aprovação com outras alçadas (${outros.length})</h3><div class="tbl-wrap"><table>${cab}<tbody>${outros.map(p=>linha(p,false)).join('')||'<tr><td colspan="6" class="empty" style="padding:16px">Nenhum.</td></tr>'}</tbody></table></div></div>`; }
+    <div class="panel"><h3>Em aprovação com outras alçadas (${outros.length})</h3><div class="tbl-wrap"><table>${cab}<tbody>${outros.map(p=>linha(p,false)).join('')||'<tr><td colspan="6" class="empty" style="padding:16px">Nenhum.</td></tr>'}</tbody></table></div></div>`
+    +(scPode('comprador')?`<div class="panel"><h3>Pendentes de envio para aprovação (${((rp&&rp.data)||[]).length})</h3><p class="desc">Pedidos gerados (rascunho) ou reprovados que ainda não foram enviados às alçadas. Abra, confira condição de pagamento e prazo de entrega e clique em <b>Enviar para aprovação</b>.</p>
+      <div class="tbl-wrap"><table><thead><tr><th>Pedido</th><th>Fornecedor</th><th>Obra</th><th class="num">Valor</th><th>Situação</th><th></th></tr></thead><tbody>${((rp&&rp.data)||[]).map(p=>`<tr><td class="mono"><a href="javascript:void(0)" onclick="scPcAbrir(${p.id})"><b>${scPcNum(p.id)}</b></a><div class="muted" style="font-size:11px">gerado ${scQuando(p.criado_em)}</div></td>
+        <td>${esc(p.fornecedor_nome||'')}<div class="muted" style="font-size:11px">${p.cotacao_id?scCotNum(p.cotacao_id):'Compra direta'}</div></td><td style="font-size:12.5px">${esc(p.obra_nome||p.obra_id)}</td><td class="num"><b>${money(p.valor_total)}</b></td>
+        <td>${scPill(SC_PC_ST,p.status)}${p.status==='reprovado'&&p.motivo?`<div class="muted" style="font-size:11px">${esc(p.motivo)}</div>`:''}</td><td><button class="btn primary sm" onclick="scPcAbrir(${p.id})">Abrir e enviar</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty" style="padding:16px">Nenhum pedido pendente de envio.</td></tr>'}</tbody></table></div></div>`:''); }
 
 /* ======================= CONFIGURAÇÃO: ALÇADAS ======================= */
 async function scDrawAlcadas(){ const el=$('#scAlcBox'); if(!el)return;
