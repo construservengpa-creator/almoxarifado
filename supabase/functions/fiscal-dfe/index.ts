@@ -10,6 +10,12 @@
 //                                                  desconhecimento (210220), operação não realizada (210240)
 //   { acao: "baixar_xml", id }                   — leitor: pede o XML completo da NF-e pela chave (consChNFe)
 //   { acao: "agendado" }                         — pg_cron, com o cabeçalho x-fiscal-agendamento (segredo no Vault)
+//   CBS (API de Apuração Assistida da Receita — cbs.ts; SQL: scripts/fiscal_fase2.sql):
+//   { acao: "cbs_salvar_credencial", cnpjBase, clientId, clientSecret, ambiente }  — administrador (testa o token)
+//   { acao: "cbs_remover_credencial", cnpjBase }                                   — administrador
+//   { acao: "cbs_solicitar", cnpjBase, api: "creditos" | "debitos" | "ambas" }     — gestor fiscal (até 4/dia por API)
+//   { acao: "cbs_atualizar" }                    — gestor fiscal: confere as solicitações em andamento e importa as prontas
+//   POST ?cbs_webhook=1 { tiqueteSolicitacao }   — aviso da Receita (sem autenticação): só dispara a conferência pela API
 //
 // SQL: scripts/fiscal_fase1.sql (tabelas fiscal_*, consolidação em fiscal_notas por gatilho).
 // Publicar no projeto do Estoque com verify_jwt = false (o agendamento não tem login; o token é conferido aqui):
@@ -21,6 +27,7 @@ import { abrirPfx, type Credencial } from "./certificado.ts";
 import { consultarAdn, consultarChaveNFe, consultarSefaz, encerrarConexoes, enviarEventoNFe, inicioAdn, iniciarExecucao, type Lote } from "./distribuicao.ts";
 import { type Documento, interpretarCTe, interpretarNFe, interpretarNFSe } from "./leitura.ts";
 import { EVENTOS, lerRetornoEvento, montarEvento } from "./manifestacao.ts";
+import { type AmbienteCbs, type CredCbs, ErroCbs, abrirSolicitacao, baixarRetorno, situacaoSolicitacao, tokenCbs } from "./cbs.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -48,8 +55,26 @@ class ErroUsuario extends Error {}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  // a Receita confere com HEAD se o endereço do aviso (webhook) responde antes de aceitar a solicitação
+  if (req.method === "HEAD") return new Response(null, { status: 200 });
   if (req.method !== "POST") return json({ error: "Use POST." }, 405);
   const admin = createClient(SUPABASE_URL, SERVICE, { auth: { persistSession: false } });
+
+  // ---------------------------------------------------------------- aviso da Receita (webhook da API da CBS)
+  if (new URL(req.url).searchParams.get("cbs_webhook")) {
+    try {
+      // deno-lint-ignore no-explicit-any
+      const aviso: any = await req.json().catch(() => ({}));
+      const tiq = String(aviso?.tiqueteSolicitacao ?? "");
+      if (tiq) {
+        const { data: s } = await admin.from("fiscal_cbs_solicitacoes").select("*").eq("tiquete", tiq).maybeSingle();
+        if (s) await processarSolicitacao(admin, s);
+      } else {
+        await processarPendentes(admin); // aviso de erro vem sem o tíquete: confere as que estão em andamento
+      }
+    } catch (e) { console.error("cbs webhook", e); }
+    return json({ ok: true });
+  }
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "JSON inválido." }, 400); }
@@ -62,9 +87,10 @@ Deno.serve(async (req) => {
       const segredo = req.headers.get("x-fiscal-agendamento") ?? "";
       const { data: ok } = await admin.rpc("fiscal_confere_agendamento", { p_segredo: segredo });
       if (!ok) return json({ error: "Não autorizado." }, 401);
+      const cbs = await processarPendentes(admin).catch((e) => { console.error("cbs agendado", e); return null; });
       const { data: cfg } = await admin.from("fiscal_config").select("busca_automatica").eq("id", true).single();
-      if (!cfg?.busca_automatica) return json({ ok: true, mensagem: "Busca automática desligada." });
-      return json({ consultas: await buscarTudo(admin, null) });
+      if (!cfg?.busca_automatica) return json({ ok: true, mensagem: "Busca automática desligada.", cbs });
+      return json({ consultas: await buscarTudo(admin, null), cbs });
     }
 
     // ---------------------------------------------------------------- usuário logado
@@ -79,6 +105,29 @@ Deno.serve(async (req) => {
       auth: { persistSession: false },
       global: { headers: { Authorization: `Bearer ${token}` } },
     });
+
+    if (acao === "cbs_salvar_credencial" || acao === "cbs_remover_credencial") {
+      if (perfil.papel !== "admin") return json({ error: "Apenas administradores gerenciam a credencial da Receita." }, 403);
+      const cnpjBase = String(body.cnpjBase ?? "").replace(/\D/g, "").slice(0, 8);
+      if (!/^\d{8}$/.test(cnpjBase)) return json({ error: "CNPJ inválido." }, 400);
+      if (acao === "cbs_remover_credencial") {
+        const { error } = await admin.rpc("fiscal_cbs_remover_credencial", { p_cnpj_base: cnpjBase });
+        if (error) return falha("remoção da credencial", error);
+        return json({ ok: true });
+      }
+      const clientId = String(body.clientId ?? "").trim();
+      const clientSecret = String(body.clientSecret ?? "").trim();
+      const ambiente: AmbienteCbs = body.ambiente === "restrita" ? "restrita" : "producao";
+      if (!clientId || !clientSecret) return json({ error: "Informe o client_id e o client_secret da credencial." }, 400);
+      if (clientId.length > 300 || clientSecret.length > 1000) return json({ error: "Credencial inválida." }, 400);
+      try { await tokenCbs({ clientId, clientSecret, ambiente }); } catch (e) { return json({ error: msgErro(e) }, 400); }
+      const { error } = await admin.rpc("fiscal_cbs_salvar_credencial", {
+        p_cnpj_base: cnpjBase, p_ambiente: ambiente, p_client_id: clientId, p_client_secret: clientSecret,
+        p_teste: "Token obtido com sucesso.", p_usuario: nome,
+      });
+      if (error) return falha("gravação da credencial", error);
+      return json({ ok: true });
+    }
 
     if (acao === "salvar_certificado" || acao === "remover_certificado") {
       if (perfil.papel !== "admin") return json({ error: "Apenas administradores gerenciam os certificados." }, 403);
@@ -122,6 +171,17 @@ Deno.serve(async (req) => {
       const { data: gestor } = await usuario.rpc("fiscal_gestor");
       if (!gestor) return json({ error: "Apenas o gestor fiscal faz a manifestação." }, 403);
       return json(await manifestar(admin, Number(body.id), String(body.tpEvento ?? ""), String(body.justificativa ?? ""), perfil.id, nome));
+    }
+
+    if (acao === "cbs_solicitar" || acao === "cbs_atualizar") {
+      const { data: gestor } = await usuario.rpc("fiscal_gestor");
+      if (!gestor) return json({ error: "Apenas o gestor fiscal consulta a apuração da CBS." }, 403);
+      if (acao === "cbs_atualizar") return json(await processarPendentes(admin));
+      const cnpjBase = String(body.cnpjBase ?? "").replace(/\D/g, "").slice(0, 8);
+      const apis = body.api === "debitos" ? ["debitos"] : body.api === "creditos" ? ["creditos"] : ["creditos", "debitos"];
+      const resultados = [];
+      for (const api of apis) resultados.push(await solicitarCbs(admin, cnpjBase, api as "creditos" | "debitos", nome));
+      return json({ resultados });
     }
 
     if (acao === "baixar_xml") {
@@ -341,4 +401,83 @@ async function gravarDocumentos(admin: SupabaseClient, tipo: Tipo, cnpj: string,
     .upsert(linhas, { onConflict: "tipo,cnpj_interessado,nsu", ignoreDuplicates: true }).select("id");
   if (error) throw error;
   return data?.length ?? 0;
+}
+
+// ------------------------------------------------------------------------------------------------
+// API da CBS
+async function credCbsDe(admin: SupabaseClient, cnpjBase: string): Promise<CredCbs> {
+  const { data, error } = await admin.rpc("fiscal_cbs_ler_credencial", { p_cnpj_base: cnpjBase }).maybeSingle();
+  // deno-lint-ignore no-explicit-any
+  const c = data as any;
+  if (error || !c?.client_secret) throw new ErroUsuario(`Sem credencial da API da CBS para o CNPJ base ${cnpjBase} (Fiscal › Certificados e busca).`);
+  return { clientId: c.client_id, clientSecret: c.client_secret, ambiente: c.ambiente === "restrita" ? "restrita" : "producao" };
+}
+
+// Início do dia em Belém (a cota da Receita volta à meia-noite)
+function inicioDoDia(): string {
+  const agora = new Date(Date.now() - 3 * 3600_000);
+  return new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), agora.getUTCDate(), 3)).toISOString();
+}
+
+async function solicitarCbs(admin: SupabaseClient, cnpjBase: string, api: "creditos" | "debitos", nome: string) {
+  if (!/^\d{8}$/.test(cnpjBase)) throw new ErroUsuario("CNPJ inválido.");
+  const cred = await credCbsDe(admin, cnpjBase);
+  const { count } = await admin.from("fiscal_cbs_solicitacoes").select("id", { count: "exact", head: true })
+    .eq("cnpj_base", cnpjBase).eq("api", api).not("tiquete", "is", null).gte("solicitado_em", inicioDoDia());
+  if ((count ?? 0) >= 4) return { api, ok: false, mensagem: "As 4 solicitações de hoje desta consulta já foram usadas: a cota da Receita volta à meia-noite." };
+  const { data: andamento } = await admin.from("fiscal_cbs_solicitacoes").select("id").eq("cnpj_base", cnpjBase).eq("api", api)
+    .in("situacao", ["PENDENTE", "EM_PROCESSAMENTO", "CONCLUIDA"]).not("tiquete", "is", null).limit(1);
+  if (andamento?.length) return { api, ok: false, mensagem: "Já há uma solicitação desta consulta em andamento: aguarde a Receita processar (ou clique em “Conferir andamento”)." };
+
+  const webhook = `${SUPABASE_URL}/functions/v1/fiscal-dfe?cbs_webhook=1`;
+  let r;
+  try {
+    r = await abrirSolicitacao(cred, api, cnpjBase, webhook);
+  } catch (e) {
+    // se a Receita não alcançar o endereço do aviso, segue sem aviso (a conferência fica pelo agendamento/botão)
+    if (e instanceof ErroCbs && e.status === 400 && /url|retorno|webhook/i.test(e.message)) {
+      try { r = await abrirSolicitacao(cred, api, cnpjBase, ""); } catch (e2) { return { api, ok: false, mensagem: msgErro(e2) }; }
+    } else return { api, ok: false, mensagem: msgErro(e) };
+  }
+  const { data: s, error } = await admin.from("fiscal_cbs_solicitacoes").insert({
+    cnpj_base: cnpjBase, api, tiquete: r.tiquete, situacao: "PENDENTE", tea_segundos: r.teaSegundos, solicitado_por: nome,
+  }).select("id").single();
+  if (error) throw error;
+  return { api, ok: true, id: s.id, teaSegundos: r.teaSegundos, mensagem: "Solicitação aceita pela Receita." };
+}
+
+// deno-lint-ignore no-explicit-any
+async function processarSolicitacao(admin: SupabaseClient, s: any): Promise<{ id: number; situacao: string; registros?: number; mensagem?: string }> {
+  if (!s.tiquete || ["IMPORTADA", "ERRO", "EXPIRADA"].includes(s.situacao)) return { id: s.id, situacao: s.situacao };
+  const atualizar = (campos: Record<string, unknown>) =>
+    admin.from("fiscal_cbs_solicitacoes").update({ ...campos, atualizado_em: new Date().toISOString() }).eq("id", s.id);
+  try {
+    const cred = await credCbsDe(admin, s.cnpj_base);
+    const st = await situacaoSolicitacao(cred, s.tiquete);
+    if (st.situacao === "ERRO" || st.situacao === "EXPIRADA") {
+      await atualizar({ situacao: st.situacao, codigo_erro: st.codigoErro, mensagem_erro: st.mensagemErro });
+      return { id: s.id, situacao: st.situacao, mensagem: st.mensagemErro ?? "" };
+    }
+    if (st.situacao !== "CONCLUIDA") {
+      await atualizar({ situacao: st.situacao });
+      return { id: s.id, situacao: st.situacao };
+    }
+    const arquivo = await baixarRetorno(cred, s.tiquete);
+    if (!arquivo) { await atualizar({ situacao: "CONCLUIDA" }); return { id: s.id, situacao: "CONCLUIDA", mensagem: "Arquivo ainda indisponível." }; }
+    const { data: n, error } = await admin.rpc("fiscal_cbs_importar", { p_solicitacao_id: s.id, p_arquivo: arquivo });
+    if (error) throw error;
+    return { id: s.id, situacao: "IMPORTADA", registros: Number(n) || 0 };
+  } catch (e) {
+    console.error("cbs processar", s.id, msgErro(e));
+    await atualizar({ mensagem_erro: msgErro(e) });
+    return { id: s.id, situacao: s.situacao, mensagem: msgErro(e) };
+  }
+}
+
+async function processarPendentes(admin: SupabaseClient) {
+  const { data } = await admin.from("fiscal_cbs_solicitacoes").select("*")
+    .in("situacao", ["PENDENTE", "EM_PROCESSAMENTO", "CONCLUIDA"]).not("tiquete", "is", null).order("id").limit(20);
+  const resultados = [];
+  for (const s of data ?? []) resultados.push(await processarSolicitacao(admin, s));
+  return { resultados };
 }
