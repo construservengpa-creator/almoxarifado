@@ -8954,6 +8954,22 @@ function scGeral(s,its){ its=its||[]; const fora=['reprovado','cancelado'], ok=[
 /* Pedidos de compra gerados a partir dos itens da SC (via compras_pedido_itens.sc_item_id). */
 function scScPedidos(its){ const m=new Map(); (its||[]).forEach(i=>(i.compras_pedido_itens||[]).forEach(pi=>{ const pc=pi.compras_pedidos||{id:pi.pedido_id}; if(pc.id&&!m.has(pc.id))m.set(pc.id,pc); }));
   return [...m.values()].sort((a,b)=>a.id-b.id); }
+/* Reprogramar a data de entrega: SC (itens ainda sem pedido) ou pedido de compra (previsão de entrega). */
+function scReprogramar(tipo,id,atual){ const sc=tipo==='sc', hoje=scHoje();
+  modal(`<h3>Reprogramar entrega · ${sc?scNum(id):scPcNum(id)}</h3>
+    <p class="mp">${sc?'Nova data prevista para a obra receber os itens desta solicitação que ainda <b>não têm pedido</b>. Itens já em pedido seguem a previsão do pedido.':'Nova previsão de entrega do pedido (por exemplo, a data informada pelo fornecedor).'} O alerta do Acompanhamento passa a contar a partir da nova data, e a mudança fica no histórico.</p>
+    ${atual?`<p class="muted" style="font-size:12.5px;margin:-4px 0 10px">Data atual: <b>${scData(atual)}</b></p>`:''}
+    <div class="field"><label>Nova data *</label><input id="scrpD" type="date" min="${hoje}"></div>
+    <div class="field"><label>Motivo *</label><input id="scrpM" placeholder="Ex.: fornecedor informou atraso na fábrica"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Voltar</button><button class="btn primary" id="scrpOk">Reprogramar</button></div>`);
+  $('#scrpOk').onclick=async()=>{ const d=$('#scrpD').value, m=$('#scrpM').value.trim();
+    if(!d){ toast('Informe a nova data.','err'); return; } if(d<hoje){ toast('A nova data não pode ser anterior a hoje.','err'); return; } if(!m){ toast('Informe o motivo.','err'); return; }
+    $('#scrpOk').disabled=true; const {error}=await sb.rpc(sc?'compras_sc_reprogramar':'compras_pc_reprogramar',{p_id:id,p_data:d,p_motivo:m});
+    if(error){ $('#scrpOk').disabled=false;
+      if(/compras_(sc|pc)_reprogramar|PGRST202|schema cache/i.test(error.message||'')||error.code==='PGRST202'){ closeModal(); modal(`<h3>Falta rodar um script</h3><p class="mp">A reprogramação de entrega precisa do script <b>compras_reprogramar_entrega.sql</b>. Copie, rode uma vez no SQL Editor do Supabase (projeto Estoque) e tente de novo.</p><div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Fechar</button><button class="btn primary" onclick="copiarScSQL('compras_reprogramar_entrega.sql')">Copiar script SQL</button></div>`); return; }
+      toast('Erro: '+scErr(error),'err'); return; }
+    closeModal(); toast(`Entrega reprogramada para ${scData(d)}.`,'ok'); refreshSupBadge();
+    if(_scAba==='acompanhamento')scDrawAcomp(); else if(sc&&_scDet===id)scAbrir(id); else if(!sc&&_scPcDet===id)scPcAbrir(id); }; }
 function scPcIr(id){ _scPcDet=id; scSetAba('pedidos'); }
 function scPcLinks(pcs,compacto){ if(!pcs.length)return '<span class="muted">—</span>'; const ver=scPode('comprador')||scPode('aprov_pc');
   return pcs.map(pc=>{ const canc=pc.status==='cancelado', st=(SC_PC_ST[pc.status]||[pc.status||''])[0];
@@ -9045,10 +9061,10 @@ async function scDrawLista(){ const box=$('#scBody'); if(!box)return; _scDet=nul
 function scDrawListaLinhas(){ const tb=$('#scListBody'); if(!tb)return; const q=(_scFiltro.q||'').trim(), m=buscaTexto(q); const hoje=scHoje();
   const ge=_scFiltro.geral||''; const l=_scLista.filter(s=>(!q||[scNum(s.id),s.obra_nome,s.solicitado_por_nome,s.justificativa,...scScPedidos(s.compras_solicitacao_itens).map(pc=>scPcNum(pc.id))].some(m))&&(!ge||scGeral(s,s.compras_solicitacao_itens).st===ge));
   tb.innerHTML=l.map(s=>{ const its=(s.compras_solicitacao_itens||[]); const vivo=['rascunho','aguardando_aprovacao','devolvida'].includes(s.status);
-    const atras=vivo&&s.data_necessidade&&s.data_necessidade<hoje;
+    const atras=vivo&&(s.data_reprogramada||s.data_necessidade)&&(s.data_reprogramada||s.data_necessidade)<hoje;
     return `<tr style="cursor:pointer" onclick="scAbrir(${s.id})"><td class="mono"><b>${scNum(s.id)}</b></td><td>${esc(s.obra_nome||s.obra_id)}</td>
       <td>${esc(s.solicitado_por_nome||'—')}<div class="muted" style="font-size:11px">${scQuando(s.criado_em)}</div></td>
-      <td${atras?' style="color:#c0392b;font-weight:600"':''}>${scData(s.data_necessidade)}</td><td>${scPill(SC_PRIOR,s.prioridade)}</td>
+      <td${atras?' style="color:#c0392b;font-weight:600"':''}>${scData(s.data_reprogramada||s.data_necessidade)}${s.data_reprogramada?`<div class="muted" style="font-size:11px;font-weight:400" title="${esc('Reprogramada · era '+scData(s.data_necessidade)+(s.reprogramada_motivo?' · '+s.reprogramada_motivo:''))}">📅 reprogramada</div>`:''}</td><td>${scPill(SC_PRIOR,s.prioridade)}</td>
       <td class="num">${its.length}</td><td class="num">${money(s.valor_estimado)}</td><td>${scPill(SC_ST,s.status)}</td><td>${scGeralPill(s,its)}</td><td style="font-size:12.5px">${scPcLinks(scScPedidos(its),true)}</td></tr>`; }).join('')
     ||`<tr><td colspan="10" class="empty" style="padding:20px">Nenhuma solicitação ${_scFiltro.st==='andamento'?'em andamento':'encontrada'}.</td></tr>`; }
 
@@ -9064,7 +9080,7 @@ async function scAbrir(id){ _scDet=id; _scForm=null; if(_scAba!=='solicitacoes')
   const its=r2.data||[], evs=r3.data||[];
   if(its.length&&(_sc2Ok===true||await sc2Check().catch(()=>false))){ const r=await sb.from('compras_pedido_itens').select('sc_item_id,pedido_id,quantidade,quantidade_recebida,compras_pedidos(id,status)').in('sc_item_id',its.map(i=>i.id));
     if(!r.error)its.forEach(i=>i.compras_pedido_itens=(r.data||[]).filter(x=>x.sc_item_id===i.id)); if(_scDet!==id||_scAba!=='solicitacoes'||!$('#scBody'))return; }
-  const pcsSc=scScPedidos(its); const edita=['rascunho','devolvida'].includes(s.status), cancela=['rascunho','aguardando_aprovacao','devolvida'].includes(s.status);
+  const pcsSc=scScPedidos(its); const podeRepSc=scPode('comprador')&&['aguardando_aprovacao','aprovada','aprovada_parcial'].includes(s.status)&&its.some(i=>['aguardando','aprovado','em_cotacao'].includes(i.status)); const edita=['rascunho','devolvida'].includes(s.status), cancela=['rascunho','aguardando_aprovacao','devolvida'].includes(s.status);
   const decidido=!['rascunho','aguardando_aprovacao'].includes(s.status)||s.decidido_em;
   const saldo=['aprovada','aprovada_parcial'].includes(s.status)?its.filter(i=>['aprovado','em_cotacao'].includes(i.status)):[]; _scSaldoIts=saldo;
   box.innerHTML=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn ghost sm" onclick="scDrawLista()">← Voltar</button>
@@ -9075,7 +9091,9 @@ async function scAbrir(id){ _scDet=id; _scForm=null; if(_scAba!=='solicitacoes')
     <div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h3 style="font-size:18px;margin:0">${scNum(s.id)} · ${esc(s.obra_nome||s.obra_id)}</h3><div style="display:flex;gap:6px;align-items:flex-start">${scPill(SC_PRIOR,s.prioridade)} ${scPill(SC_ST,s.status)} <div>${scGeralPill(s,its,true)}</div></div></div>
       <div class="row c4" style="margin-top:14px;font-size:13px">
         <div><div class="muted" style="font-size:11.5px">Solicitante</div>${esc(s.solicitado_por_nome||'—')}<div class="muted" style="font-size:11px">${scQuando(s.criado_em)}</div></div>
-        <div><div class="muted" style="font-size:11.5px">Necessário em</div>${scData(s.data_necessidade)}</div>
+        <div><div class="muted" style="font-size:11.5px">Necessário em</div>${s.data_reprogramada?`<b>${scData(s.data_reprogramada)}</b> <span class="muted" style="font-size:11.5px">(reprogramada · era <s>${scData(s.data_necessidade)}</s>)</span><div class="muted" style="font-size:11px">${esc(s.reprogramada_por_nome||'')} em ${scQuando(s.reprogramada_em)}${s.reprogramada_motivo?' · '+esc(s.reprogramada_motivo):''}</div>`:scData(s.data_necessidade)}
+          ${podeRepSc?`<div><a href="javascript:void(0)" style="font-size:12px" onclick="scReprogramar('sc',${s.id},'${s.data_reprogramada||s.data_necessidade||''}')">📅 Reprogramar entrega</a></div>`:''}
+          ${its.some(i=>i.status==='em_pedido')?`<div class="muted" style="font-size:11px">itens em pedido seguem a previsão de entrega do pedido</div>`:''}</div>
         <div><div class="muted" style="font-size:11.5px">Enviada para aprovação</div>${scQuando(s.enviado_em)}</div>
         <div><div class="muted" style="font-size:11.5px">Valor estimado</div><b>${money(s.valor_estimado)}</b></div></div>
       ${pcsSc.length?`<div style="margin-top:12px;font-size:13px;display:flex;gap:10px;flex-wrap:wrap;align-items:baseline"><span class="muted">Pedido(s) de compra gerado(s):</span>${scPcLinks(pcsSc,true).replace(/<div style="white-space:nowrap">/g,'<span style="white-space:nowrap;margin-right:10px">').replace(/<\/div>/g,'</span>')}</div>`:''}
@@ -10229,6 +10247,7 @@ function scPcPainelEntrega(d){ const p=d.pc, id=p.id; if(_sc3Ok===false||!['apro
     btn.push(`<button class="btn ghost sm" onclick="scPcCopiarLink(${id},'${p.token}')">Copiar link do fornecedor</button>`);
     if(!p.enviado_fornecedor_em)btn.push(`<button class="btn ghost sm" onclick="scPcMarcarEnviado(${id})">Marcar como enviado (e-mail/PDF)</button>`); }
   if(rec&&aberto)btn.push(`<button class="btn primary sm" onclick="scPcReceber(${id})">📥 Receber (lançar nota)</button><button class="btn ghost sm" onclick="scPcVincular(${id})">Vincular nota já lançada</button>`);
+  if(comp&&aberto)btn.push(`<button class="btn ghost sm" onclick="scReprogramar('pc',${id},'${p.previsao_entrega||''}')">📅 Reprogramar entrega</button>`);
   if(comp&&aberto&&(d.receb||[]).length)btn.push(`<button class="btn danger sm" onclick="scPcEncerrar(${id})">Encerrar com saldo</button>`);
   const rc=d.receb||[];
   return `<div class="panel"><h3>Fornecedor e entrega</h3>
@@ -10277,7 +10296,8 @@ async function scDrawAcomp(){ const box=$('#scBody'); if(!box)return; box.innerH
     grupos.map(g=>{ const its=l.filter(a=>a.titulo===g), al=its[0].nivel==='alto';
       return `<div class="panel" style="border-left:4px solid ${al?'#c0392b':'#f5a623'}"><h3 style="margin:0 0 8px">${al?'⚠ ':''}${esc(g)} <span class="muted" style="font-size:13px;font-weight:400">· ${its.length}</span></h3>
         <div class="tbl-wrap"><table><tbody>${its.map(a=>{ const ix=l.indexOf(a), num=a.ref==='pc'?scPcNum(a.id):a.ref==='sc'?scNum(a.id):a.ref==='cot'?scCotNum(a.id):'Mesa';
-          const cob=(a.tipo==='pc_atrasado'||a.tipo==='pc_sem_confirmacao')&&a.token?`<button class="btn ghost sm" onclick="scCobrar(${ix})">📲 Cobrar fornecedor</button>`:'';
+          const cob=((a.tipo==='pc_atrasado'||a.tipo==='pc_sem_confirmacao')&&a.token?`<button class="btn ghost sm" onclick="scCobrar(${ix})">📲 Cobrar fornecedor</button>`:'')
+            +(a.tipo==='pc_atrasado'||a.tipo==='necessidade_vencida'?`<button class="btn ghost sm" onclick="scReprogramar('${a.ref}',${a.id},'')">📅 Reprogramar</button>`:'');
           return `<tr><td class="mono" style="white-space:nowrap"><a href="javascript:void(0)" onclick="scAlertaAbrir(_scAlertas[${ix}])"><b>${num}</b></a></td>
             <td style="font-size:12.5px">${a.obra?'<b>'+esc(a.obra)+'</b> · ':''}${esc(a.detalhe||'')}${a.comprador?`<div class="muted" style="font-size:11px">comprador: ${esc(a.comprador)}</div>`:''}</td>
             <td class="num" style="white-space:nowrap">${a.valor?money(a.valor):''}</td>
