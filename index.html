@@ -9377,8 +9377,8 @@ async function scRegra(grupo,uid){ let error;
    sem login. O mapa comparativo ordena pelo custo líquido (preço + IBS/CBS por fora − crédito) e o
    vencedor que não for o menor custo pede justificativa. Concluída a cotação, "Gerar pedidos" cria um pedido
    de compra (PC-nnnnn) por fornecedor vencedor e por obra; o que não foi ofertado volta para a mesa.
-   O pedido passa por alçadas sequenciais (basta 1 que valha para qualquer valor; o mínimo de 3 é opcional,
-   ligado em Configuração · scripts/compras_alcada_minimo.sql; outras entram por valor), configuradas em Configuração. Banco: scripts/compras_fase2.sql. Só o administrador vê nesta fase. */
+   O pedido passa por alçadas sequenciais: as 3 primeiras que valem para qualquer valor são obrigatórias; acima
+   disso (4ª em diante e as por valor) só com "Alçadas adicionais" ligado (scripts/compras_alcadas_adicionais.sql). Banco: scripts/compras_fase2.sql. Só o administrador vê nesta fase. */
 const SC_COT_ST={rascunho:['Rascunho','cancelada'],em_cotacao:['Recebendo propostas','pendente'],em_analise:['Em análise','high'],concluida:['Concluída','aprovada'],cancelada:['Cancelada','rejeitada'],pedidos:['Pedidos gerados','good']};
 const SC_CONV_ST={pendente:['Não enviado','cancelada'],enviado:['Enviado','pendente'],respondido:['Respondeu','aprovada'],declinou:['Não vai cotar','rejeitada']};
 const SC_PC_ST={rascunho:['Rascunho','cancelada'],em_aprovacao:['Em aprovação','pendente'],aprovado:['Aprovado','aprovada'],reprovado:['Reprovado · ajustar','rejeitada'],cancelado:['Cancelado','cancelada'],
@@ -9403,7 +9403,10 @@ async function scLoadForn(force){ if(_scForn&&!force)return _scForn; const {data
 async function scLoadAlc(){ const [a,p,c]=await Promise.all([sb.from('compras_alcadas').select('*').order('nivel'),sb.from('compras_alcada_aprovadores').select('*'),sb.from('compras_config').select('*').eq('id',1).maybeSingle()]);
   if(a.error||p.error)throw (a.error||p.error); _scAlc=a.data||[]; _scAlcAp=p.data||[]; _scCfg=c.data||{aprovadores_distintos:true};
   const me=scUid(); _scMeusNiveis=new Set(_scAlcAp.filter(x=>x.usuario_id===me).map(x=>x.nivel)); return _scAlc; }
-function scNiveisPara(v){ return (_scAlc||[]).filter(a=>a.ativo&&(Number(a.valor_minimo)===0||Number(v)>Number(a.valor_minimo))).map(a=>a.nivel); }
+function scAlcBase(){ return (_scAlc||[]).filter(a=>a.ativo&&Number(a.valor_minimo)===0).sort((x,y)=>x.nivel-y.nivel).slice(0,3).map(a=>a.nivel); }
+function scAlcExtrasOn(){ return !_scCfg||!('alcadas_adicionais' in _scCfg)||!!_scCfg.alcadas_adicionais; }  // sem o script: como antes (todas valem)
+function scNiveisPara(v){ const base=scAlcBase(), ext=scAlcExtrasOn();
+  return (_scAlc||[]).filter(a=>a.ativo&&(Number(a.valor_minimo)===0||Number(v)>Number(a.valor_minimo))&&(ext||base.includes(a.nivel))).map(a=>a.nivel); }
 function scAlcNome(n){ const a=(_scAlc||[]).find(x=>x.nivel===n); return a?a.nome:'Alçada '+n; }
 function scVoltar(fn,txt){ return `<button class="btn ghost sm" onclick="${fn}">← ${txt}</button>`; }
 function scLinkConvite(tk){ return new URL('cotacao/?t='+tk,location.href).href; }
@@ -9993,15 +9996,16 @@ async function scDrawAlcadas(){ const el=$('#scAlcBox'); if(!el)return;
   try{ await scLoadAlc(); }catch(e){ el.innerHTML=`<div class="panel"><div class="empty">Erro ao carregar alçadas: ${scErr(e)}</div></div>`; return; }
   if(!$('#scAlcBox'))return;
   const users=_scUsers||[], base=_scAlc.filter(a=>a.ativo&&Number(a.valor_minimo)===0).length;
-  const minOk='alcadas_minimo_ativo' in _scCfg, minAtivo=minOk?!!_scCfg.alcadas_minimo_ativo:true, minN=minOk?(Number(_scCfg.alcadas_minimo)||3):3, exig=minAtivo?minN:1;
+  const extOk='alcadas_adicionais' in _scCfg, extOn=scAlcExtrasOn(), baseNiv=scAlcBase();
   const dup={}; _scAlcAp.forEach(x=>{ if((_scAlc.find(a=>a.nivel===x.nivel)||{}).ativo)(dup[x.usuario_id]=dup[x.usuario_id]||new Set()).add(x.nivel); });
   const repetidos=Object.entries(dup).filter(([u,s])=>s.size>1).map(([u])=>(users.find(x=>x.id===u)||{}).rot||(_scAlcAp.find(x=>x.usuario_id===u)||{}).usuario_nome||'—');
   el.innerHTML=`<div class="panel"><h3>Alçadas de aprovação do pedido de compra</h3>
-    <p class="desc">O pedido passa pelas alçadas em ordem. As de valor mínimo zero valem para todo pedido (é preciso ter <b>pelo menos ${exig}</b>${minAtivo?' — mínimo obrigatório ligado':''}); as demais entram quando o total passa do valor. Em cada alçada basta um aprovador, ou todos, conforme a regra.</p>
-    ${base<exig?`<div style="color:#c0392b;font-size:13px;margin-bottom:8px">⚠ ${base?`Só ${base} alçada(s) ativa(s) valem`:'Nenhuma alçada ativa vale'} para qualquer valor: nenhum pedido pode ser enviado até haver ${exig}.</div>`:''}
+    <p class="desc">O pedido passa pelas alçadas em ordem. As de valor mínimo zero valem para todo pedido (é preciso ter <b>pelo menos 3</b>, sempre obrigatórias); as demais entram quando o total passa do valor${extOk?' — as alçadas acima das 3 obrigatórias só valem com "Alçadas adicionais" ligado':''}. Em cada alçada basta um aprovador, ou todos, conforme a regra.</p>
+    ${base<3?`<div style="color:#c0392b;font-size:13px;margin-bottom:8px">⚠ Só ${base} alçada(s) ativa(s) valem para qualquer valor: nenhum pedido pode ser enviado até haver 3.</div>`:''}
     ${repetidos.length&&_scCfg.aprovadores_distintos!==false?`<div style="color:#b9770e;font-size:13px;margin-bottom:8px">⚠ ${esc(repetidos.join(', '))} está em mais de uma alçada: com "aprovadores distintos" ligado, essa pessoa só decide uma delas por pedido — a outra precisa de outro aprovador.</div>`:''}
     <div class="tbl-wrap"><table><thead><tr><th>Ordem</th><th>Alçada (cargo)</th><th>Entra acima de</th><th>Regra</th><th>Aprovadores</th><th>Ativa</th><th></th></tr></thead><tbody>
-    ${_scAlc.map(a=>{ const l=_scAlcAp.filter(x=>x.nivel===a.nivel); return `<tr><td class="num">${a.nivel}</td>
+    ${_scAlc.map(a=>{ const l=_scAlcAp.filter(x=>x.nivel===a.nivel), adic=extOk&&a.ativo&&!baseNiv.includes(a.nivel);
+      return `<tr${adic&&!extOn?' style="opacity:.55"':''}><td class="num">${a.nivel}${!extOk||!a.ativo?'':adic?`<div class="muted" style="font-size:10.5px;white-space:nowrap" title="${extOn?'Valendo: alçadas adicionais ligadas':'Não vale enquanto alçadas adicionais estiverem desligadas'}">adicional${extOn?'':' · desligada'}</div>`:'<div class="muted" style="font-size:10.5px;white-space:nowrap">obrigatória</div>'}</td>
       <td><input style="min-width:170px;padding:5px 6px" value="${esc(a.nome)}" onchange="scAlcSet(${a.nivel},'nome',this.value)"></td>
       <td><input style="width:110px;padding:5px 6px" inputmode="decimal" value="${scNumOut(a.valor_minimo)}" onchange="scAlcSet(${a.nivel},'valor_minimo',this.value)" title="0 = vale para qualquer valor"></td>
       <td><select style="width:auto;padding:5px 6px" onchange="scAlcSet(${a.nivel},'regra',this.value)"><option value="um"${a.regra==='um'?' selected':''}>Um aprova</option><option value="todos"${a.regra==='todos'?' selected':''}>Todos aprovam</option></select></td>
@@ -10011,12 +10015,11 @@ async function scDrawAlcadas(){ const el=$('#scAlcBox'); if(!el)return;
       <td><button class="btn ghost sm" title="Excluir alçada" onclick="scAlcDel(${a.nivel})">✕</button></td></tr>`; }).join('')||'<tr><td colspan="7" class="empty">Nenhuma alçada.</td></tr>'}</tbody></table></div>
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:10px"><button class="btn ghost sm" onclick="scAlcNova()">+ Nova alçada</button>
       <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" style="width:auto" ${_scCfg.aprovadores_distintos!==false?'checked':''} onchange="scCfgDistintos(this.checked)"> Aprovadores distintos: quem gerou o pedido não aprova, e uma pessoa aprova uma alçada só por pedido</label></div>
-    <div style="margin-top:12px;padding:10px 12px;border:1px solid var(--line,#e3e3e3);border-radius:8px">${minOk?`
-      <label style="display:flex;gap:8px;align-items:center;font-size:13px;flex-wrap:wrap"><input type="checkbox" style="width:auto" ${minAtivo?'checked':''} onchange="scCfgMinimo(this.checked)"> <b>Exigir mínimo de alçadas</b> para qualquer valor:
-        <input type="number" min="1" max="20" value="${minN}" style="width:64px" ${minAtivo?'':'disabled'} onchange="scCfgMinimoN(this.value)"> alçada(s)</label>
-      <div class="muted" style="font-size:12px;margin-top:4px">${minAtivo?`Ligado: o pedido só é enviado com ${minN} alçada(s) ativa(s) de valor mínimo zero.`:'Desligado: basta 1 alçada que valha para qualquer valor; as demais (acima de 3 ou por valor) são opcionais. Ligue quando precisar exigir o mínimo.'}</div>`:`
-      <div style="font-size:13px"><b>Mínimo de 3 alçadas obrigatório.</b> Para torná-lo opcional (ligar só quando necessário), rode uma vez o script abaixo no SQL Editor do Supabase e clique em Atualizar.</div>
-      <button class="btn primary sm" style="margin-top:6px" onclick="copiarScSQL('compras_alcada_minimo.sql')">Copiar script SQL (mínimo de alçadas)</button>`}</div></div>`; }
+    <div style="margin-top:12px;padding:10px 12px;border:1px solid var(--line,#e3e3e3);border-radius:8px">${extOk?`
+      <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" style="width:auto" ${extOn?'checked':''} onchange="scCfgAdicionais(this.checked)"> <b>Alçadas adicionais</b> (acima das 3 obrigatórias)</label>
+      <div class="muted" style="font-size:12px;margin-top:4px">${extOn?'Ligado: a 4ª alçada em diante e as que entram por valor (ex.: Diretoria acima de R$ X) também aprovam o pedido.':'Desligado: todo pedido passa só pelas 3 alçadas obrigatórias. Ligue quando precisar das alçadas adicionais (4ª em diante e as por valor).'}</div>`:`
+      <div style="font-size:13px"><b>Alçadas adicionais:</b> hoje todas as alçadas ativas valem. Para deixar as que passam das 3 obrigatórias com opção de ligar/desligar, rode uma vez o script abaixo no SQL Editor do Supabase e clique em Atualizar.</div>
+      <button class="btn primary sm" style="margin-top:6px" onclick="copiarScSQL('compras_alcadas_adicionais.sql')">Copiar script SQL (alçadas adicionais)</button>`}</div></div>`; }
 async function scAlcSet(nivel,campo,valor){ let v=valor; if(campo==='valor_minimo'){ v=scNumIn(valor); if(v==null)v=0; if(isNaN(v)||v<0){ toast('Valor inválido.','err'); scDrawAlcadas(); return; } }
   if(campo==='nome'&&!String(v).trim()){ toast('Informe o nome da alçada.','err'); scDrawAlcadas(); return; }
   const {error}=await sb.from('compras_alcadas').update({[campo]:v}).eq('nivel',nivel); if(error)toast('Erro: '+scErr(error),'err'); else toast('Alçada atualizada. Vale para os próximos envios.','ok'); scDrawAlcadas(); }
@@ -10029,10 +10032,8 @@ async function scAlcDel(nivel){ const {count}=await sb.from('compras_pedidos').s
 async function scAlcApAdd(nivel,uid){ if(!uid)return; const u=(_scUsers||[]).find(x=>x.id===uid);
   const {error}=await sb.from('compras_alcada_aprovadores').insert({nivel,usuario_id:uid,usuario_nome:u?u.rot:null}); if(error)toast('Erro: '+scErr(error),'err'); else toast('Aprovador incluído.','ok'); scDrawAlcadas(); refreshSupBadge(); }
 async function scAlcApDel(nivel,uid){ const {error}=await sb.from('compras_alcada_aprovadores').delete().eq('nivel',nivel).eq('usuario_id',uid); if(error)toast('Erro: '+scErr(error),'err'); else toast('Aprovador retirado.','warn'); scDrawAlcadas(); refreshSupBadge(); }
-async function scCfgMinimo(on){ const {error}=await sb.from('compras_config').upsert({id:1,alcadas_minimo_ativo:on,atualizado_em:new Date().toISOString()}); if(error)toast('Erro: '+scErr(error),'err');
-  else toast(on?'Mínimo de alçadas ligado. Vale para os próximos envios.':'Mínimo de alçadas desligado: basta 1 alçada para qualquer valor.',on?'ok':'warn'); scDrawAlcadas(); }
-async function scCfgMinimoN(v){ const n=parseInt(v,10); if(!(n>=1&&n<=20)){ toast('Informe de 1 a 20.','err'); scDrawAlcadas(); return; }
-  const {error}=await sb.from('compras_config').upsert({id:1,alcadas_minimo:n,atualizado_em:new Date().toISOString()}); if(error)toast('Erro: '+scErr(error),'err'); else toast(`Mínimo: ${n} alçada(s).`,'ok'); scDrawAlcadas(); }
+async function scCfgAdicionais(on){ const {error}=await sb.from('compras_config').upsert({id:1,alcadas_adicionais:on,atualizado_em:new Date().toISOString()}); if(error)toast('Erro: '+scErr(error),'err');
+  else toast(on?'Alçadas adicionais ligadas. Valem para os próximos envios.':'Alçadas adicionais desligadas: os pedidos passam só pelas 3 obrigatórias.',on?'ok':'warn'); scDrawAlcadas(); }
 async function scCfgDistintos(on){ const {error}=await sb.from('compras_config').upsert({id:1,aprovadores_distintos:on,atualizado_em:new Date().toISOString()}); if(error)toast('Erro: '+scErr(error),'err');
   else toast(on?'Aprovadores distintos ligado.':'Desligado: a mesma pessoa pode aprovar várias alçadas (use só para testar).',on?'ok':'warn'); scDrawAlcadas(); }
 
