@@ -375,6 +375,16 @@ async function buscarTudo(admin: SupabaseClient, soCnpj: string | null): Promise
   const dataInicio: string | null = cfg?.data_inicio ?? null;
   const resultados: ResultadoConsulta[] = [];
   const orcamento = { documentos: 0 };
+  // Cada empresa/tipo recebe uma parte do limite de documentos e do tempo desta execução (senão a fila longa de um
+  // tipo — ex.: NF-e na primeira leitura — consome tudo e CT-e/NFS-e nunca são consultados). Vão primeiro os que têm
+  // menos a ler (sem leitura ainda conta como pouco); o que sobra de um passa para os seguintes.
+  type Trabalho = { c: any; cred: Credencial; uf: string; tipo: Tipo; pendente: number };
+  const trabalhos: Trabalho[] = [];
+  const { data: ctls } = await admin.from("fiscal_dfe_controle").select("cnpj, tipo, ult_nsu, max_nsu");
+  const pendenteDe = (cnpj: string, tipo: string) => {
+    const k = (ctls ?? []).find((x) => x.cnpj === cnpj && x.tipo === tipo);
+    return k && k.max_nsu != null ? Math.max(0, Number(k.max_nsu) - Number(k.ult_nsu ?? 0)) : 0;
+  };
   for (const c of certs) {
     const { data: cr, error: crErr } = await admin.rpc("fiscal_ler_credencial", { p_cnpj: c.cnpj }).single();
     // deno-lint-ignore no-explicit-any
@@ -393,14 +403,24 @@ async function buscarTudo(admin: SupabaseClient, soCnpj: string | null): Promise
         await gravarControle(admin, c.cnpj, tipo, { ultimo_status: "certificado", ultima_mensagem: erroCred, ultima_consulta: new Date().toISOString() });
         continue;
       }
-      if (Date.now() - inicio > TEMPO_MAXIMO_MS || orcamento.documentos >= DOCUMENTOS_POR_EXECUCAO) {
-        resultados.push({ cnpj: c.cnpj, tipo, novos: 0, status: "limite", mensagem: "Fica para a próxima execução (limite de documentos por execução).", erro: false, adiado: true });
-        continue;
-      }
-      resultados.push(await consultarEmpresa(admin, cred, c.cnpj, credBanco.uf ?? c.uf ?? "15", tipo, inicio, orcamento, dataInicio));
+      trabalhos.push({ c, cred, uf: credBanco.uf ?? c.uf ?? "15", tipo, pendente: pendenteDe(c.cnpj, tipo) });
     }
   }
-  return resultados;
+  trabalhos.sort((a, b) => a.pendente - b.pendente);
+  for (let i = 0; i < trabalhos.length; i++) {
+    const t = trabalhos[i], restantes = trabalhos.length - i;
+    const docsLivres = DOCUMENTOS_POR_EXECUCAO - orcamento.documentos, tempoLivre = TEMPO_MAXIMO_MS - (Date.now() - inicio);
+    if (tempoLivre <= 0 || docsLivres <= 0) {
+      resultados.push({ cnpj: t.c.cnpj, tipo: t.tipo, novos: 0, status: "limite", mensagem: "Fica para a próxima execução (limite de documentos por execução).", erro: false, adiado: true });
+      continue;
+    }
+    const parte = { documentos: Math.ceil(docsLivres / restantes), prazo: Date.now() + Math.ceil(tempoLivre / restantes) };
+    const r = await consultarEmpresa(admin, t.cred, t.c.cnpj, t.uf, t.tipo, inicio, orcamento, dataInicio, parte);
+    if (!r.erro && r.status === "138" && t.pendente > 0) r.mensagem += " · a leitura continua na próxima busca.";
+    resultados.push(r);
+  }
+  // mostra na ordem de sempre (empresa, NF-e, CT-e, NFS-e)
+  return resultados.sort((a, b) => a.cnpj.localeCompare(b.cnpj) || TIPOS.indexOf(a.tipo) - TIPOS.indexOf(b.tipo));
 }
 
 async function gravarControle(admin: SupabaseClient, cnpj: string, tipo: Tipo, campos: Record<string, unknown>) {
@@ -408,7 +428,9 @@ async function gravarControle(admin: SupabaseClient, cnpj: string, tipo: Tipo, c
   if (error) console.error("fiscal_dfe_controle", error);
 }
 
-async function consultarEmpresa(admin: SupabaseClient, cred: Credencial, cnpj: string, uf: string, tipo: Tipo, inicio: number, orcamento: { documentos: number }, dataInicio: string | null): Promise<ResultadoConsulta> {
+async function consultarEmpresa(admin: SupabaseClient, cred: Credencial, cnpj: string, uf: string, tipo: Tipo, inicio: number, orcamento: { documentos: number }, dataInicio: string | null,
+  parte: { documentos: number; prazo: number } = { documentos: DOCUMENTOS_POR_EXECUCAO, prazo: inicio + TEMPO_MAXIMO_MS }): Promise<ResultadoConsulta> {
+  let lidos = 0;
   const { data: ctl } = await admin.from("fiscal_dfe_controle").select("*").eq("cnpj", cnpj).eq("tipo", tipo).maybeSingle();
   // A SEFAZ bloqueia (erro 656) quem consulta de novo antes de 1 hora depois de chegar ao fim — vale também para o botão.
   if (ctl?.proxima_consulta && new Date(ctl.proxima_consulta).getTime() > Date.now()) {
@@ -431,13 +453,15 @@ async function consultarEmpresa(admin: SupabaseClient, cred: Credencial, cnpj: s
       lote = tipo === "nfse" ? await consultarAdn(cred, cnpj, ult) : await consultarSefaz(tipo, cred, uf, cnpj, ult);
       novos += await gravarDocumentos(admin, tipo, cnpj, lote, dataInicio);
       orcamento.documentos += lote.docs.length;
+      lidos += lote.docs.length;
       ult = lote.ultNsu;
       await gravarControle(admin, cnpj, tipo, {
         ult_nsu: ult, max_nsu: lote.maxNsu, ultima_consulta: new Date().toISOString(),
         ultimo_status: lote.status, ultima_mensagem: lote.mensagem,
         proxima_consulta: lote.fim ? new Date(Date.now() + lote.esperarMinutos * 60_000).toISOString() : null,
       });
-      if (lote.fim || Date.now() - inicio > TEMPO_MAXIMO_MS || orcamento.documentos >= DOCUMENTOS_POR_EXECUCAO) break;
+      if (lote.fim || Date.now() - inicio > TEMPO_MAXIMO_MS || orcamento.documentos >= DOCUMENTOS_POR_EXECUCAO
+          || lidos >= parte.documentos || Date.now() > parte.prazo) break;
     }
   } catch (e) {
     const mensagem = "Falha na conexão: " + msgErro(e);
