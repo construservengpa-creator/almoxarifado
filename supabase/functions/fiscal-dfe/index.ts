@@ -269,7 +269,8 @@ async function manifestar(admin: SupabaseClient, id: number, tpEvento: string, j
 // ------------------------------------------------------------------------------------------------
 // Manifestações automáticas (configuráveis em fiscal_config), depois de cada busca e na ação "automaticas":
 //   * ciência da operação (210210) nas NF-e recebidas sem manifestação — libera o XML completo, baixado em seguida;
-//   * confirmação da operação (210200) nas NF-e que já tiveram entrada no estoque (mercadoria recebida);
+//   * confirmação da operação (210200), conforme fiscal_config.confirmacao_automatica: 'entrada' (padrão) nas NF-e com
+//     entrada lançada no estoque; 'recebimento' em toda NF-e recebida sem manifestação conclusiva; 'nao' nunca;
 //   * nova tentativa de baixar o XML das NF-e com ciência/confirmação que ainda estão só com o resumo.
 // Desconhecimento (210220) e operação não realizada (210240) continuam manuais: dependem de alguém afirmar que a
 // compra não existe ou não aconteceu. Só a nota em que a empresa do grupo é a destinatária recebe manifestação.
@@ -285,8 +286,8 @@ async function manifestacoesAutomaticas(admin: SupabaseClient, inicio: number): 
   // deno-lint-ignore no-explicit-any
   const c = cfg as any;
   const ciencia = c.ciencia_automatica !== false && c.ciencia_automatica !== undefined;
-  const confirmar = c.confirmar_na_entrada !== false && c.confirmar_na_entrada !== undefined;
-  if (!ciencia && !confirmar) return r;
+  const modoConf: string = ["entrada", "recebimento"].includes(c.confirmacao_automatica) ? c.confirmacao_automatica : "nao";
+  if (!ciencia && modoConf === "nao") return r;
   const tempoOk = () => Date.now() - inicio < TEMPO_MAXIMO_MS + 20_000;
 
   // recusas nas últimas 24 h (não insiste)
@@ -311,9 +312,12 @@ async function manifestacoesAutomaticas(admin: SupabaseClient, inicio: number): 
     }
   };
 
-  if (confirmar) {
-    const { data } = await admin.from("fiscal_notas").select(campos).eq("tipo", "nfe").eq("situacao", "autorizada").eq("entrada", "lancada")
-      .or("manifestacao.is.null,manifestacao.eq.ciencia").order("id").limit(AUTO_POR_EXECUCAO);
+  if (modoConf !== "nao") {
+    let q = admin.from("fiscal_notas").select(campos).eq("tipo", "nfe").eq("situacao", "autorizada")
+      .or("manifestacao.is.null,manifestacao.eq.ciencia");
+    if (modoConf === "entrada") q = q.eq("entrada", "lancada");
+    else q = q.neq("entrada", "ignorada"); // nota marcada como sem entrada: a decisão fica com o fiscal
+    const { data } = await q.order("id").limit(AUTO_POR_EXECUCAO);
     await rodar(data ?? [], "210200", "confirmação", "confirmacao");
   }
   if (ciencia) {
