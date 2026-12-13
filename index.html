@@ -8577,11 +8577,33 @@ async function saveUserRole(id){ const papel=$('#up_'+id).value; const setor=$('
   _comprasAssignees=null; toast('Usuário atualizado.','ok'); renderAdmin(); }
 /* Estorno do custo médio da nota (antes de tirar o saldo): se o custo não mudou desde a entrada, volta ao custo anterior
    gravado; senão retira a entrada da média — (saldo × custo atual − qtd × custo de entrada) ÷ (saldo − qtd). */
-function estornarCustoNota(n){ (n.itens||[]).slice().reverse().forEach(it=>{ const p=findProduct(it.code); if(!p||!(it.qty>0)||!(it.custo>0))return;
-  if(it.custoMedio!=null&&Math.abs((p.custo||0)-it.custoMedio)<0.0005){ p.custo=it.custoAnt||0; return; }
+function estornarCustoNota(n){ (n.itens||[]).slice().reverse().forEach(it=>{ const cod=codAtualProduto(it.code), unif=cod!==String(it.code); const p=findProduct(cod); if(!p||!(it.qty>0)||!(it.custo>0))return;
+  if(!unif&&it.custoMedio!=null&&Math.abs((p.custo||0)-it.custoMedio)<0.0005){ p.custo=it.custoAnt||0; return; }
   const S=Math.max(0,totalSaldoContabil(p.code)), rest=S-it.qty;
-  if(rest>0){ const c=(S*(p.custo||0)-it.qty*it.custo)/rest; if(c>=0)p.custo=c; else if(it.custoAnt!=null)p.custo=it.custoAnt; }
-  else if(it.custoAnt!=null)p.custo=it.custoAnt; }); }
+  if(rest>0){ const c=(S*(p.custo||0)-it.qty*it.custo)/rest; if(c>=0)p.custo=c; else if(!unif&&it.custoAnt!=null)p.custo=it.custoAnt; }
+  else if(!unif&&it.custoAnt!=null)p.custo=it.custoAnt; }); }
+/* código atual de um produto: se o código foi unificado em outro (Unificar produtos), segue para o que ficou */
+function codAtualProduto(code){ let x=String(code); const vistos=new Set(); const un=(state.config&&state.config.unificacoes)||[];
+  while(!findProduct(x)&&!vistos.has(x)){ vistos.add(x); const u=un.filter(u=>String(u.de)===x).pop(); if(!u)break; x=String(u.para); }
+  return x; }
+/* Exclusão de nota: o estorno não pode deixar saldo negativo. Confere no banco o saldo de cada produto da nota
+   (no código atual, se foi unificado) na obra e devolve o que impede a exclusão. */
+async function notaExclusaoChecar(n){
+  const {data:mv,error}=await sb.from('movimentos_estoque').select('id,obra,code,qty,descricao').eq('nota_id',n.id);
+  if(error)return {erro:error.message};
+  const tot={}; (mv||[]).forEach(r=>{ const k=r.obra+'|'+codAtualProduto(r.code); const t=tot[k]=tot[k]||{obra:r.obra,code:codAtualProduto(r.code),de:String(r.code),desc:r.descricao,qty:0}; t.qty+=Number(r.qty)||0; });
+  const ls=Object.values(tot).filter(t=>t.qty>0); if(!ls.length)return {mv:mv||[],falta:[]};
+  const obras=[...new Set(ls.map(t=>t.obra))], codes=[...new Set(ls.map(t=>t.code))];
+  const {data:sd,error:e2}=await sb.from('saldos_estoque').select('obra_id,code,saldo').in('obra_id',obras).in('code',codes);
+  if(e2)return {erro:e2.message};
+  const sal={}; (sd||[]).forEach(r=>sal[r.obra_id+'|'+r.code]=Number(r.saldo)||0);
+  const falta=ls.map(t=>Object.assign(t,{saldo:sal[t.obra+'|'+t.code]||0})).filter(t=>t.saldo-t.qty<-1e-6);
+  return {mv:mv||[],falta}; }
+function notaExclusaoBloqueio(n,falta){ const p=c=>findProduct(c);
+  modal(`<h3>Não é possível excluir a NF ${esc(n.numero)}</h3><p class="mp">O estorno da nota deixaria saldo negativo: parte do que entrou por ela já saiu do estoque (consumo, requisição, transferência etc.). Para excluir, primeiro desfaça as saídas ou faça a entrada que falta.</p>
+    <div class="tbl-wrap"><table><thead><tr><th>Produto</th><th>Obra</th><th class="num">Entrou pela nota</th><th class="num">Saldo hoje</th><th class="num">Ficaria</th></tr></thead><tbody>
+    ${falta.map(t=>`<tr><td>${esc((p(t.code)||{}).desc||t.desc||t.code)}<div class="muted mono" style="font-size:11px">${esc(t.code)}${t.de!==t.code?` · na nota: ${esc(t.de)} (unificado)`:''}</div></td><td>${esc(obraName(t.obra))}</td><td class="num">${numf(t.qty)}</td><td class="num">${numf(t.saldo)}</td><td class="num neg">${numf(t.saldo-t.qty)}</td></tr>`).join('')}</tbody></table></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn primary" onclick="closeModal()">Entendi</button></div>`); }
 /* ===== Recálculo do custo médio pelo histórico =====
    Refaz a média ponderada de cada produto em ordem de data: entradas (custo do item da nota, que já inclui frete/impostos
    quando houve) e ajustes positivos entram na média; saídas e ajustes negativos só baixam o saldo; transferências não mudam
@@ -8694,14 +8716,25 @@ async function reprocXmlAplicar(){ const R=_reproc; if(!R)return; const n=state.
         const lm=state.movements.find(m=>m.id===r.id); if(lm){ lm.valorUnit=vu; lm.valorTotal=vt; } } }catch(e){ console.warn('reprocXml movimentos:',e); }
     toast('XML reprocessado. Confira o recálculo do custo médio.','ok');
     recalcAbrir([...codes]); }); }
-function deleteNotaId(id,fromEntrada){ const n=state.notas.find(x=>x.id===id); if(!n)return; requireSupervisor(`Excluir NF ${n.numero}`,async()=>{
+async function deleteNotaId(id,fromEntrada){ const n=state.notas.find(x=>x.id===id); if(!n)return;
+  { const ck=await notaExclusaoChecar(n); if(ck.erro){ toast('Não consegui conferir o saldo da nota: '+esc(ck.erro),'err'); return; }
+    if(ck.falta.length){ notaExclusaoBloqueio(n,ck.falta); return; } }
+  requireSupervisor(`Excluir NF ${n.numero}`,async()=>{
+  /* confere de novo (o saldo pode ter mudado enquanto a senha era digitada) */
+  { const ck=await notaExclusaoChecar(n); if(ck.erro){ toast('Não consegui conferir o saldo da nota: '+esc(ck.erro),'err'); return; }
+    if(ck.falta.length){ notaExclusaoBloqueio(n,ck.falta); return; } }
   /* estorna só o que o banco de fato apagou: se a exclusão rodar duas vezes (duplo clique, ou outra pessoa
      excluindo a mesma nota ao mesmo tempo), a segunda não acha mais nada e não abate o saldo de novo */
   const {data:mvNota,error:eN}=await sb.from('movimentos_estoque').delete().eq('nota_id',id).select('*');
   if(eN){ toast('Erro ao excluir as movimentações da nota: '+eN.message,'err'); return; }
   if(!state.notas.some(x=>x.id===id)){ toast('Esta nota já foi excluída.','warn'); return; }
   estornarCustoNota(n);
-  (mvNota||[]).map(rowToMov).forEach(m=>addSaldo(m.obra,m.code,-m.qty,m.lotes));
+  (mvNota||[]).map(rowToMov).forEach(m=>{ const cod=codAtualProduto(m.code);
+    if(cod===String(m.code)){ addSaldo(m.obra,m.code,-m.qty,m.lotes); return; }
+    /* produto unificado depois da entrada: o saldo está no produto que ficou; o estorno sai dele e fica registrado nos dois códigos */
+    addSaldo(m.obra,cod,-m.qty); const P=findProduct(cod), ts=Date.now();
+    pushMov({id:uid(),ts,tipo:'ajuste',obra:m.obra,code:m.code,desc:m.desc,qty:m.qty,valorUnit:m.valorUnit,valorTotal:m.qty*m.valorUnit,doc:`Estorno da NF ${n.numero} excluída: entrada no código ${m.code}, unificado em ${cod}`,saldo:saldoTotalOf(m.obra,m.code)});
+    pushMov({id:uid(),ts:ts+1,tipo:'ajuste',obra:m.obra,code:cod,desc:P?P.desc:m.desc,qty:-m.qty,valorUnit:m.valorUnit,valorTotal:-m.qty*m.valorUnit,doc:`Estorno da NF ${n.numero} excluída (entrada no código antigo ${m.code}, unificado)`,saldo:saldoTotalOf(m.obra,cod)}); });
   state.movements=state.movements.filter(m=>m.notaId!==id);
   state.notas=state.notas.filter(x=>x.id!==id); save('NF '+n.numero+' excluída e estornada'); if(fromEntrada)drawNfHist(); else renderAdmin(); toast('Nota excluída e estornada.','warn'); }); }
 /* ===== Backup automático no OneDrive =====
