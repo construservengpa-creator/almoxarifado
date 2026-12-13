@@ -3603,7 +3603,8 @@ async function processNf(force){
   const ctrlNf=ctrlLerCampos('nf');
   /* Card obrigatório no Controle de Notas: envia antes de mexer no estoque */
   if(!isOnline){ toast('Sem conexão: a entrada exige enviar a nota ao Controle de Notas. Conecte-se e tente de novo.','err'); return; }
-  if(!ctrlNf.obraId){ toast('Selecione a obra no Controle de Notas.','err'); return; }
+  if(!ctrlNf.obraId&&!ctrlNf.obraEstoqueNova){ toast('Selecione a obra no Controle de Notas.','err'); return; }
+  if(!(await ctrlGarantirObra(ctrlNf)))return;
   const xmlExtra=_nfXmlExtra||{};
   const valorNota=xmlExtra.vNF>0?xmlExtra.vNF:+totalCheck.toFixed(2); /* valor da NF sem o CT-e */
   const btn=document.querySelector('button[onclick="processNf()"]'); const btnTxt=btn?btn.textContent:'';
@@ -4427,17 +4428,39 @@ async function ctrlCarregarObras(px,obraEstoque,cnpj){ const el=$('#'+px+'CtrlOb
   if(!isOnline){ el.innerHTML='<option value="">(sem conexão)</option>'; return; }
   let obras; try{ obras=await ctrlObrasLista(); }catch(e){ const el2=$('#'+px+'CtrlObra'); if(el2)el2.innerHTML='<option value="">(não carregou — '+esc((e&&e.message)||'erro')+')</option>'; return; }
   const sel=$('#'+px+'CtrlObra'); if(!sel)return; const want=sel.value||sel.dataset.want||'';
-  sel.innerHTML='<option value="">Selecione...</option>'+obras.map(o=>`<option value="${o.id}">${esc((o.codigo?o.codigo+' - ':'')+o.nome)}</option>`).join('');
+  const novas=ctrlObrasSoEstoque();
+  sel.innerHTML='<option value="">Selecione...</option>'+`<optgroup label="Obras do Controle de Notas">`+obras.map(o=>`<option value="${o.id}">${esc((o.codigo?o.codigo+' - ':'')+o.nome)}</option>`).join('')+'</optgroup>'
+    +(novas.length?`<optgroup label="Só no Estoque — serão cadastradas no Controle ao enviar">`+novas.map(o=>`<option value="e:${esc(o.id)}">＋ ${esc(o.nome)}</option>`).join('')+'</optgroup>':'');
   if(want&&obras.some(o=>String(o.id)===String(want))){ sel.value=String(want); sel.dataset.manual='1'; }
   else ctrlSugerirObra(px,obraEstoque,cnpj); }
+/* Obras do Estoque e do Controle: mesmo nome sem diferenciar maiúsculas, acentos e espaços (no Controle vale "código - nome" também) */
+const ctrlNorm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+function ctrlObraPorNome(nome){ const n=ctrlNorm(nome); return n&&(_ctrlObras||[]).find(o=>ctrlNorm(o.nome)===n||(o.codigo&&ctrlNorm(o.codigo+' - '+o.nome)===n))||null; }
+/* obras do Estoque sem correspondente no Controle (nem pelo nome, nem pela última obra do Controle usada para ela) */
+function ctrlObrasSoEstoque(){ const ids=new Set((_ctrlObras||[]).map(o=>String(o.id))), map=state.obraControleMap||{};
+  return (state.obras||[]).filter(o=>o&&o.nome&&!ctrlObraPorNome(o.nome)&&!ids.has(String(map[o.id]||''))).sort((a,b)=>String(a.nome).localeCompare(String(b.nome))); }
+/* Obra só do Estoque escolhida: cadastra no Controle (ou pega a que já existe com o mesmo nome) antes de enviar a nota */
+async function ctrlGarantirObra(ctrl){ if(!ctrl.obraEstoqueNova)return true; const o=(state.obras||[]).find(x=>x.id===ctrl.obraEstoqueNova);
+  if(!o){ toast('Obra do estoque não encontrada.','err'); return false; }
+  let r; try{ r=await ctrlApi({acao:'criar_obra',nome:o.nome}); }
+  catch(e){ const m=(e&&e.message)||'erro';
+    toast(/número e fornecedor/i.test(m)?'O Controle de Notas ainda não aceita cadastrar obra pelo Estoque (falta publicar a atualização da função lá). Cadastre a obra "'+esc(o.nome)+'" no Controle de Notas e recarregue esta página.':'Não foi possível cadastrar a obra no Controle de Notas: '+esc(m),'err'); return false; }
+  const nova=r&&r.obra; if(!nova||!nova.id){ toast('O Controle de Notas não devolveu a obra criada.','err'); return false; }
+  if(_ctrlObras&&!_ctrlObras.some(x=>String(x.id)===String(nova.id)))_ctrlObras.push(nova);
+  ctrl.obraId=Number(nova.id); delete ctrl.obraEstoqueNova;
+  if(!state.obraControleMap)state.obraControleMap={}; state.obraControleMap[o.id]=ctrl.obraId;
+  toast(r.criada?'Obra "'+esc(nova.nome)+'" cadastrada no Controle de Notas. Lá, defina quem valida as notas dela.':'Obra "'+esc(nova.nome)+'" já existia no Controle de Notas: a nota foi para ela.','ok');
+  return true; }
 /* Sugere a obra do Controle: a última usada para esta obra do estoque; senão a única obra com o CNPJ do destinatário. Não mexe se o usuário já escolheu. */
 function ctrlSugerirObra(px,obraEstoque,cnpj){ const el=$('#'+px+'CtrlObra'); if(!el||!_ctrlObras||el.dataset.manual==='1')return;
   const ok=id=>id&&_ctrlObras.some(o=>String(o.id)===String(id));
   let id=(state.obraControleMap||{})[obraEstoque];
+  if(!ok(id)){ const oe=(state.obras||[]).find(o=>o.id===obraEstoque); const pn=oe&&ctrlObraPorNome(oe.nome); id=pn?pn.id:''; }
   if(!ok(id)){ id=''; const d=onlyDigits(cnpj); if(d){ const m=_ctrlObras.filter(o=>(o.cnpjs||[]).some(c=>onlyDigits(c)===d)); if(m.length===1)id=m[0].id; } }
   el.value=ok(id)?String(id):''; }
 function ctrlLerCampos(px){ const v=id=>{ const e=$('#'+px+id); return e?e.value.trim():''; };
-  const c={obraId:v('CtrlObra')?Number(v('CtrlObra')):null, pedidoCompras:v('CtrlPedido')||null, vencimento:v('CtrlVenc')||null,
+  const ov=v('CtrlObra'), nova=ov.startsWith('e:')?ov.slice(2):null;
+  const c={obraId:ov&&!nova?Number(ov):null, obraEstoqueNova:nova, pedidoCompras:v('CtrlPedido')||null, vencimento:v('CtrlVenc')||null,
     formaPagamento:v('CtrlForma')||null, frete:v('CtrlFrete')||'nao', prioridade:v('CtrlPrior')||'media'};
   if(c.frete==='sim')Object.assign(c,{freteCte:v('CtrlFreteCte')||null, freteTransportador:v('CtrlFreteTransp')||null,
     freteValor:v('CtrlFreteValor')!==''?Number(v('CtrlFreteValor')):null, freteFormaPagamento:v('CtrlFreteForma')||null, freteVencimento:v('CtrlFreteVenc')||null});
@@ -4461,8 +4484,9 @@ function ctrlReenviarModal(id){ const n=state.notas.find(x=>x.id===id); if(!n)re
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button class="btn ghost" onclick="notaDetalhe('${n.id}')">Voltar</button><button class="btn primary" id="crEnviar" onclick="ctrlReenviar('${n.id}')">📤 Enviar</button></div>`);
   ctrlCarregarObras('cr',n.obra,n.cnpjTomador); }
 async function ctrlReenviar(id){ const n=state.notas.find(x=>x.id===id); if(!n)return; const ctrl=ctrlLerCampos('cr');
-  if(!ctrl.obraId){ toast('Escolha a obra no Controle de Notas.','err'); return; }
+  if(!ctrl.obraId&&!ctrl.obraEstoqueNova){ toast('Escolha a obra no Controle de Notas.','err'); return; }
   const b=$('#crEnviar'); if(b)b.disabled=true;
+  if(!(await ctrlGarantirObra(ctrl))){ if(b)b.disabled=false; return; }
   const anexos=ctrlLerAnexos('cr');
   const ok=await enviarNotaControle(Object.assign({numero:n.numero,fornecedor:n.forn,valor:n.valorNF||n.valor||0,dataEmissao:n.dataEmissao||null,chaveAcesso:n.chave||null,cnpjEmitente:n.cnpjEmit||null,cnpjDestinatario:n.cnpjTomador||null,destinatario:n.destinatario||null,obraNome:obraName(n.obra),estoqueNotaId:n.id,
     descricao:'Recebida no estoque ('+obraName(n.obra)+') · '+(n.itens||[]).length+' item(ns)'},ctrl),anexos);
