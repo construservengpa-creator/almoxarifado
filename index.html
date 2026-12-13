@@ -10650,15 +10650,28 @@ async function scDrawPcs(){ const box=$('#scBody'); if(!box)return; if(!await sc
   const [r]=await Promise.all([q,scLoadAlc().catch(()=>null)]); if(_scAba!=='pedidos'||_scPcDet||!$('#scBody'))return;
   if(r.error){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${scErr(r.error)}</div></div>`; return; }
   const l=r.data||[];
+  /* recebimento: soma do recebido × pedido dos itens (só pedidos aprovados em diante) */
+  const recIds=l.filter(p=>SC_PC_POS.includes(p.status)).map(p=>p.id), rec={};
+  if(recIds.length){ const ri=await sb.from('compras_pedido_itens').select('pedido_id,quantidade,quantidade_recebida').in('pedido_id',recIds);
+    if(_scAba!=='pedidos'||_scPcDet||!$('#scBody'))return;
+    (ri.data||[]).forEach(i=>{ const x=rec[i.pedido_id]||(rec[i.pedido_id]={q:0,r:0,n:0,ok:0}); const q=Number(i.quantidade)||0, rr=Math.min(Number(i.quantidade_recebida)||0,q);
+      x.q+=q; x.r+=rr; x.n++; if(rr>=q-1e-9)x.ok++; }); }
   box.innerHTML=sc3Aviso()+`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
       <div class="field" style="margin:0"><label>Situação</label><select onchange="_scPcFiltro=this.value;scDrawPcs()" style="width:auto">${[['andamento','Pendentes e em aprovação'],['areceber','Aprovados · a receber'],['concluidos','Recebidos e encerrados'],['cancelados','Cancelados'],['todos','Todos']].map(([k,t])=>`<option value="${k}"${_scPcFiltro===k?' selected':''}>${t}</option>`).join('')}</select></div>
       <div class="muted" style="font-size:12px;padding-bottom:8px">Pedidos nascem de uma cotação concluída ("Gerar pedidos") ou da compra direta na mesa.</div></div>
-    <div class="tbl-wrap"><table><thead><tr><th>Nº</th><th>Fornecedor</th><th>Obra</th><th>Origem</th><th class="num">Valor</th><th>Situação</th></tr></thead><tbody>
+    <div class="tbl-wrap"><table><thead><tr><th>Nº</th><th>Fornecedor</th><th>Obra</th><th>Origem</th><th class="num">Valor</th><th>Situação</th><th>Recebimento</th></tr></thead><tbody>
     ${l.map(p=>`<tr style="cursor:pointer" onclick="scPcAbrir(${p.id})"><td class="mono"><b>${scPcNum(p.id)}</b><div class="muted" style="font-size:11px">${scQuando(p.criado_em)}</div></td><td>${esc(p.fornecedor_nome||'—')}</td>
       <td style="font-size:12.5px">${esc(p.obra_nome||p.obra_id)}</td><td style="font-size:12.5px">${p.cotacao_id?scCotNum(p.cotacao_id):'Compra direta'}</td><td class="num"><b>${money(p.valor_total)}</b></td>
-      <td>${scPill(SC_PC_ST,p.status)}${p.status==='em_aprovacao'?`<div class="muted" style="font-size:11px">alçada ${(p.niveis||[]).indexOf(p.nivel_atual)+1}/${(p.niveis||[]).length}: ${esc(scAlcNome(p.nivel_atual))}</div>`:''}${scPcAberto(p.status)?`<div class="muted" style="font-size:11px">${p.previsao_entrega?`<span style="${String(p.previsao_entrega)<scHoje()?'color:#c0392b':''}">prev. ${scData(p.previsao_entrega)}</span>`:p.enviado_fornecedor_em?'aguardando confirmação':'não enviado ao fornecedor'}</div>`:''}</td></tr>`).join('')
-      ||'<tr><td colspan="6" class="empty" style="padding:20px">Nenhum pedido aqui.</td></tr>'}</tbody></table></div>`; }
+      <td>${scPill(SC_PC_ST,p.status)}${p.status==='em_aprovacao'?`<div class="muted" style="font-size:11px">alçada ${(p.niveis||[]).indexOf(p.nivel_atual)+1}/${(p.niveis||[]).length}: ${esc(scAlcNome(p.nivel_atual))}</div>`:''}${scPcAberto(p.status)?`<div class="muted" style="font-size:11px">${p.previsao_entrega?`<span style="${String(p.previsao_entrega)<scHoje()?'color:#c0392b':''}">prev. ${scData(p.previsao_entrega)}</span>`:p.enviado_fornecedor_em?'aguardando confirmação':'não enviado ao fornecedor'}</div>`:''}</td><td>${scPcRecebHtml(p,rec[p.id])}</td></tr>`).join('')
+      ||'<tr><td colspan="7" class="empty" style="padding:20px">Nenhum pedido aqui.</td></tr>'}</tbody></table></div>`; }
 
+const SC_PC_POS=['aprovado','enviado','recebido_parcial','recebido','encerrado'];
+/* Pendente (nada recebido) · Parcialmente recebido (x%) · Atendido (tudo recebido) */
+function scPcRecebHtml(p,x){ if(!SC_PC_POS.includes(p.status)||!x||!(x.q>0))return '<span class="muted">—</span>';
+  const pct=Math.round(x.r/x.q*100), tudo=x.ok===x.n, nada=x.r<=0;
+  const pill=tudo?'<span class="pill aprovada">Atendido</span>':nada?'<span class="pill pendente">Pendente</span>':'<span class="pill em_separacao">Parcialmente recebido</span>';
+  const sub=tudo?'100% recebido':nada?(p.status==='encerrado'?'encerrado sem receber':'nada recebido'):`${pct}% recebido · ${x.ok}/${x.n} ite${x.n>1?'ns':'m'} completo${x.n>1?'s':''}`+(p.status==='encerrado'?' · encerrado':'');
+  return pill+`<div class="muted" style="font-size:11px">${sub}</div>`+(tudo||nada?'':`<div style="height:4px;background:#eee;border-radius:3px;margin-top:3px;width:110px"><div style="height:4px;width:${Math.min(pct,100)}%;background:#2766b8;border-radius:3px"></div></div>`); }
 async function scPcCarregar(id){ const [p,it,ap,ev,,rc]=await Promise.all([sb.from('compras_pedidos').select('*').eq('id',id).single(),sb.from('compras_pedido_itens').select('*').eq('pedido_id',id).order('id'),
     sb.from('compras_pedido_aprovacoes').select('*').eq('pedido_id',id).order('id'),sb.from('compras_eventos').select('*').eq('pedido_id',id).order('id'),scLoadAlc(),
     _sc3Ok===false?{data:[]}:sb.from('compras_pc_recebimentos').select('*').eq('pedido_id',id).order('id')]);
