@@ -3384,6 +3384,7 @@ function importXml(content){
         xml:Object.assign({cProd, cEAN, xProd, uCom, qty, custo, custoNF, ncm, cst, rastro, cnpj:onlyDigits(emitCnpjX)},ex), link:null, fator:1, lembrar:true};
       autoVincular(it); if(it.link)auto++; nfLotesSync(it);
       nfItems.push(it); add++; });
+    auto+=nfPcAutoVinc();
     if(nNF&&$('#nfNum'))$('#nfNum').value=String(nNF).replace(/\D/g,''); if(forn&&$('#nfForn'))$('#nfForn').value=forn;
     const dhEmi=ide?(txt(ide,'dhEmi')||txt(ide,'dEmi')):''; if(dhEmi&&$('#nfData'))$('#nfData').value=dhEmi.slice(0,10);
     const emitCnpj=emit?txt(emit,'CNPJ'):''; if(emitCnpj&&$('#nfCnpjEmit'))$('#nfCnpjEmit').value=emitCnpj;
@@ -3393,7 +3394,7 @@ function importXml(content){
     ctrlPreencherDoXml(doc);
     const dest=tagsOf(doc,'dest')[0]; const destDoc=dest?(txt(dest,'CNPJ')||txt(dest,'CPF')):''; if(destDoc&&$('#nfCnpjTom'))$('#nfCnpjTom').value=destDoc;
     if($('#xmlText'))$('#xmlText').value='';
-    drawNfItems(); toast(`XML lido · ${add} item(ns) carregado(s)`+(auto?` · ${auto} vinculado(s) automaticamente`:'')+(add-auto?` · ${add-auto} sem vínculo`:'')+(Math.abs(acresTotal)>=0.005?` · ${money(acresTotal)} de frete/impostos/despesas${acresTotal<0?' (líquido de desconto)':''} incluídos no custo dos itens`:'')+'.','ok');
+    drawNfItems(); drawNfPcBanner(); toast(`XML lido · ${add} item(ns) carregado(s)`+(auto?` · ${auto} vinculado(s) automaticamente`:'')+(add-auto?` · ${add-auto} sem vínculo`:'')+(Math.abs(acresTotal)>=0.005?` · ${money(acresTotal)} de frete/impostos/despesas${acresTotal<0?' (líquido de desconto)':''} incluídos no custo dos itens`:'')+'.','ok');
   }catch(e){ toast('Erro ao ler XML: '+e.message,'err'); }
 }
 /* Itens da NF-e com o custo de entrada = valor unitário da NF + frete, seguro, outras despesas, IPI e ICMS-ST do item − desconto.
@@ -3488,12 +3489,34 @@ function autoVincular(it){ const x=it.xml;
   const pe=x.cEAN&&findByCodeOrAux(x.cEAN); if(pe){ aplicarVinculo(it,pe,1,'ean'); return; }
   const pc=x.cProd&&findByCodeOrAux(x.cProd); if(pc){ aplicarVinculo(it,pc,1,'codigo'); return; }
   it.link=null; }
-const VINC_ORIG={memoria:'vínculo salvo',ean:'mesmo EAN',codigo:'mesmo código',manual:'manual'};
+const VINC_ORIG={memoria:'vínculo salvo',ean:'mesmo EAN',codigo:'mesmo código',manual:'manual',pedido:'item do pedido'};
 function vincCellHTML(it,i){ const x=it.xml;
   const orig=`<div class="refline">NF: <span class="mono">${esc(x.cProd||'—')}</span> · ${esc(x.xProd)} · ${numf(x.qty)} ${esc(x.uCom)} × ${money(x.custoNF!=null?x.custoNF:x.custo)}${nfExtrasLista(x).map(e=>` ${e.neg?'−':'+'} ${e.l.toLowerCase()} ${money(e.v)}`).join('')}${x.ncm?` · NCM <span class="mono">${esc(x.ncm)}</span>`:''}${x.cst?` · CST <span class="mono">${esc(x.cst)}</span>`:''}</div>${x.ibsCbs&&!(x.ibs||x.cbs)?`<div class="refline">${esc(ibsCbsTxt(x.ibsCbs))} (crédito — fora do custo)</div>`:''}`;
   if(it.link){ return orig+`<div style="margin-top:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="pill good" style="font-size:10px">🔗 vinculado · ${VINC_ORIG[it.origem]||'manual'}</span>${it.fator!==1?`<span class="pill tr" style="font-size:10px">1 ${esc(x.uCom)} = ${numf(it.fator)} ${esc(it.unit)}</span>`:''}<button class="btn ghost sm" style="padding:2px 8px;font-size:11px" onclick="vincModal(${i})">Alterar</button></div>`; }
-  const sug=sugestoesVinc(it,1)[0];
-  return orig+`<div style="margin-top:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="pill high" style="font-size:10px">+ será cadastrado como novo</span><button class="btn dark sm" style="padding:2px 8px;font-size:11px" onclick="vincModal(${i})">🔗 Vincular a insumo existente</button>${sug?`<span class="muted" style="font-size:11px">sugestão: ${esc(sug.p.desc)}</span>`:''}</div>`; }
+  const sug=sugestoesVinc(it,1)[0], pcs=nfPcSugItem(it);
+  return orig+`<div style="margin-top:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="pill high" style="font-size:10px">+ será cadastrado como novo</span>${pcs?`<button class="btn primary sm" style="padding:2px 8px;font-size:11px" onclick="nfVincPedido(${i})">🔗 É o item do pedido: ${esc(pcs.desc)}</button>`:''}<button class="btn dark sm" style="padding:2px 8px;font-size:11px" onclick="vincModal(${i})">🔗 Vincular a insumo existente</button>${sug&&!pcs?`<span class="muted" style="font-size:11px">sugestão: ${esc(sug.p.desc)}</span>`:''}</div>`; }
+/* ===== Nota de um pedido de compra: liga os itens do XML aos itens do pedido =====
+   O vínculo nota × pedido é pelo código do produto; um item do XML cadastrado como produto novo nunca casaria com o
+   pedido. Por isso, com a nota ligada a um pedido (_nfPc), os itens do XML sem vínculo são comparados com os itens
+   pendentes do pedido (descrição e unidade). */
+function nfPcItensLivres(){ if(!_nfPc)return []; const usados=new Set(nfItems.filter(i=>i.link).map(i=>String(i.link)));
+  return (_nfPc.itens||[]).filter(pi=>!usados.has(String(pi.code))&&findProduct(pi.code)); }
+function nfPcScore(it,pi){ const p=findProduct(pi.code); const x=it.xml;
+  return Math.max(simScore(x.xProd,pi.desc||''),p?simScore(x.xProd,p.desc+' '+(p.ref||'')):0)+(nfUn(p&&p.unit||pi.unit)===nfUn(x.uCom)?.05:0); }
+function nfUn(u){ u=normTxt(u).trim(); return ({LT:'L',LITRO:'L',LITROS:'L',UND:'UN',UNID:'UN',UNIDADE:'UN',PC:'UN',PCA:'UN',PECA:'UN'})[u]||u; }
+/* item do pedido sugerido para um item do XML sem vínculo: o mais parecido; se só sobrar um de cada lado, ele mesmo */
+function nfPcSugItem(it){ if(!_nfPc||!it||!it.xml||it.link)return null; const livres=nfPcItensLivres(); if(!livres.length)return null;
+  const semV=nfItems.filter(i=>i.xml&&!i.link);
+  const ord=livres.map(pi=>({pi,s:nfPcScore(it,pi)})).sort((a,b)=>b.s-a.s);
+  if(ord[0].s>=.3)return ord[0].pi; if(livres.length===1&&semV.length===1)return livres[0]; return null; }
+/* liga automaticamente quando a unidade é a mesma (fator 1); com unidade diferente fica a sugestão para conferir */
+function nfPcAutoVinc(){ if(!_nfPc)return 0; let n=0;
+  nfItems.filter(i=>i.xml&&!i.link).forEach(it=>{ const pi=nfPcSugItem(it); const p=pi&&findProduct(pi.code);
+    if(p&&nfUn(p.unit)===nfUn(it.xml.uCom)){ aplicarVinculo(it,p,1,'pedido'); n++; } });
+  return n; }
+function nfVincPedido(i){ const it=nfItems[i]; const pi=nfPcSugItem(it); const p=pi&&findProduct(pi.code); if(!p)return;
+  if(nfUn(p.unit)===nfUn(it.xml.uCom)){ aplicarVinculo(it,p,1,'pedido'); drawNfItems(); toast(`Vinculado a ${p.desc} (item do pedido).`,'ok'); return; }
+  vincModal(i); vincCtx.sel=p; drawVincSel(); toast(`Unidades diferentes (${esc(it.xml.uCom)} na nota, ${esc(p.unit||'UN')} no cadastro): confira a conversão.`,'warn'); }
 function drawVincResumo(){ const el=$('#vincResumo'); if(!el)return; const xs=nfItems.filter(i=>i.xml); if(!xs.length){el.innerHTML='';return;}
   const v=xs.filter(i=>i.link).length, nv=xs.length-v;
   el.innerHTML=`<div style="margin-top:14px;padding:10px 14px;border-radius:9px;background:${nv?'#fff7e6':'#eefaf3'};border:1px solid ${nv?'#f3d59a':'#bfe8d2'};font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -3504,10 +3527,12 @@ let vincCtx={i:-1,cands:[],sel:null};
 function vincModal(i){ const it=nfItems[i]; if(!it||!it.xml)return; const x=it.xml;
   vincCtx={i,cands:[],sel:it.link?findProduct(it.link):null};
   const sug=sugestoesVinc(it,5);
+  vincCtx.pc=_nfPc?nfPcItensLivres().map(pi=>findProduct(pi.code)).filter(Boolean):[];
   modal(`<h3>Vincular insumo da nota</h3>
     <div style="background:#f7f4ee;border-radius:9px;padding:10px 12px;font-size:12.5px;margin:8px 0 14px">
       <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:#8a8377;font-weight:700;margin-bottom:3px">Item na NF-e</div>
       <b>${esc(x.xProd)}</b><br><span class="muted">Cód. fornecedor <span class="mono">${esc(x.cProd||'—')}</span>${x.cEAN?` · EAN <span class="mono">${esc(x.cEAN)}</span>`:''} · ${numf(x.qty)} ${esc(x.uCom)} × ${money(x.custo)}</span></div>
+    ${vincCtx.pc.length?`<div style="font-size:11px;color:#2e7d32;text-transform:uppercase;letter-spacing:.5px;font-weight:700;margin-bottom:6px">Itens pendentes do pedido ${scPcNum(_nfPc.id)}</div>${vincListHTML(vincCtx.pc,'pc')}<div style="height:10px"></div>`:''}
     ${sug.length?`<div style="font-size:11px;color:#8a8377;text-transform:uppercase;letter-spacing:.5px;font-weight:700;margin-bottom:6px">Sugestões por descrição</div><div id="vincSug"></div>`:''}
     <div class="search" style="max-width:none;margin-top:10px"><span class="si">⌕</span><input id="vincSearch" placeholder="Buscar insumo cadastrado (nome, código, auxiliar)..." autocomplete="off"></div>
     <div id="vincResults"></div>
@@ -3521,7 +3546,7 @@ function vincModal(i){ const it=nfItems[i]; if(!it||!it.xml)return; const x=it.x
   drawVincSel(); setTimeout(()=>{ const s=$('#vincSearch'); if(s)s.focus(); },50);
 }
 function vincListHTML(list,src,scores){ return `<div class="tbl-wrap" style="margin-top:6px"><table><tbody>`+list.map((p,k)=>`<tr><td>${esc(p.desc)}<br><span class="muted" style="font-size:11px">${esc(p.code)}${p.aux?' · aux '+esc(p.aux):''} · ${esc(p.unit||'UN')} · ${saldoNfTxt(p)} · custo ${money(p.custo||0)}${scores?` · ${Math.round(Math.min(1,scores[k])*100)}% semelhante`:''}</span></td><td class="num" style="width:96px"><button class="btn ghost sm" onclick="vincEscolher('${src}',${k})">Selecionar</button></td></tr>`).join('')+`</tbody></table></div>`; }
-function vincEscolher(src,k){ const p=src==='sug'?vincCtx.sug[k]:vincCtx.cands[k]; if(!p)return; vincCtx.sel=p; drawVincSel(); }
+function vincEscolher(src,k){ const p=src==='sug'?vincCtx.sug[k]:src==='pc'?vincCtx.pc[k]:vincCtx.cands[k]; if(!p)return; vincCtx.sel=p; drawVincSel(); }
 function drawVincSel(){ const box=$('#vincSelBox'); if(!box)return; const it=nfItems[vincCtx.i]; const p=vincCtx.sel; const x=it.xml;
   if(!p){ box.innerHTML=`<div class="muted" style="font-size:12.5px">Selecione um insumo acima para vincular.</div>`; return; }
   const mem=(state.vinculosNF||{})[vincKey(x.cnpj,x.cProd)];
@@ -3537,7 +3562,7 @@ function drawVincSel(){ const box=$('#vincSelBox'); if(!box)return; const it=nfI
   $('#vincFator').oninput=prev; prev(); }
 function vincConfirmar(){ const it=nfItems[vincCtx.i]; const p=vincCtx.sel; if(!it||!p){toast('Selecione um insumo para vincular.','err');return;}
   const f=parseFloat($('#vincFator').value); if(!(f>0)){toast('Informe um fator de conversão maior que zero.','err');return;}
-  aplicarVinculo(it,p,f,'manual'); it.lembrar=$('#vincLembrar').checked; closeModal(); drawNfItems(); toast(`Vinculado a ${p.desc}.`,'ok'); }
+  aplicarVinculo(it,p,f,_nfPc&&(_nfPc.itens||[]).some(pi=>String(pi.code)===String(p.code))?'pedido':'manual'); it.lembrar=$('#vincLembrar').checked; closeModal(); drawNfItems(); toast(`Vinculado a ${p.desc}.`,'ok'); }
 function vincNovo(){ const it=nfItems[vincCtx.i]; if(!it)return; desfazerVinculo(it); closeModal(); drawNfItems(); toast('Item será cadastrado como produto novo.','ok'); }
 function vinculosSalvosModal(){ const v=state.vinculosNF||{}; const ks=Object.keys(v).sort((a,b)=>(v[b].ts||0)-(v[a].ts||0));
   modal(`<h3>Vínculos salvos</h3><p class="mp">Insumos de fornecedores que são vinculados automaticamente ao ler o XML.</p>
@@ -9379,6 +9404,8 @@ async function unificarExecutar(fica,sai){
     if(fotosLocais(c).length){ photos[fica]=fotosLocais(fica).concat(fotosLocais(c)); delete photos[c]; savePhotos(); }
     try{ await sb.from('produto_fotos').update({code:fica}).eq('code',c); }catch(e){}
     state.products=state.products.filter(x=>String(x.code)!==String(c));
+    /* vínculos salvos de itens de nota (fornecedor → produto) passam para o que fica */
+    Object.values(state.vinculosNF||{}).forEach(v=>{ if(v&&String(v.code)===String(c))v.code=fica; });
     if(!state.config)state.config={supHash:null};
     (state.config.unificacoes=state.config.unificacoes||[]).push({de:c,para:fica,desc:P.desc,em:Date.now(),por:profile.nome||profile.email});
   }
@@ -11042,12 +11069,18 @@ async function scPcMarcarEnviado(id,quieto){ const {error}=await sb.rpc('compras
 
 /* ---------- Pedido: recebimento ---------- */
 async function scPcReceber(id){
-  if(typeof nfItems!=='undefined'&&nfItems.some(i=>!i.reposPre)){ toast('Já existe uma nota em inserção na Entrada / Nota Fiscal. Conclua ou cancele essa nota antes.','err'); go('entrada'); return; }
+  const xmlAberto=typeof nfItems!=='undefined'&&activeTab==='entrada'&&!_nfPc&&!_nfRepos&&nfItems.length&&nfItems.every(i=>i.xml);
+  if(!xmlAberto&&typeof nfItems!=='undefined'&&nfItems.some(i=>!i.reposPre)){ toast('Já existe uma nota em inserção na Entrada / Nota Fiscal. Conclua ou cancele essa nota antes.','err'); go('entrada'); return; }
   if(typeof _nfRepos!=='undefined'&&_nfRepos){ toast('A Entrada está vinculada a uma solicitação de reposição. Desvincule antes.','err'); go('entrada'); return; }
   const {data,error}=await sb.rpc('compras_pc_a_receber',{p_obra:null}); if(error){ toast('Erro: '+scErr(error),'err'); return; }
   const p=(data||[]).find(x=>x.id===id); if(!p){ toast('Este pedido não está aguardando entrega.','err'); return; }
   const its=(p.itens||[]).filter(i=>Number(i.quantidade)>Number(i.recebida||0)); if(!its.length){ toast('Nada pendente de entrega neste pedido.','warn'); return; }
-  _nfPc={id:p.id,obra_id:p.obra_id,obra_nome:p.obra_nome||p.obra_id,forn:p.fornecedor_nome||'',cnpj:p.fornecedor_cnpj||'',itens:its.map(i=>({id:i.id,code:String(i.code)}))};
+  _nfPc={id:p.id,obra_id:p.obra_id,obra_nome:p.obra_nome||p.obra_id,forn:p.fornecedor_nome||'',cnpj:p.fornecedor_cnpj||'',itens:its.map(i=>({id:i.id,code:String(i.code),desc:i.descricao||'',unit:i.unidade||''}))};
+  if(xmlAberto){ /* nota (XML) já carregada na Entrada: mantém os itens dela e liga ao pedido */
+    const ob=$('#nfObra'); if(ob&&ob.value!==p.obra_id&&[...ob.options].some(o=>o.value===p.obra_id)){ ob.value=p.obra_id; if(typeof ctrlSugerirObra==='function')ctrlSugerirObra('nf',p.obra_id,($('#nfCnpjTom')||{}).value||''); }
+    const n=nfPcAutoVinc(); drawNfItems(); drawNfPcBanner();
+    const falta=nfItems.filter(i=>i.xml&&!i.link).length;
+    toast(`Nota ligada ao ${scPcNum(p.id)}`+(n?` · ${n} item(ns) vinculado(s) aos itens do pedido`:'')+(falta?` · ${falta} item(ns) sem vínculo: confira antes de dar entrada`:'')+'.',falta?'warn':'ok'); return; }
   nfItems=its.map(i=>{ const pr=findProduct(i.code);
     return {code:String(i.code),desc:pr?pr.desc:(i.descricao||''),unit:(pr&&pr.unit)||i.unidade||'UN',qty:Number(i.quantidade)-Number(i.recebida||0),custo:Number(i.valor_unitario)||0,preco:pr?(pr.preco||0):0,reposPre:true,pcPre:true}; });
   go('entrada'); }
@@ -11061,12 +11094,14 @@ function drawNfPcBanner(){ const el=$('#nfPcBanner'); if(!el)return;
   el.innerHTML=''; if(_nfRepos||!scPodeReceber())return;
   const obra=($('#nfObra')||{}).value; if(!obra)return; const seq=(drawNfPcBanner._s=(drawNfPcBanner._s||0)+1);
   sb.rpc('compras_pc_a_receber',{p_obra:obra}).then(({data,error})=>{ if(error||seq!==drawNfPcBanner._s||_nfPc||_nfRepos||!$('#nfPcBanner'))return; const l=data||[]; if(!l.length)return;
-    $('#nfPcBanner').innerHTML=`<div class="panel" style="border-left:4px solid #2e7d32;margin-bottom:16px"><div style="font-size:13px;margin-bottom:6px">📄 <b>${l.length} pedido(s) de compra aguardando entrega nesta obra.</b> <span class="muted" style="font-size:12px">A nota é de um deles? Clique em Receber para trazer os itens e vincular.</span></div>
+    const cnpjNf=onlyDigits(($('#nfCnpjEmit')||{}).value), xml=nfItems.length&&nfItems.every(i=>i.xml);
+    const mesmo=p=>!!cnpjNf&&onlyDigits(p.fornecedor_cnpj)===cnpjNf; l.sort((a,b)=>mesmo(b)-mesmo(a)); const temMesmo=l.some(mesmo);
+    $('#nfPcBanner').innerHTML=`<div class="panel" style="border-left:4px solid #2e7d32;margin-bottom:16px${temMesmo?';background:#f3faf3':''}"><div style="font-size:13px;margin-bottom:6px">📄 <b>${temMesmo?'Esta nota é de um fornecedor com pedido de compra aguardando entrega nesta obra.':l.length+' pedido(s) de compra aguardando entrega nesta obra.'}</b> <span class="muted" style="font-size:12px">${xml?'Se a nota for de um deles, clique em "Ligar a esta nota": os itens do XML são vinculados aos itens do pedido e, ao dar entrada, o pedido é baixado.':'A nota é de um deles? Clique em Receber para trazer os itens e vincular.'}</span></div>
       ${l.map(p=>{ const pend=(p.itens||[]).filter(i=>Number(i.quantidade)>Number(i.recebida||0)).length;
-        return `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:5px 0;border-top:1px solid #eee;font-size:12.5px"><div><b class="mono">${scPcNum(p.id)}</b> · ${esc(p.fornecedor_nome||'')} · ${money(p.valor_total)} · ${pend} item(ns) pendente(s)${p.previsao_entrega?' · prev. '+scData(p.previsao_entrega):''}${p.status==='recebido_parcial'?' · <span class="pill high" style="font-size:10px">parcial</span>':''}</div>
-          <button class="btn primary sm" onclick="scPcReceber(${p.id})">Receber</button></div>`; }).join('')}</div>`; }); }
+        return `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:5px 0;border-top:1px solid #eee;font-size:12.5px"><div><b class="mono">${scPcNum(p.id)}</b> · ${esc(p.fornecedor_nome||'')}${mesmo(p)?' <span class="pill good" style="font-size:10px">mesmo fornecedor da nota</span>':''} · ${money(p.valor_total)} · ${pend} item(ns) pendente(s)${p.previsao_entrega?' · prev. '+scData(p.previsao_entrega):''}${p.status==='recebido_parcial'?' · <span class="pill high" style="font-size:10px">parcial</span>':''}</div>
+          <button class="btn primary sm" onclick="scPcReceber(${p.id})">${xml?'Ligar a esta nota':'Receber'}</button></div>`; }).join('')}</div>`; }); }
 function scPodeReceber(){ return !!(_scPerm&&(_scPerm.receber||(_scPerm.admin&&_sc3Ok))); }
-function desvincularNfPc(){ _nfPc=null; nfItems=nfItems.filter(i=>!i.pcPre); drawNfItems(); drawNfPcBanner(); toast('Nota desvinculada do pedido de compra.','ok'); }
+function desvincularNfPc(){ _nfPc=null; nfItems=nfItems.filter(i=>!i.pcPre); nfItems.forEach(i=>{ if(i.xml&&i.origem==='pedido')desfazerVinculo(i); }); drawNfItems(); drawNfPcBanner(); toast('Nota desvinculada do pedido de compra.','ok'); }
 /* depois de dar entrada na nota do pedido: vincula uma linha da nota por item (mesmo código) */
 async function scPcAposNota(ctx,obraNota,movs){
   const abrir=()=>{ if(scVeModulo()&&scPode('comprador')){ _scPcDet=ctx.id; _scAba='pedidos'; go('suprimentos'); } else go('produtos'); };
@@ -11080,24 +11115,59 @@ async function scPcAposNota(ctx,obraNota,movs){
     if(fora.length)toast(`${fora.length} item(ns) do pedido não estavam na nota e continuam pendentes.`,'warn');
   }catch(e){ toast('Nota lançada, mas houve um erro ao vincular ao pedido: '+esc(e.message||String(e)),'err'); }
   refreshSupBadge(); abrir(); }
-/* vincular linhas de notas já lançadas (entrada por NF na obra do pedido, mesmo código, a partir da aprovação) */
+/* vincular linhas de notas já lançadas (entrada por NF na obra do pedido, a partir da aprovação).
+   Mesmo produto do item: vincula direto. Outro produto (ex.: a nota entrou com o item cadastrado como produto novo):
+   aparece em "Outros produtos", com o item do pedido mais parecido sugerido; quem recebe confirma a divergência e a
+   quantidade na unidade do pedido (fica registrado no recebimento e no histórico do pedido). */
+let _scv=null;
 async function scPcVincular(id){ let d; try{ d=await scPcCarregar(id); }catch(e){ toast('Erro: '+scErr(e),'err'); return; }
   const p=d.pc, pend=d.itens.filter(i=>Number(i.quantidade)>Number(i.quantidade_recebida||0)); if(!pend.length){ toast('Nada pendente neste pedido.','warn'); return; }
-  const desde=new Date(p.aprovado_em||p.criado_em).getTime()-86400000, codes=[...new Set(pend.map(i=>String(i.code)))];
-  const [mv,rc]=await Promise.all([sb.from('movimentos_estoque').select('id,ts,code,qty,doc,nota_id,valor_unit').eq('tipo','entrada').eq('obra',p.obra_id).in('code',codes).gte('ts',desde).not('nota_id','is',null).order('ts',{ascending:false}).limit(300),
+  const desde=new Date(p.aprovado_em||p.criado_em).getTime()-86400000, codes=new Set(pend.map(i=>String(i.code)));
+  const [mv,rc]=await Promise.all([sb.from('movimentos_estoque').select('id,ts,code,descricao,qty,doc,nota_id,valor_unit').eq('tipo','entrada').eq('obra',p.obra_id).gte('ts',desde).not('nota_id','is',null).order('ts',{ascending:false}).limit(500),
     sb.from('compras_pc_recebimentos').select('movimento_id')]);
   if(mv.error){ toast('Erro: '+scErr(mv.error),'err'); return; }
-  const usados=new Set((rc.data||[]).map(r=>r.movimento_id)), l=(mv.data||[]).filter(m=>!usados.has(String(m.id)));
-  if(!l.length){ toast('Nenhuma entrada por nota desses itens nesta obra desde a aprovação do pedido (ou já estão vinculadas).','warn'); return; }
-  modal(`<h3>Vincular nota já lançada · ${scPcNum(id)}</h3><p class="mp">Entradas por nota fiscal em ${esc(p.obra_nome||p.obra_id)} dos itens pendentes, desde a aprovação. Marque as linhas que são deste pedido.</p>
-    <div class="tbl-wrap" style="max-height:50vh;overflow:auto"><table><thead><tr><th></th><th>Nota</th><th>Item</th><th class="num">Qtd</th><th>Data</th></tr></thead><tbody>
-    ${l.map(m=>{ const it=pend.find(i=>String(i.code)===String(m.code)); return `<tr><td><input type="checkbox" class="scvChk" style="width:auto" data-m="${esc(String(m.id))}" data-i="${it.id}"></td><td class="mono">${esc(m.doc||'—')}</td>
-      <td style="font-size:12.5px">${esc(it.descricao||m.code)}<div class="muted" style="font-size:11px">pendente ${numf(Number(it.quantidade)-Number(it.quantidade_recebida||0))} ${esc(it.unidade||'')}</div></td><td class="num">${numf(m.qty)}</td><td style="font-size:12px">${fmtDate(Number(m.ts))}</td></tr>`; }).join('')}</tbody></table></div>
+  const usados=new Set((rc.data||[]).map(r=>r.movimento_id)), l=(mv.data||[]).filter(m=>!usados.has(String(m.id))&&Number(m.qty)>0);
+  const mesmo=l.filter(m=>codes.has(String(m.code))), outros=l.filter(m=>!codes.has(String(m.code)));
+  if(!l.length){ toast('Nenhuma entrada por nota nesta obra desde a aprovação do pedido (ou já estão vinculadas).','warn'); return; }
+  const descMov=m=>{ const pr=findProduct(m.code); return (pr&&pr.desc)||m.descricao||m.code; };
+  const melhor=m=>pend.map(i=>({i,s:simScore(descMov(m)+' '+(m.descricao||''),i.descricao||'')})).sort((a,b)=>b.s-a.s)[0];
+  /* do mesmo fornecedor e mais parecidos primeiro */
+  const forn=normTxt(p.fornecedor_nome||'').split(/\s+/).filter(t=>t.length>=4).slice(0,2);
+  const doForn=m=>forn.length&&forn.every(t=>normTxt(m.doc||'').includes(t))?1:0;
+  outros.forEach(m=>{ const b=melhor(m); m._sug=b.i; m._s=b.s+doForn(m); }); outros.sort((a,b)=>b._s-a._s);
+  _scv={id,pend,outros};
+  const optItens=sel=>pend.map(i=>`<option value="${i.id}" ${sel&&sel.id===i.id?'selected':''}>${esc(i.descricao||i.code)} (pend. ${numf(Number(i.quantidade)-Number(i.quantidade_recebida||0))} ${esc(i.unidade||'')})</option>`).join('');
+  const podeUn=typeof podeUnificar==='function'&&podeUnificar();
+  modal(`<h3>Vincular nota já lançada · ${scPcNum(id)}</h3><p class="mp">Entradas por nota fiscal em ${esc(p.obra_nome||p.obra_id)} desde a aprovação. Marque as linhas que são deste pedido.</p>
+    <div class="tbl-wrap" style="max-height:30vh;overflow:auto"><table><thead><tr><th></th><th>Nota</th><th>Item do pedido</th><th class="num">Qtd</th><th>Data</th></tr></thead><tbody>
+    ${mesmo.length?mesmo.map(m=>{ const it=pend.find(i=>String(i.code)===String(m.code)); return `<tr><td><input type="checkbox" class="scvChk" style="width:auto" data-m="${esc(String(m.id))}" data-i="${it.id}"></td><td class="mono">${esc(m.doc||'—')}</td>
+      <td style="font-size:12.5px">${esc(it.descricao||m.code)}<div class="muted" style="font-size:11px">pendente ${numf(Number(it.quantidade)-Number(it.quantidade_recebida||0))} ${esc(it.unidade||'')}</div></td><td class="num">${numf(m.qty)}</td><td style="font-size:12px">${fmtDate(Number(m.ts))}</td></tr>`; }).join(''):`<tr><td colspan="5" class="muted" style="font-size:12.5px">Nenhuma entrada com o mesmo produto dos itens pendentes.</td></tr>`}</tbody></table></div>
+    ${outros.length?`<h4 style="margin:16px 0 4px">Outros produtos <span class="muted" style="font-weight:400;font-size:12px">· a nota entrou com outro cadastro (ex.: item lançado como produto novo)</span></h4>
+    <div class="tbl-wrap" style="max-height:34vh;overflow:auto"><table><thead><tr><th></th><th>Nota</th><th>Produto na entrada</th><th>É o item do pedido</th><th class="num">Qtd (unid. do pedido)</th></tr></thead><tbody>
+    ${outros.map((m,k)=>`<tr><td><input type="checkbox" class="scvDiv" style="width:auto" data-k="${k}" onchange="scvDivDraw()"></td><td class="mono" style="font-size:12px">${esc(m.doc||'—')}<div class="muted" style="font-size:11px">${fmtDate(Number(m.ts))}</div></td>
+      <td style="font-size:12.5px">${esc(descMov(m))}<div class="muted" style="font-size:11px"><span class="mono">${esc(m.code)}</span> · entrou ${numf(m.qty)} ${esc((findProduct(m.code)||{}).unit||'')}${podeUn&&findProduct(m.code)?` · <a href="#" onclick="scvUnificar(${k});return false">⇄ unificar cadastro</a>`:''}</div></td>
+      <td><select class="scvDivI" data-k="${k}" style="min-width:180px">${optItens(m._sug)}</select></td>
+      <td class="num"><input type="number" class="scvDivQ" data-k="${k}" step="any" min="0" value="${Number(m.qty)}" style="width:100px"></td></tr>`).join('')}</tbody></table></div>
+    <label id="scvDivOkL" style="display:none;gap:8px;align-items:flex-start;text-transform:none;font-weight:600;margin:10px 0 0;font-size:12.5px"><input type="checkbox" id="scvDivOk" style="width:auto;margin-top:2px"> Confirmo que as linhas marcadas em "Outros produtos" são o item do pedido indicado, mesmo com outro cadastro, e que a quantidade está na unidade do pedido.</label>
+    <p class="muted" style="font-size:11.5px;margin:6px 0 0">O vínculo só baixa o pedido; o saldo continua no produto em que a nota entrou. Se for o mesmo insumo cadastrado duas vezes, use também <b>Unificar produtos</b> para juntar o saldo.</p>`:''}
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px"><button class="btn ghost" onclick="closeModal()">Voltar</button><button class="btn primary" id="scvOk">Vincular</button></div>`);
+  { const md=document.querySelector('#modalRoot .modal'); if(md&&outros.length)md.style.maxWidth='940px'; }
   $('#scvOk').onclick=async()=>{ const links=[...document.querySelectorAll('.scvChk:checked')].map(c=>({pedido_item_id:Number(c.dataset.i),movimento_id:c.dataset.m}));
-    if(!links.length){ toast('Marque ao menos uma linha.','err'); return; } $('#scvOk').disabled=true;
-    const {data,error}=await sb.rpc('compras_pc_vincular_nota',{p_pc:id,p_links:links}); if(error){ $('#scvOk').disabled=false; toast('Erro: '+scErr(error),'err'); return; }
-    closeModal(); toast(`${data.vinculados} linha(s) vinculada(s). Pedido: ${(SC_PC_ST[data.status]||[data.status])[0]}.`,'ok'); refreshSupBadge(); scPcAbrir(id); }; }
+    const div=[...document.querySelectorAll('.scvDiv:checked')].map(c=>{ const k=+c.dataset.k, m=_scv.outros[k];
+      return {pedido_item_id:Number(document.querySelector(`.scvDivI[data-k="${k}"]`).value),movimento_id:String(m.id),divergente:true,quantidade:parseFloat(document.querySelector(`.scvDivQ[data-k="${k}"]`).value)||0}; });
+    if(!links.length&&!div.length){ toast('Marque ao menos uma linha.','err'); return; }
+    if(div.length){ if(div.some(x=>!(x.quantidade>0))){ toast('Informe a quantidade (na unidade do pedido) das linhas de outro produto.','err'); return; }
+      if(!$('#scvDivOk').checked){ toast('Confirme que as linhas de outro produto são do item do pedido indicado.','err'); return; } }
+    $('#scvOk').disabled=true;
+    const {data,error}=await sb.rpc('compras_pc_vincular_nota',{p_pc:id,p_links:links.concat(div)});
+    if(error){ $('#scvOk').disabled=false; const t=scErr(error); toast('Erro: '+t+(div.length&&/outro produto/i.test(t)?'<br>O banco ainda não aceita vínculo com outro produto: rode o script <b>scripts/compras_pc_vinculo_divergente.sql</b> no Supabase.':''),'err'); return; }
+    closeModal(); toast(`${data.vinculados} linha(s) vinculada(s). Pedido: ${(SC_PC_ST[data.status]||[data.status])[0]}.`,'ok'); _scv=null; refreshSupBadge(); scPcAbrir(id); }; }
+function scvDivDraw(){ const l=$('#scvDivOkL'); if(l)l.style.display=document.querySelector('.scvDiv:checked')?'flex':'none'; }
+/* atalho: unificar o produto em que a nota entrou com o produto do item do pedido escolhido */
+function scvUnificar(k){ if(!_scv)return; const m=_scv.outros[k]; const sel=document.querySelector(`.scvDivI[data-k="${k}"]`);
+  const it=_scv.pend.find(i=>String(i.id)===String(sel&&sel.value)); if(!m||!it)return;
+  if(!findProduct(it.code)){ toast('O produto do item do pedido não está no cadastro.','err'); return; }
+  unificarModal([String(it.code),String(m.code)]); _unif.fica=String(it.code); _unif.sai=new Set([String(m.code)]); unificarDraw(); }
 function scPcEncerrar(id){ modal(`<h3>Encerrar ${scPcNum(id)} com saldo</h3><p class="mp">Use quando o fornecedor não vai entregar o restante. O pedido fica encerrado com o que já chegou.</p>
     <div class="field"><label>Motivo *</label><input id="scpeM" autofocus placeholder="ex.: fornecedor sem estoque do restante"></div>
     <label style="display:flex;gap:8px;align-items:center;text-transform:none;font-weight:600;margin:6px 0 14px"><input type="checkbox" id="scpeV" style="width:auto" checked> Devolver o saldo não entregue para a mesa de compras (comprar de outro fornecedor)</label>
