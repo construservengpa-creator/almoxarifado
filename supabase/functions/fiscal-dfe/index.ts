@@ -9,6 +9,7 @@
 //   { acao: "manifestar", id, tpEvento, justificativa? }  — gestor fiscal: ciência (210210), confirmação (210200),
 //                                                  desconhecimento (210220), operação não realizada (210240)
 //   { acao: "baixar_xml", id }                   — leitor: pede o XML completo da NF-e pela chave (consChNFe)
+//   { acao: "automaticas" }                      — leitor: roda já as manifestações automáticas (também rodam depois de cada busca)
 //   { acao: "agendado" }                         — pg_cron, com o cabeçalho x-fiscal-agendamento (segredo no Vault)
 //   CBS (API de Apuração Assistida da Receita — cbs.ts; SQL: scripts/fiscal_fase2.sql):
 //   { acao: "cbs_salvar_credencial", cnpjBase, clientId, clientSecret, ambiente }  — administrador (testa o token)
@@ -90,7 +91,9 @@ Deno.serve(async (req) => {
       const cbs = await processarPendentes(admin).catch((e) => { console.error("cbs agendado", e); return null; });
       const { data: cfg } = await admin.from("fiscal_config").select("busca_automatica").eq("id", true).single();
       if (!cfg?.busca_automatica) return json({ ok: true, mensagem: "Busca automática desligada.", cbs });
-      return json({ consultas: await buscarTudo(admin, null), cbs });
+      const inicioAg = Date.now();
+      const consultas = await buscarTudo(admin, null);
+      return json({ consultas, automaticas: await manifestacoesAutomaticas(admin, inicioAg), cbs });
     }
 
     // ---------------------------------------------------------------- usuário logado
@@ -163,8 +166,14 @@ Deno.serve(async (req) => {
     if (!leitor) return json({ error: "Seu perfil não tem acesso ao módulo Fiscal." }, 403);
 
     if (acao === "buscar") {
+      const inicioB = Date.now();
       const cnpj = body.cnpj ? String(body.cnpj).replace(/\D/g, "") : null;
-      return json({ consultas: await buscarTudo(admin, cnpj) });
+      const consultas = await buscarTudo(admin, cnpj);
+      return json({ consultas, automaticas: await manifestacoesAutomaticas(admin, inicioB) });
+    }
+
+    if (acao === "automaticas") {
+      return json({ automaticas: await manifestacoesAutomaticas(admin, Date.now()) });
     }
 
     if (acao === "manifestar") {
@@ -255,6 +264,75 @@ async function manifestar(admin: SupabaseClient, id: number, tpEvento: string, j
     try { xml = await baixarXmlCom(admin, { cred, uf, cnpj: cnpjCert }, nota.chave, nota.cnpj_interessado); } catch (e) { xml = { ok: false, mensagem: msgErro(e) }; }
   }
   return { ok: true, cStat: ret.cStat, protocolo: ret.protocolo, mensagem: ret.xMotivo, xml };
+}
+
+// ------------------------------------------------------------------------------------------------
+// Manifestações automáticas (configuráveis em fiscal_config), depois de cada busca e na ação "automaticas":
+//   * ciência da operação (210210) nas NF-e recebidas sem manifestação — libera o XML completo, baixado em seguida;
+//   * confirmação da operação (210200), conforme fiscal_config.confirmacao_automatica: 'entrada' (padrão) nas NF-e com
+//     entrada lançada no estoque; 'recebimento' em toda NF-e recebida sem manifestação conclusiva; 'nao' nunca;
+//   * nova tentativa de baixar o XML das NF-e com ciência/confirmação que ainda estão só com o resumo.
+// Desconhecimento (210220) e operação não realizada (210240) continuam manuais: dependem de alguém afirmar que a
+// compra não existe ou não aconteceu. Só a nota em que a empresa do grupo é a destinatária recebe manifestação.
+// Uma tentativa recusada pela SEFAZ não se repete por 24 h (a manifestação manual continua disponível).
+const AUTO_POR_EXECUCAO = 15;
+const AUTO_NOME = "Automático";
+type ResultadoAuto = { ciencia: number; confirmacao: number; xml: number; erros: { id: number; numero: string | null; etapa: string; mensagem: string }[] };
+
+async function manifestacoesAutomaticas(admin: SupabaseClient, inicio: number): Promise<ResultadoAuto | null> {
+  const r: ResultadoAuto = { ciencia: 0, confirmacao: 0, xml: 0, erros: [] };
+  const { data: cfg, error: cfgErr } = await admin.from("fiscal_config").select("*").eq("id", true).maybeSingle();
+  if (cfgErr || !cfg) return null;
+  // deno-lint-ignore no-explicit-any
+  const c = cfg as any;
+  const ciencia = c.ciencia_automatica !== false && c.ciencia_automatica !== undefined;
+  const modoConf: string = ["entrada", "recebimento"].includes(c.confirmacao_automatica) ? c.confirmacao_automatica : "nao";
+  if (!ciencia && modoConf === "nao") return r;
+  const tempoOk = () => Date.now() - inicio < TEMPO_MAXIMO_MS + 20_000;
+
+  // recusas nas últimas 24 h (não insiste)
+  const desde = new Date(Date.now() - 864e5).toISOString();
+  const { data: recusas } = await admin.from("fiscal_manifestacoes").select("nota_id, tp_evento").eq("ok", false).gte("criado_em", desde);
+  const recusou = new Set((recusas ?? []).map((x) => `${x.nota_id}|${x.tp_evento}`));
+  // deno-lint-ignore no-explicit-any
+  const ehDestinatario = (n: any) => String(n.cnpj_destinatario ?? "").replace(/\D/g, "").slice(0, 8) === String(n.cnpj_interessado ?? "").slice(0, 8);
+  const campos = "id, numero, cnpj_interessado, cnpj_destinatario, manifestacao, tem_xml, entrada";
+
+  // deno-lint-ignore no-explicit-any
+  const rodar = async (lista: any[], tp: string, etapa: string, conta: "ciencia" | "confirmacao") => {
+    for (const n of lista) {
+      if (!tempoOk()) return;
+      if (!ehDestinatario(n) || recusou.has(`${n.id}|${tp}`)) continue;
+      try {
+        // deno-lint-ignore no-explicit-any
+        const res: any = await manifestar(admin, n.id, tp, "", null as unknown as string, AUTO_NOME);
+        if (res.ok) { r[conta]++; if (res.xml?.ok) r.xml++; }
+        else r.erros.push({ id: n.id, numero: n.numero, etapa, mensagem: res.mensagem });
+      } catch (e) { r.erros.push({ id: n.id, numero: n.numero, etapa, mensagem: msgErro(e) }); }
+    }
+  };
+
+  if (modoConf !== "nao") {
+    let q = admin.from("fiscal_notas").select(campos).eq("tipo", "nfe").eq("situacao", "autorizada")
+      .or("manifestacao.is.null,manifestacao.eq.ciencia");
+    if (modoConf === "entrada") q = q.eq("entrada", "lancada");
+    else q = q.neq("entrada", "ignorada"); // nota marcada como sem entrada: a decisão fica com o fiscal
+    const { data } = await q.order("id").limit(AUTO_POR_EXECUCAO);
+    await rodar(data ?? [], "210200", "confirmação", "confirmacao");
+  }
+  if (ciencia) {
+    const { data } = await admin.from("fiscal_notas").select(campos).eq("tipo", "nfe").eq("situacao", "autorizada").is("manifestacao", null)
+      .order("id").limit(AUTO_POR_EXECUCAO);
+    await rodar(data ?? [], "210210", "ciência", "ciencia");
+  }
+  // com manifestação, mas ainda sem o XML (a SEFAZ às vezes demora alguns minutos para liberar)
+  const { data: semXml } = await admin.from("fiscal_notas").select(campos).eq("tipo", "nfe").eq("situacao", "autorizada").eq("tem_xml", false)
+    .in("manifestacao", ["ciencia", "confirmada"]).lt("manifestacao_em", new Date(Date.now() - 5 * 60_000).toISOString()).order("id").limit(AUTO_POR_EXECUCAO);
+  for (const n of semXml ?? []) {
+    if (!tempoOk()) break;
+    try { const x = await baixarXml(admin, n.id); if (x.ok) r.xml++; } catch (e) { r.erros.push({ id: n.id, numero: n.numero, etapa: "XML", mensagem: msgErro(e) }); }
+  }
+  return r;
 }
 
 // ------------------------------------------------------------------------------------------------

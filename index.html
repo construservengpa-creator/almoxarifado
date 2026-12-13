@@ -4219,10 +4219,16 @@ function fsImportarXml(){ const inp=document.createElement('input'); inp.type='f
       <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn primary" onclick="closeModal()">OK</button></div>`);
     _fsFiltro.sit='pend_entrada'; if(_fsAba==='notas')fsDrawNotas(); };
   inp.click(); }
+/* resumo das manifestações automáticas que a Edge Function fez depois da busca */
+function fsAutoAviso(a){ if(!a)return; const p=[];
+  if(a.ciencia)p.push(`${a.ciencia} ciência(s)`); if(a.confirmacao)p.push(`${a.confirmacao} confirmação(ões)`); if(a.xml)p.push(`${a.xml} XML completo(s) baixado(s)`);
+  if(p.length)toast('Manifestação automática: '+p.join(' · ')+'.','ok');
+  if(a.erros&&a.erros.length)toast(`Manifestação automática: ${a.erros.length} nota(s) com retorno da SEFAZ — `+a.erros.slice(0,3).map(e=>`NF ${esc(e.numero||'?')} (${esc(e.etapa)}): ${esc(e.mensagem)}`).join('; '),'warn'); }
 async function fsBuscar(){ const b=$('#fsBtnBuscar'); if(b){ b.disabled=true; b.textContent='Consultando a SEFAZ...'; }
   try{ const r=await fsApi({acao:'buscar'}); const cs=r.consultas||[];
     const novos=cs.reduce((t,c)=>t+(c.novos||0),0), erros=cs.filter(c=>c.erro);
     toast(`Consulta concluída: ${novos} documento(s) novo(s).`+(erros.length?` ${erros.length} com erro.`:''),erros.length?'warn':'ok');
+    fsAutoAviso(r.automaticas);
     if(erros.length||cs.some(c=>c.adiado))modal(`<h3>Resultado da consulta</h3><div class="tbl-wrap"><table><thead><tr><th>Empresa</th><th>Tipo</th><th class="num">Novos</th><th>Retorno</th></tr></thead><tbody>
       ${cs.map(c=>`<tr><td>${esc(fsEmpresaNome(c.cnpj))}</td><td>${FS_TIPO[c.tipo]||c.tipo}</td><td class="num">${c.novos||0}</td><td style="font-size:12.5px;${c.erro?'color:var(--red)':''}">${esc((c.status?c.status+' · ':'')+(c.mensagem||''))}</td></tr>`).join('')}</tbody></table></div>
       <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn primary sm" onclick="closeModal()">Fechar</button></div>`);
@@ -4333,6 +4339,7 @@ function fsRegistrarEntrada(xmlExtra,notaId,obra){
   sb.rpc('fiscal_registrar_xml_entrada',{p_xml:xmlExtra.xml,p_ref:String(notaId),p_obra:obra||null}).then(({data,error})=>{
     if(error){ console.warn('fiscal_registrar_xml_entrada:',error.message); fsMarcarEntrada(xmlExtra.chave,notaId,obra); return; }
     if(data&&data.titulos>0)toast(`Financeiro: ${data.titulos} título(s) a pagar gerado(s) para esta nota.`,'ok');
+    if(typeof fsVeModulo==='function'&&fsVeModulo()&&_fsOk!==false)fsApi({acao:'automaticas'}).then(r=>fsAutoAviso(r&&r.automaticas),()=>{}); /* confirmação da operação */
   },e=>{ console.warn('fiscal_registrar_xml_entrada:',e); fsMarcarEntrada(xmlExtra.chave,notaId,obra); }); }
 function fsMarcarEntrada(chave,notaId,obra){ if(!chave||_fsOk===false)return;
   sb.rpc('fiscal_nota_entrada',{p_id:null,p_chave:chave,p_status:'lancada',p_ref:String(notaId),p_obra:obra||null,p_obs:null}).then(()=>{},()=>{}); }
@@ -4356,9 +4363,13 @@ function fsDrawCert(){ const box=$('#fsBody'); if(!box)return; const P=_fsPainel
       <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:12px">
         <div class="field" style="margin:0"><label>Guardar notas emitidas a partir de</label><input type="date" id="fsCfgInicio" value="${esc(cfg.data_inicio||'')}"${g?'':' disabled'}></div>
         <label style="display:flex;gap:6px;align-items:center;font-size:13px;padding-bottom:8px"><input type="checkbox" id="fsCfgAuto"${cfg.busca_automatica?' checked':''}${g?'':' disabled'}> Busca automática (a cada hora, no minuto 37)</label>
+        ${'ciencia_automatica' in cfg?`<label style="display:flex;gap:6px;align-items:center;font-size:13px;padding-bottom:8px" title="Ao receber uma NF-e da SEFAZ sem manifestação, envia a Ciência da operação e baixa o XML completo"><input type="checkbox" id="fsCfgCiencia"${cfg.ciencia_automatica?' checked':''}${g?'':' disabled'}> Ciência da operação automática</label>
+        <div class="field" style="margin:0"><label>Confirmação da operação automática</label><select id="fsCfgConfirmar" style="width:auto"${g?'':' disabled'}>${[['nao','Não confirmar automaticamente'],['entrada','Ao dar entrada no estoque (recomendado)'],['recebimento','Ao receber a nota da SEFAZ']].map(([k,t])=>`<option value="${k}"${(cfg.confirmacao_automatica||'entrada')===k?' selected':''}>${t}</option>`).join('')}</select></div>`:''}
         ${g?`<button class="btn primary sm" onclick="fsCfgSalvar()" style="margin-bottom:4px">Salvar</button>`:''}</div>
+      ${'ciencia_automatica' in cfg?`<p class="muted" style="font-size:12px;margin-top:8px">Manifestação automática: roda depois de cada busca (botão ou agendamento). Desconhecimento e Operação não realizada são sempre manuais, na própria nota. A confirmação é conclusiva (declara que a operação aconteceu): em "Ao receber a nota da SEFAZ" ela é enviada para toda NF-e recebida (menos as marcadas como sem entrada), sem esperar a mercadoria chegar.</p>`:''}
       <p class="muted" style="font-size:12px;margin-top:8px">A SEFAZ bloqueia por 1 hora (erro 656) a empresa que consulta de novo antes de passar 1 hora do fim da fila. O Controle de Notas também consulta (no minuto 7): enquanto os dois rodarem, deixe a busca automática ligada em só um deles, ou use os minutos diferentes como já estão.</p></div>${g&&_fsCredCache?fsCbsCredHtml():''}`; }
-async function fsCfgSalvar(){ const {error}=await sb.rpc('fiscal_config_salvar',{p_data_inicio:$('#fsCfgInicio').value||null,p_busca_automatica:$('#fsCfgAuto').checked});
+async function fsCfgSalvar(){ const ci=$('#fsCfgCiencia'), co=$('#fsCfgConfirmar');
+  const {error}=await sb.rpc('fiscal_config_salvar',Object.assign({p_data_inicio:$('#fsCfgInicio').value||null,p_busca_automatica:$('#fsCfgAuto').checked},ci?{p_ciencia_automatica:ci.checked,p_confirmacao_automatica:co.value}:{}));
   if(error){ toast('Erro: '+esc(scErr(error)),'err'); return; } toast('Configuração salva.','ok'); await fsCheck().catch(()=>{}); fsDrawCert(); }
 function fsCertModal(cnpj){ const c=((_fsPainel&&_fsPainel.certificados)||[]).find(x=>x.cnpj===cnpj)||{};
   const ufs=[['15','PA'],['13','AM'],['16','AP'],['21','MA'],['17','TO'],['51','MT'],['52','GO'],['53','DF'],['35','SP'],['33','RJ'],['31','MG'],['41','PR'],['42','SC'],['43','RS'],['29','BA'],['23','CE'],['26','PE']];
