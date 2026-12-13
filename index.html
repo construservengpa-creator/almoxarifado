@@ -1230,6 +1230,7 @@ input[type=checkbox]:focus-visible{outline:2px solid #22A35A;outline-offset:2px}
     <div class="navgrp-divider"></div>
     <button data-tab="suprimentos" data-role="compras_novo"><span class="ic">🛍</span><span>Compras (novo)</span><span class="badge" id="navBadgeSup" style="display:none"></span></button>
     <button data-tab="fiscal" data-role="fiscal_acesso"><span class="ic">🧾</span><span>Fiscal</span></button>
+    <button data-tab="financeiro" data-role="fin_acesso"><span class="ic">💰</span><span>Financeiro</span></button>
     <button data-tab="admin" data-role="admin"><span class="ic">⚿</span><span>Administração</span></button>
   </nav>
   <div class="userbox">
@@ -2597,6 +2598,7 @@ const titles={ painel:['Painel','Visão por obra'],entrada:['Entrada / Nota Fisc
   devolucao:['Devolução de Materiais','Ao fornecedor (nota de devolução) e de requisição (retorno ao estoque)'],
   compras:['Compras','Faltantes de requisições e reposição de estoque'],
   fiscal:['Fiscal','Notas recebidas no Ambiente Nacional: manifestação, XML, DANFE e entrada no estoque'],
+  financeiro:['Financeiro','Contas a pagar das notas, conferência nota × pedido e fluxo de caixa por obra'],
   suprimentos:['Compras (novo fluxo)','Solicitação, aprovação, cotação, pedido, recebimento, acompanhamento e indicadores'],
   transfer:['Transferência entre Obras','Mover saldo de uma obra para outra'],consulta:['Consulta','Buscar por nome, código ou equipamento'],
   obras:['Obras','Cadastro de obras'],aplic:['Aplicações','Equipamentos e veículos (placa/tag)'],tiposetor:['Tipos & Setores','Opções de tipo e setor usadas em Aplicações'],produtos:['Produtos & Etiquetas','Catálogo e códigos de barras'],importar:['Importar Planilha','Carga inicial por obra'],empresas:['Empresas','Razão social, CNPJ e endereço'],admin:['Administração','Usuários e exclusões protegidas'],relatorios:['Relatórios','Consumo por aplicação, tipo, obra e produto'],
@@ -2632,7 +2634,7 @@ function atualizarTrilha(tab){ const el=document.getElementById('crumb'); if(!el
 }
 /* Desenha a tela sem mexer na navegação (usado pelo go() e pela atualização ao vivo) */
 function renderAba(tab){ $('#topActions').innerHTML='';
-  ({painel:renderPainel,fiscal:renderFiscal,entrada:renderEntrada,baixa:renderBaixa,notificacoes:renderNotificacoes,ajuste:renderAjuste,avaria:renderAvaria,inventario:renderInventario,aprovacoes:renderAprovacoes,separacao:renderSeparacao,expedicao:renderExpedicao,retiradas:renderRetiradaPendente,comprovantes:renderComprovantes,pneus:renderPneus,compras:renderCompras,suprimentos:renderSuprimentos,transfer:renderTransfer,mutuo:renderMutuo,devolucao:renderDevolucao,consulta:renderConsulta,obras:renderObras,aplic:renderAplic,tiposetor:renderTipoSetor,produtos:renderProdutos,importar:renderImportar,empresas:renderEmpresas,admin:renderAdmin,relatorios:renderRelatorios,auditoria:renderAuditoria,patrimonio:renderPatrimonio,patlocal:renderPatLocal,patmov:renderPatMov,patdeprec:renderPatDeprec}[tab])();
+  ({painel:renderPainel,fiscal:renderFiscal,financeiro:renderFinanceiro,entrada:renderEntrada,baixa:renderBaixa,notificacoes:renderNotificacoes,ajuste:renderAjuste,avaria:renderAvaria,inventario:renderInventario,aprovacoes:renderAprovacoes,separacao:renderSeparacao,expedicao:renderExpedicao,retiradas:renderRetiradaPendente,comprovantes:renderComprovantes,pneus:renderPneus,compras:renderCompras,suprimentos:renderSuprimentos,transfer:renderTransfer,mutuo:renderMutuo,devolucao:renderDevolucao,consulta:renderConsulta,obras:renderObras,aplic:renderAplic,tiposetor:renderTipoSetor,produtos:renderProdutos,importar:renderImportar,empresas:renderEmpresas,admin:renderAdmin,relatorios:renderRelatorios,auditoria:renderAuditoria,patrimonio:renderPatrimonio,patlocal:renderPatLocal,patmov:renderPatMov,patdeprec:renderPatDeprec}[tab])();
 }
 function abaPermitida(t){ if(!t||!titles[t])return false;
   if(isEncAlmox()&&ABAS_BLOQUEADAS_ENCALMOX.includes(t))return false;
@@ -2683,7 +2685,7 @@ function refreshFluxoGroupBadge(){ const ids=['navBadgeAprov','navBadgeSeparacao
 function applyRoleNav(){
   document.querySelectorAll('#nav button[data-role]').forEach(b=>{
     const need=b.dataset.role;
-    const ok=need==='auditoria'?(isEncarregado()&&!isEncAlmox()):need==='sem_encalmox'?!isEncAlmox():need==='compras_novo'?scVeModulo():need==='fiscal_acesso'?fsVeModulo():need==='avaria'?podeOperarRetiradas():need==='admin'?isAdmin():need==='almoxarife'?isAlmoxarife():need==='compras'?isCompras():need==='separacao_acesso'?podeVerCompras():need==='retiradas_acesso'?podeVerRetiradas():need==='notif_acesso'?podeVerNotificacoes():need==='pneus_acesso'?podeVerPneus():need==='aprovador'?podeAprovar():isEncarregado()&&!(isEncFrotas()&&ABAS_BLOQUEADAS_ENCFROTAS.includes(b.dataset.tab));
+    const ok=need==='auditoria'?(isEncarregado()&&!isEncAlmox()):need==='sem_encalmox'?!isEncAlmox():need==='compras_novo'?scVeModulo():need==='fiscal_acesso'?fsVeModulo():need==='fin_acesso'?fnVeModulo():need==='avaria'?podeOperarRetiradas():need==='admin'?isAdmin():need==='almoxarife'?isAlmoxarife():need==='compras'?isCompras():need==='separacao_acesso'?podeVerCompras():need==='retiradas_acesso'?podeVerRetiradas():need==='notif_acesso'?podeVerNotificacoes():need==='pneus_acesso'?podeVerPneus():need==='aprovador'?podeAprovar():isEncarregado()&&!(isEncFrotas()&&ABAS_BLOQUEADAS_ENCFROTAS.includes(b.dataset.tab));
     b.style.display=ok?'':'none';
   });
   $('#uAvatar').textContent=(profile.nome||'?').trim().charAt(0).toUpperCase();
@@ -3695,6 +3697,308 @@ async function renderFiscal(){
 function fsSetAba(a){ _fsAba=a; document.querySelectorAll('#view .tabs button[id^="fsTab_"]').forEach(b=>b.classList.toggle('on',b.id==='fsTab_'+a)); $('#topActions').innerHTML='';
   if(a==='certificados'){ fsDrawCert(); if(fsGestor()&&_fsCredCache===null)fsCbsCredCarregar().then(()=>{ if(_fsAba==='certificados')fsDrawCert(); }); }
   else if(a==='creditos')fsDrawCreditos(); else fsDrawNotas(); }
+
+/* =====================================================================================================
+   FINANCEIRO (fase 3) — contas a pagar das notas recebidas, conferência nota × pedido, fluxo de caixa por obra.
+   SQL: scripts/financeiro_fase3.sql. Os títulos nascem das notas do Fiscal (duplicatas do XML).
+   ===================================================================================================== */
+let _fnAcesso=null, _fnAba='pagar', _fnTit=[], _fnSel=new Set(), _fnConf=[], _fnConfDet=null;
+let _fnFiltro={st:'abertos',obra:'',empresa:'',q:'',desde:'',ate:''}, _fnConfFiltro={st:'pendente',q:'',dias:'90'}, _fnFluxoPer='prox3';
+const FN_ST={aberto:['Em aberto','pendente'],pago:['Pago','aprovada'],cancelado:['Cancelado','cancelada']};
+const FN_CONF={'':['A conferir','pendente'],ok:['Conferida','aprovada'],divergente:['Divergente','rejeitada']};
+const FN_CAT={material:'Material',servico:'Serviço',frete:'Frete',imposto:'Imposto',outros:'Outros'};
+const FN_FORMAS=['PIX','Boleto','TED / transferência','Débito em conta','Cartão','Dinheiro','Cheque'];
+function fnVeModulo(){ return !!profile&&profile.ativo&&(profile.papel==='admin'||profile.acesso_financeiro===true||['financeiro','fiscal','compras'].includes(profile.setor)); }
+function fnGestor(){ return !!(_fnAcesso&&_fnAcesso.gestor); }
+const fnHoje=()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const fnIso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const fnDiasAte=s=>Math.round((new Date(s+'T12:00:00')-new Date(fnHoje()+'T12:00:00'))/864e5);
+const fnObraNome=(id,nome)=>id?(state.obras.some(o=>o.id===id)?obraName(id):(nome||id)):'Sem obra';
+const fnEmpresa=c=>c?(typeof fsEmpresaNome==='function'?fsEmpresaNome(c):c):'—';
+const fnCnpj=c=>typeof fsCnpj==='function'?fsCnpj(c):(c||'');
+async function renderFinanceiro(){
+  $('#view').innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  if(!fnVeModulo()){ $('#view').innerHTML='<div class="tbl-wrap"><div class="empty">Você não tem acesso ao módulo Financeiro.</div></div>'; return; }
+  const r=await sb.rpc('fin_acesso'); if(activeTab!=='financeiro')return;
+  if(r.error){ if(/fin_acesso|does not exist|schema cache/i.test(r.error.message||'')){ $('#view').innerHTML=`<div class="panel"><h3>💰 Financeiro — falta configurar o banco</h3>
+      <p class="desc">Copie o script e rode uma vez no <b>SQL Editor</b> do Supabase (projeto Estoque), depois clique em Atualizar. Precisa do módulo Fiscal já configurado (fiscal_fase1.sql).</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary sm" onclick="copiarScSQL('financeiro_fase3.sql')">Copiar script SQL</button><button class="btn ghost sm" onclick="renderFinanceiro()">Atualizar</button></div></div>`; return; }
+    $('#view').innerHTML=`<div class="tbl-wrap"><div class="empty">Erro: ${scErr(r.error)}</div></div>`; return; }
+  _fnAcesso=r.data||{};
+  if(!_fnAcesso.leitor){ $('#view').innerHTML='<div class="tbl-wrap"><div class="empty">Você não tem acesso ao módulo Financeiro.</div></div>'; return; }
+  const abas=[['pagar','Contas a pagar'],['conferencia','Conferência nota × pedido'],['fluxo','Fluxo de caixa por obra'],...(fnGestor()?[['config','Configuração']]:[])];
+  if(!abas.some(a=>a[0]===_fnAba))_fnAba='pagar';
+  $('#view').innerHTML=`<div class="tabs" style="flex-wrap:wrap">${abas.map(([k,t])=>`<button id="fnTab_${k}" onclick="fnSetAba('${k}')">${t}</button>`).join('')}</div><div id="fnBody"></div>`;
+  fnSetAba(_fnAba); }
+function fnSetAba(a){ _fnAba=a; document.querySelectorAll('#view .tabs button[id^="fnTab_"]').forEach(b=>b.classList.toggle('on',b.id==='fnTab_'+a)); $('#topActions').innerHTML='';
+  ({pagar:fnDrawPagar,conferencia:fnDrawConf,fluxo:fnDrawFluxo,config:fnDrawConfig}[a]||fnDrawPagar)(); }
+
+/* ---------- Contas a pagar ---------- */
+async function fnCarregarTitulos(){ const lim=new Date(); lim.setDate(lim.getDate()-400);
+  const r=await sb.from('fin_titulos').select('*').or(`status.eq.aberto,atualizado_em.gte.${lim.toISOString()}`).order('vencimento').limit(5000);
+  if(r.error)throw r.error; _fnTit=r.data||[]; const ids=new Set(_fnTit.map(t=>t.id)); _fnSel=new Set([..._fnSel].filter(i=>ids.has(i))); }
+async function fnDrawPagar(){ const box=$('#fnBody'); if(!box)return; box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  try{ await fnCarregarTitulos(); }catch(e){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro: ${scErr(e)}</div></div>`; return; }
+  if(_fnAba!=='pagar')return; fnDrawPagarLista(); }
+function fnFiltrar(){ const f=_fnFiltro, h=fnHoje(), q=f.q.trim().toLowerCase(), qd=onlyDigits(f.q);
+  const em7=fnIso(new Date(Date.now()+7*864e5));
+  return _fnTit.filter(t=>{
+    if(f.st==='abertos'&&t.status!=='aberto')return false;
+    if(f.st==='vencidos'&&!(t.status==='aberto'&&t.vencimento<h))return false;
+    if(f.st==='7dias'&&!(t.status==='aberto'&&t.vencimento>=h&&t.vencimento<=em7))return false;
+    if(f.st==='pagos'&&t.status!=='pago')return false;
+    if(f.st==='cancelados'&&t.status!=='cancelado')return false;
+    if(f.obra&&(f.obra==='__sem'?!!t.obra_id:t.obra_id!==f.obra))return false;
+    if(f.empresa&&t.empresa_cnpj!==f.empresa)return false;
+    const dRef=t.status==='pago'?t.pago_em:t.vencimento;
+    if(f.desde&&dRef<f.desde)return false; if(f.ate&&dRef>f.ate)return false;
+    if(q&&!((t.fornecedor_nome||'').toLowerCase().includes(q)||(t.documento||'').toLowerCase().includes(q)||(t.descricao||'').toLowerCase().includes(q)||(qd.length>=3&&(t.fornecedor_cnpj||'').includes(qd))))return false;
+    return true; }).sort((a,b)=>f.st==='pagos'?String(b.pago_em).localeCompare(String(a.pago_em)):String(a.vencimento).localeCompare(String(b.vencimento))||a.id-b.id); }
+function fnDrawPagarLista(){ const box=$('#fnBody'); if(!box)return; const f=_fnFiltro, g=fnGestor(), h=fnHoje(), l=fnFiltrar();
+  const ab=_fnTit.filter(t=>t.status==='aberto'), soma=x=>x.reduce((s,t)=>s+(Number(t.valor)||0),0);
+  const venc=ab.filter(t=>t.vencimento<h), em7=fnIso(new Date(Date.now()+7*864e5)), prox=ab.filter(t=>t.vencimento>=h&&t.vencimento<=em7);
+  const fimMes=fnIso(new Date(new Date().getFullYear(),new Date().getMonth()+1,0)), mes=ab.filter(t=>t.vencimento>=h&&t.vencimento<=fimMes);
+  const iniMes=h.slice(0,8)+'01', pagoMes=_fnTit.filter(t=>t.status==='pago'&&t.pago_em>=iniMes);
+  const estim=ab.filter(t=>t.vencimento_estimado).length;
+  const alertas=_fnTit.filter(t=>t.alerta&&t.status==='pago');
+  const card=(cls,lbl,val,sub,st)=>`<div class="card ${cls}" style="flex:1;min-width:170px;cursor:pointer" onclick="_fnFiltro.st='${st}';fnDrawPagarLista()"><div class="stripe"></div><div class="lbl">${lbl}</div><div class="val" style="font-size:21px">${val}</div><div class="sub">${sub}</div></div>`;
+  const obras=[...new Set(_fnTit.map(t=>t.obra_id||'__sem'))].sort((a,b)=>fnObraNome(a==='__sem'?null:a).localeCompare(fnObraNome(b==='__sem'?null:b)));
+  const empresas=[...new Set(_fnTit.map(t=>t.empresa_cnpj).filter(Boolean))];
+  const selT=_fnTit.filter(t=>_fnSel.has(t.id)&&t.status==='aberto');
+  $('#topActions').innerHTML=`${g?`<button class="btn primary sm" onclick="fnTituloModal(null)">+ Título avulso</button> `:''}<button class="btn ghost sm" onclick="fnExportarCsv()">⇩ Exportar</button>`;
+  box.innerHTML=`<div class="cards" style="margin-bottom:12px">
+      ${card(venc.length?'alert':'ok','Vencidos',money(soma(venc)),`${venc.length} título(s)`,'vencidos')}
+      ${card('neutral','Vencem em 7 dias',money(soma(prox)),`${prox.length} título(s)`,'7dias')}
+      ${card('neutral','A vencer até o fim do mês',money(soma(mes)),`${mes.length} título(s) · ${money(soma(ab))} em aberto no total`,'abertos')}
+      ${card('ok','Pago no mês',money(pagoMes.reduce((s,t)=>s+(Number(t.valor_pago)||0),0)),`${pagoMes.length} título(s)`,'pagos')}</div>
+    ${alertas.length?`<div class="panel" style="border-left:4px solid var(--red);padding:10px 14px;margin-bottom:10px"><b style="color:var(--red)">⚠ ${alertas.length} título(s) pago(s) de nota cancelada ou recusada</b>${alertas.slice(0,5).map(t=>`<div style="font-size:12.5px;cursor:pointer" onclick="fnTituloAbrir(${t.id})">${esc(t.fornecedor_nome||'')} · ${esc(t.documento||'')} · ${money(t.valor_pago)} — ${esc(t.alerta)}</div>`).join('')}</div>`:''}
+    ${estim?`<div class="muted" style="font-size:12px;margin:-4px 0 10px">⚠ ${estim} título(s) com vencimento estimado (nota sem duplicata): confira e ajuste o vencimento.</div>`:''}
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+      <div class="field" style="margin:0;min-width:200px;flex:1"><label>Buscar</label><input id="fnQ" value="${esc(f.q)}" placeholder="Fornecedor, CNPJ, documento" oninput="_fnFiltro.q=this.value;clearTimeout(window._fnT);window._fnT=setTimeout(()=>{fnDrawPagarLista();const e=$('#fnQ');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},250)"></div>
+      <div class="field" style="margin:0"><label>Situação</label><select onchange="_fnFiltro.st=this.value;fnDrawPagarLista()" style="width:auto">${[['abertos','Em aberto'],['vencidos','Vencidos'],['7dias','Vencem em 7 dias'],['pagos','Pagos'],['cancelados','Cancelados'],['todos','Todos']].map(([k,t])=>`<option value="${k}"${f.st===k?' selected':''}>${t}</option>`).join('')}</select></div>
+      <div class="field" style="margin:0"><label>Obra</label><select onchange="_fnFiltro.obra=this.value;fnDrawPagarLista()" style="width:auto;max-width:220px"><option value="">Todas</option>${obras.map(o=>`<option value="${esc(o)}"${f.obra===o?' selected':''}>${esc(o==='__sem'?'Sem obra':fnObraNome(o,(_fnTit.find(t=>t.obra_id===o)||{}).obra_nome))}</option>`).join('')}</select></div>
+      ${empresas.length>1?`<div class="field" style="margin:0"><label>Empresa</label><select onchange="_fnFiltro.empresa=this.value;fnDrawPagarLista()" style="width:auto;max-width:220px"><option value="">Todas</option>${empresas.map(c=>`<option value="${c}"${f.empresa===c?' selected':''}>${esc(fnEmpresa(c))}</option>`).join('')}</select></div>`:''}
+      <div class="field" style="margin:0"><label>${f.st==='pagos'?'Pago de':'Vencimento de'}</label><input type="date" value="${f.desde}" onchange="_fnFiltro.desde=this.value;fnDrawPagarLista()"></div>
+      <div class="field" style="margin:0"><label>até</label><input type="date" value="${f.ate}" onchange="_fnFiltro.ate=this.value;fnDrawPagarLista()"></div></div>
+    ${g&&selT.length?`<div class="panel" style="display:flex;gap:10px;align-items:center;padding:10px 14px;margin-bottom:10px"><b>${selT.length} selecionado(s) · ${money(soma(selT))}</b><button class="btn primary sm" onclick="fnBaixarModal([..._fnSel])">Baixar selecionados</button><button class="btn ghost sm" onclick="_fnSel.clear();fnDrawPagarLista()">Limpar seleção</button></div>`:''}
+    <div class="tbl-wrap"><table><thead><tr>${g?`<th style="width:28px"><input type="checkbox" title="Selecionar todos em aberto" onchange="fnSelTodos(this.checked)"></th>`:''}<th>${f.st==='pagos'?'Pago em':'Vencimento'}</th><th>Favorecido</th><th>Documento</th><th>Obra</th>${empresas.length>1?'<th>Empresa</th>':''}<th class="num">Valor</th><th>Situação</th></tr></thead><tbody>
+    ${l.slice(0,600).map(t=>{ const d=t.status==='aberto'?fnDiasAte(t.vencimento):null;
+      return `<tr style="cursor:pointer" onclick="fnTituloAbrir(${t.id})">${g?`<td onclick="event.stopPropagation()">${t.status==='aberto'?`<input type="checkbox"${_fnSel.has(t.id)?' checked':''} onchange="fnSel(${t.id},this.checked)">`:''}</td>`:''}
+        <td style="white-space:nowrap">${t.status==='pago'?scData(t.pago_em)+`<div class="muted" style="font-size:11px">venc. ${scData(t.vencimento)}</div>`:scData(t.vencimento)+(d!=null?`<div style="font-size:11px;${d<0?'color:var(--red);font-weight:600':''}" class="${d<0?'':'muted'}">${d<0?`${-d} dia(s) em atraso`:d===0?'vence hoje':`em ${d} dia(s)`}${t.vencimento_estimado?' · estimado':''}</div>`:'')}</td>
+        <td>${esc(t.fornecedor_nome||'—')}<div class="muted" style="font-size:11px">${esc(fnCnpj(t.fornecedor_cnpj))}${t.origem==='manual'?' · avulso':''}</div></td>
+        <td class="mono" style="font-size:12.5px">${esc(t.documento||'—')}${t.parcela?`<span class="muted"> · parc. ${esc(t.parcela)}</span>`:''}${t.descricao?`<div class="muted" style="font-size:11px;font-family:inherit">${esc(t.descricao)}</div>`:''}${t.pedido_id?`<div class="muted" style="font-size:11px">${scPcNum(t.pedido_id)}</div>`:''}</td>
+        <td style="font-size:12.5px">${t.obra_id?esc(fnObraNome(t.obra_id,t.obra_nome)):'<span class="muted">sem obra</span>'}</td>
+        ${empresas.length>1?`<td style="font-size:12.5px">${esc(fnEmpresa(t.empresa_cnpj))}</td>`:''}
+        <td class="num" style="white-space:nowrap"><b>${money(t.status==='pago'?t.valor_pago:t.valor)}</b>${t.status==='pago'&&Number(t.valor_pago)!==Number(t.valor)?`<div class="muted" style="font-size:11px">título ${money(t.valor)}</div>`:''}</td>
+        <td>${scPill(FN_ST,t.status)}${t.alerta?`<div style="font-size:11px;color:var(--red)" title="${esc(t.alerta)}">⚠ alerta</div>`:''}</td></tr>`; }).join('')||`<tr><td colspan="9" class="empty" style="padding:18px">Nenhum título.</td></tr>`}</tbody>
+    ${l.length?`<tfoot><tr><td colspan="${g?5:4}${empresas.length>1?'':''}" style="text-align:right;font-weight:600">${l.length} título(s)${l.length>600?' (mostrando 600)':''}</td>${empresas.length>1?'<td></td>':''}<td class="num"><b>${money(l.reduce((s,t)=>s+(Number(t.status==='pago'?t.valor_pago:t.valor)||0),0))}</b></td><td></td></tr></tfoot>`:''}</table></div>`; }
+function fnSel(id,on){ on?_fnSel.add(id):_fnSel.delete(id); fnDrawPagarLista(); }
+function fnSelTodos(on){ fnFiltrar().filter(t=>t.status==='aberto').forEach(t=>on?_fnSel.add(t.id):_fnSel.delete(t.id)); fnDrawPagarLista(); }
+function fnTituloAbrir(id){ const t=_fnTit.find(x=>x.id===id); if(!t)return; const g=fnGestor();
+  const campo=(l,v)=>`<div><div class="muted" style="font-size:11px">${l}</div><div style="font-size:13.5px">${v}</div></div>`;
+  modal(`<h3>${esc(t.fornecedor_nome||'Título')} · ${money(t.valor)}</h3>
+    <div style="margin-bottom:10px">${scPill(FN_ST,t.status)} ${t.vencimento_estimado&&t.status==='aberto'?'<span class="pill pendente">vencimento estimado</span>':''}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 18px">
+      ${campo('Documento',esc((t.documento||'—')+(t.parcela?' · parcela '+t.parcela:'')))}${campo('Categoria',esc(FN_CAT[t.categoria]||t.categoria))}
+      ${campo('Emissão',scData(t.emissao))}${campo('Vencimento',scData(t.vencimento)+(t.vencimento_original&&t.vencimento_original!==t.vencimento?` <span class="muted" style="font-size:11px">(original ${scData(t.vencimento_original)})</span>`:''))}
+      ${campo('Obra',esc(fnObraNome(t.obra_id,t.obra_nome)))}${campo('Empresa (pagadora)',esc(fnEmpresa(t.empresa_cnpj)))}
+      ${campo('Favorecido',esc(t.fornecedor_nome||'—')+`<div class="muted" style="font-size:11px">${esc(fnCnpj(t.fornecedor_cnpj))}</div>`)}${campo('Pedido de compra',t.pedido_id?scPcNum(t.pedido_id):'—')}
+      ${t.descricao?campo('Descrição',esc(t.descricao)):''}
+      ${t.status==='pago'?campo('Pagamento',`${scData(t.pago_em)} · <b>${money(t.valor_pago)}</b>${Number(t.juros)?` · juros ${money(t.juros)}`:''}${Number(t.desconto)?` · desconto ${money(t.desconto)}`:''}<div class="muted" style="font-size:11px">${esc([t.forma_pagamento,t.conta].filter(Boolean).join(' · '))}${t.baixado_por?' · baixa por '+esc(t.baixado_por):''}</div>`):''}
+      ${t.status==='cancelado'?campo('Cancelamento',esc(t.motivo_cancelamento||'—')):''}</div>
+    ${t.alerta?`<div style="margin-top:10px;font-size:12.5px;color:var(--red);font-weight:600">⚠ ${esc(t.alerta)}</div>`:''}
+    ${t.observacao?`<div style="margin-top:10px;font-size:12.5px;white-space:pre-wrap;background:#f7f6f2;padding:8px 10px;border-radius:8px">${esc(t.observacao)}</div>`:''}
+    <div class="muted" style="font-size:11px;margin-top:10px">Lançado ${t.origem==='nota'?'pela nota recebida':'à mão'} por ${esc(t.criado_por||'—')} em ${scQuando(t.criado_em)}${t.atualizado_por?` · alterado por ${esc(t.atualizado_por)} em ${scQuando(t.atualizado_em)}`:''}</div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap">
+      ${g&&t.status==='aberto'?`<button class="btn ghost sm" onclick="fnCancelar(${t.id})">Cancelar título</button><button class="btn ghost sm" onclick="fnTituloModal(${t.id})">Editar</button><button class="btn primary sm" onclick="fnBaixarModal([${t.id}])">Baixar (pagar)</button>`:''}
+      ${g&&t.status==='pago'?`<button class="btn ghost sm" onclick="fnEstornar(${t.id})">Estornar baixa</button>`:''}
+      ${g&&t.status==='cancelado'?`<button class="btn ghost sm" onclick="fnReabrir(${t.id})">Reabrir</button>`:''}
+      <button class="btn ghost sm" onclick="closeModal()">Fechar</button></div>`); }
+function fnBaixarModal(ids){ const ts=_fnTit.filter(t=>ids.includes(t.id)&&t.status==='aberto'); if(!ts.length)return; const um=ts.length===1, tot=ts.reduce((s,t)=>s+Number(t.valor),0);
+  modal(`<h3>Baixar ${um?'título':ts.length+' títulos'} · ${money(tot)}</h3>
+    ${um?`<p class="desc">${esc(ts[0].fornecedor_nome||'')} · ${esc(ts[0].documento||'')}${ts[0].parcela?' · parc. '+esc(ts[0].parcela):''} · venc. ${scData(ts[0].vencimento)}</p>`:`<p class="desc">Cada título é pago pelo seu valor. Para juros ou desconto, baixe um por vez.</p>`}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px">
+      <div class="field"><label>Data do pagamento</label><input type="date" id="fnBxData" value="${fnHoje()}" max="${fnHoje()}"></div>
+      <div class="field"><label>Forma</label><select id="fnBxForma"><option value="">—</option>${FN_FORMAS.map(x=>`<option>${x}</option>`).join('')}</select></div>
+      <div class="field" style="grid-column:1/-1"><label>Conta / banco (opcional)</label><input id="fnBxConta" placeholder="ex.: Banco do Brasil cc 12345-6"></div>
+      ${um?`<div class="field"><label>Juros / multa</label><input id="fnBxJuros" type="number" step="0.01" min="0" value="0" oninput="fnBxTotal(${Number(ts[0].valor)})"></div>
+      <div class="field"><label>Desconto</label><input id="fnBxDesc" type="number" step="0.01" min="0" value="0" oninput="fnBxTotal(${Number(ts[0].valor)})"></div>`:''}
+      <div class="field" style="grid-column:1/-1"><label>Observação (opcional)</label><input id="fnBxObs"></div></div>
+    <div style="font-size:15px;margin-top:4px">Valor pago: <b id="fnBxTot">${money(tot)}</b></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn ghost sm" onclick="closeModal()">Cancelar</button><button class="btn primary sm" id="fnBxBtn" onclick="fnBaixar([${ts.map(t=>t.id).join(',')}])">Confirmar baixa</button></div>`); }
+function fnBxTotal(v){ const j=Number($('#fnBxJuros').value)||0, d=Number($('#fnBxDesc').value)||0; $('#fnBxTot').textContent=money(v+j-d); }
+async function fnBaixar(ids){ const b=$('#fnBxBtn'); b.disabled=true;
+  const {data,error}=await sb.rpc('fin_titulo_baixar',{p_ids:ids,p_pago_em:$('#fnBxData').value||null,p_forma:$('#fnBxForma').value,p_conta:$('#fnBxConta').value,
+    p_juros:$('#fnBxJuros')?Number($('#fnBxJuros').value)||0:0,p_desconto:$('#fnBxDesc')?Number($('#fnBxDesc').value)||0:0,p_obs:$('#fnBxObs').value});
+  if(error){ toast('Erro: '+scErr(error),'err'); b.disabled=false; return; }
+  ids.forEach(i=>_fnSel.delete(i)); closeModal(); toast(`${data} título(s) baixado(s).`,'ok'); fnDrawPagar(); }
+async function fnEstornar(id){ const m=(prompt('Estornar a baixa deste título (volta para em aberto).\n\nMotivo:')||'').trim(); if(!m)return;
+  const {error}=await sb.rpc('fin_titulo_estornar',{p_id:id,p_motivo:m}); if(error){ toast('Erro: '+scErr(error),'err'); return; } closeModal(); toast('Baixa estornada.','ok'); fnDrawPagar(); }
+async function fnCancelar(id){ const m=(prompt('Cancelar este título (não será pago).\n\nMotivo:')||'').trim(); if(!m)return;
+  const {error}=await sb.rpc('fin_titulo_cancelar',{p_id:id,p_motivo:m,p_reabrir:false}); if(error){ toast('Erro: '+scErr(error),'err'); return; } closeModal(); toast('Título cancelado.','ok'); fnDrawPagar(); }
+async function fnReabrir(id){ if(!confirm('Reabrir este título?'))return;
+  const {error}=await sb.rpc('fin_titulo_cancelar',{p_id:id,p_motivo:null,p_reabrir:true}); if(error){ toast('Erro: '+scErr(error),'err'); return; } closeModal(); toast('Título reaberto.','ok'); fnDrawPagar(); }
+function fnTituloModal(id){ const t=id?_fnTit.find(x=>x.id===id):{categoria:'outros',emissao:fnHoje(),origem:'manual'}; if(!t)return; const man=t.origem==='manual';
+  const obras=[...state.obras].sort((a,b)=>String(a.nome).localeCompare(String(b.nome)));
+  const emp=(state.empresas||[]).filter(e=>onlyDigits(e.cnpj).length===14);
+  modal(`<h3>${id?'Editar título':'Título avulso (sem nota)'}</h3>
+    ${id&&!man?`<p class="desc">${esc(t.fornecedor_nome||'')} · ${esc(t.documento||'')}${t.parcela?' · parc. '+esc(t.parcela):''} · ${money(t.valor)}. O valor e o favorecido vêm da nota.</p>`:''}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px">
+      ${man?`<div class="field" style="grid-column:1/-1"><label>Favorecido</label><input id="fnTFav" value="${esc(t.fornecedor_nome||'')}"></div>
+      <div class="field"><label>CNPJ/CPF do favorecido (opcional)</label><input id="fnTCnpj" value="${esc(t.fornecedor_cnpj||'')}"></div>
+      <div class="field"><label>Documento (opcional)</label><input id="fnTDoc" value="${esc(t.documento||'')}" placeholder="boleto, contrato, recibo..."></div>
+      <div class="field"><label>Valor</label><input id="fnTValor" type="number" step="0.01" min="0" value="${t.valor||''}"></div>
+      <div class="field"><label>Empresa pagadora</label><select id="fnTEmp"><option value="">—</option>${emp.map(e=>`<option value="${onlyDigits(e.cnpj)}"${onlyDigits(e.cnpj)===t.empresa_cnpj?' selected':''}>${esc(e.razaoSocial||e.cnpj)}</option>`).join('')}</select></div>`:''}
+      <div class="field"><label>Vencimento</label><input id="fnTVenc" type="date" value="${esc(t.vencimento||'')}"></div>
+      <div class="field"><label>Categoria</label><select id="fnTCat">${Object.entries(FN_CAT).map(([k,v])=>`<option value="${k}"${t.categoria===k?' selected':''}>${v}</option>`).join('')}</select></div>
+      <div class="field" style="grid-column:1/-1"><label>Obra (centro de custo)</label><select id="fnTObra"><option value="">Sem obra</option>${obras.map(o=>`<option value="${esc(o.id)}"${o.id===t.obra_id?' selected':''}>${esc(o.nome)}</option>`).join('')}${t.obra_id&&!obras.some(o=>o.id===t.obra_id)?`<option value="${esc(t.obra_id)}" selected>${esc(t.obra_nome||t.obra_id)}</option>`:''}</select></div>
+      <div class="field" style="grid-column:1/-1"><label>Descrição (opcional)</label><input id="fnTDesc" value="${esc(t.descricao||'')}"></div>
+      <div class="field" style="grid-column:1/-1"><label>Observação (opcional)</label><textarea id="fnTObs" rows="2">${esc(t.observacao||'')}</textarea></div></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn ghost sm" onclick="closeModal()">Cancelar</button><button class="btn primary sm" id="fnTBtn" onclick="fnTituloSalvar(${id||'null'})">Salvar</button></div>`); }
+async function fnTituloSalvar(id){ const man=!id||(_fnTit.find(x=>x.id===id)||{}).origem==='manual'; const ob=$('#fnTObra').value;
+  const p={vencimento:$('#fnTVenc').value,categoria:$('#fnTCat').value,obra_id:ob,obra_nome:ob?fnObraNome(ob,($('#fnTObra').selectedOptions[0]||{}).textContent):'',descricao:$('#fnTDesc').value,observacao:$('#fnTObs').value};
+  if(man)Object.assign(p,{fornecedor_nome:$('#fnTFav').value,fornecedor_cnpj:$('#fnTCnpj').value,documento:$('#fnTDoc').value,valor:$('#fnTValor').value,empresa_cnpj:$('#fnTEmp').value});
+  const b=$('#fnTBtn'); b.disabled=true; const {error}=await sb.rpc('fin_titulo_salvar',{p_id:id,p});
+  if(error){ toast('Erro: '+scErr(error),'err'); b.disabled=false; return; } closeModal(); toast(id?'Título atualizado.':'Título lançado.','ok'); fnDrawPagar(); }
+function fnExportarCsv(){ const l=fnFiltrar(); if(!l.length){ toast('Nada para exportar.','warn'); return; }
+  const c=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"', n=v=>v==null?'':String(Number(v).toFixed(2)).replace('.',',');
+  const linhas=[['Vencimento','Situação','Favorecido','CNPJ','Documento','Parcela','Obra','Empresa','Categoria','Valor','Pago em','Valor pago','Forma','Pedido'].map(c).join(';'),
+    ...l.map(t=>[scData(t.vencimento),FN_ST[t.status][0],t.fornecedor_nome,t.fornecedor_cnpj,t.documento,t.parcela,fnObraNome(t.obra_id,t.obra_nome),fnEmpresa(t.empresa_cnpj),FN_CAT[t.categoria]||t.categoria,n(t.valor),t.pago_em?scData(t.pago_em):'',n(t.valor_pago),t.forma_pagamento,t.pedido_id?scPcNum(t.pedido_id):''].map((v,i)=>[9,11].includes(i)?v:c(v)).join(';'))];
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+linhas.join('\r\n')],{type:'text/csv;charset=utf-8'})); a.download=`contas_a_pagar_${fnHoje()}.csv`; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500); }
+
+/* ---------- Conferência nota × pedido ---------- */
+async function fnDrawConf(){ const box=$('#fnBody'); if(!box)return; box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  const d=new Date(); d.setDate(d.getDate()-Number(_fnConfFiltro.dias||90));
+  const r=await sb.rpc('fin_conferencia_lista',{p_desde:fnIso(d)}); if(_fnAba!=='conferencia')return;
+  if(r.error){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro: ${scErr(r.error)}</div></div>`; return; }
+  _fnConf=r.data||[]; fnDrawConfLista(); }
+function fnDrawConfLista(){ const box=$('#fnBody'); if(!box)return; const f=_fnConfFiltro, q=f.q.trim().toLowerCase();
+  const pend=_fnConf.filter(n=>!n.conferencia), comPed=pend.filter(n=>n.pedido_id||n.pedidos_fornecedor>0), div=_fnConf.filter(n=>n.conferencia==='divergente');
+  const l=_fnConf.filter(n=>(f.st==='todas'||(f.st==='pendente'?!n.conferencia:f.st==='com_pedido'?!n.conferencia&&(n.pedido_id||n.pedidos_fornecedor>0):n.conferencia===f.st))
+    &&(!q||(n.emitente||'').toLowerCase().includes(q)||String(n.numero||'').includes(q)||(n.cnpj_emitente||'').includes(onlyDigits(q)||'##')));
+  const card=(cls,lbl,val,sub,st)=>`<div class="card ${cls}" style="flex:1;min-width:170px;cursor:pointer" onclick="_fnConfFiltro.st='${st}';fnDrawConfLista()"><div class="stripe"></div><div class="lbl">${lbl}</div><div class="val" style="font-size:21px">${val}</div><div class="sub">${sub}</div></div>`;
+  box.innerHTML=`<div class="cards" style="margin-bottom:12px">
+      ${card(pend.length?'neutral':'ok','A conferir',pend.length,money(pend.reduce((s,n)=>s+(Number(n.valor)||0),0)),'pendente')}
+      ${card(comPed.length?'alert':'ok','A conferir com pedido',comPed.length,'há pedido do fornecedor','com_pedido')}
+      ${card(div.length?'alert':'ok','Divergentes',div.length,'aguardando acerto com o fornecedor','divergente')}</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+      <div class="field" style="margin:0;min-width:200px;flex:1"><label>Buscar</label><input id="fnCQ" value="${esc(f.q)}" placeholder="Nº, fornecedor ou CNPJ" oninput="_fnConfFiltro.q=this.value;clearTimeout(window._fnT);window._fnT=setTimeout(()=>{fnDrawConfLista();const e=$('#fnCQ');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},250)"></div>
+      <div class="field" style="margin:0"><label>Situação</label><select onchange="_fnConfFiltro.st=this.value;fnDrawConfLista()" style="width:auto">${[['pendente','A conferir'],['com_pedido','A conferir com pedido'],['ok','Conferidas'],['divergente','Divergentes'],['todas','Todas']].map(([k,t])=>`<option value="${k}"${f.st===k?' selected':''}>${t}</option>`).join('')}</select></div>
+      <div class="field" style="margin:0"><label>Emitidas nos últimos</label><select onchange="_fnConfFiltro.dias=this.value;fnDrawConf()" style="width:auto">${[['30','30 dias'],['90','90 dias'],['180','180 dias'],['365','12 meses']].map(([k,t])=>`<option value="${k}"${f.dias===k?' selected':''}>${t}</option>`).join('')}</select></div></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Emissão</th><th>Nota</th><th>Emitente</th><th class="num">Valor</th><th>Pedido</th><th>Conferência</th><th class="num">A pagar</th></tr></thead><tbody>
+    ${l.slice(0,500).map(n=>`<tr style="cursor:pointer" onclick="fnConfAbrir(${n.id})"><td>${scData(n.data_emissao)}</td>
+      <td class="mono"><b>${(typeof FS_TIPO!=='undefined'&&FS_TIPO[n.tipo])||n.tipo} ${esc(n.numero||'—')}</b>${!n.tem_xml?'<div class="muted" style="font-size:11px">só resumo</div>':''}</td>
+      <td>${esc(n.emitente||'—')}<div class="muted" style="font-size:11px">${esc(fnCnpj(n.cnpj_emitente))}</div></td><td class="num"><b>${money(n.valor)}</b></td>
+      <td style="font-size:12.5px">${n.pedido_id?`<b>${scPcNum(n.pedido_id)}</b>`:n.pedidos_fornecedor>0?`<span style="color:#2766b8">${n.pedidos_fornecedor} pedido(s) do fornecedor</span>`:'<span class="muted">sem pedido</span>'}</td>
+      <td>${scPill(FN_CONF,n.conferencia||'')}${n.conferido_por?`<div class="muted" style="font-size:11px">${esc(n.conferido_por)}</div>`:''}</td>
+      <td class="num" style="font-size:12.5px">${Number(n.titulos)?money(n.titulos):'<span class="muted">—</span>'}</td></tr>`).join('')||'<tr><td colspan="7" class="empty" style="padding:18px">Nenhuma nota.</td></tr>'}</tbody></table></div>
+    <p class="muted" style="font-size:11.5px;margin-top:6px">Ficam fora as notas canceladas, desconhecidas ou com operação não realizada. A nota recebida pela entrada no estoque com o pedido já aparece vinculada.</p>`; }
+const fnNorm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>2);
+function fnItensXml(xml){ if(!xml)return []; let doc; try{ doc=new DOMParser().parseFromString(xml,'text/xml'); }catch(e){ return []; }
+  return [...tagsOf(doc,'det')].map(det=>{ const p=tagsOf(det,'prod')[0]; if(!p)return null; const ean=txt(p,'cEAN');
+    return {cProd:txt(p,'cProd'),cEAN:/^\d{8,14}$/.test(ean)?ean:'',xProd:txt(p,'xProd'),uCom:txt(p,'uCom'),qtd:parseFloat(txt(p,'qCom'))||0,vUn:parseFloat(txt(p,'vUnCom'))||0,vProd:parseFloat(txt(p,'vProd'))||0}; }).filter(Boolean); }
+/* casa cada item da nota com um item do pedido: vínculo salvo na entrada → mesmo EAN/código do produto → descrição parecida */
+function fnCasarItens(xItens,pItens,cnpj){ const usados=new Set();
+  const codDe=x=>{ const mem=(state.vinculosNF||{})[vincKey(cnpj,x.cProd)]; if(mem&&mem.code)return String(mem.code); const p=(x.cEAN&&findByCodeOrAux(x.cEAN))||(x.cProd&&findByCodeOrAux(x.cProd)); return p?String(p.code):null; };
+  const res=xItens.map(x=>{ const cod=codDe(x); let pi=cod?pItens.find(p=>!usados.has(p.id)&&String(p.code)===cod):null, como=pi?'código':'';
+    if(!pi){ const wx=new Set(fnNorm(x.xProd)); let best=null,bs=0; pItens.forEach(p=>{ if(usados.has(p.id))return; const wp=fnNorm(p.descricao); if(!wp.length||!wx.size)return;
+        const inter=wp.filter(w=>wx.has(w)).length, sc=inter/Math.max(wp.length,wx.size); if(sc>bs){ bs=sc; best=p; } });
+      if(best&&bs>=0.34){ pi=best; como='descrição'; } }
+    if(pi)usados.add(pi.id); return {x,p:pi,como}; });
+  return {pares:res,sobra:pItens.filter(p=>!usados.has(p.id))}; }
+async function fnConfAbrir(id,pedSel){ const r=await sb.rpc('fin_conferencia_detalhe',{p_nota_id:id}); if(r.error){ toast('Erro: '+scErr(r.error),'err'); return; }
+  _fnConfDet=r.data; _fnConfDet.sel=pedSel!==undefined?pedSel:(_fnConfDet.nota.pedido_id||((_fnConfDet.pedidos||[]).length===1?_fnConfDet.pedidos[0].id:null)); fnConfDesenhar(); }
+function fnConfDesenhar(){ const D=_fnConfDet; if(!D)return; const n=D.nota, d=n.dados||{}, peds=D.pedidos||[], p=peds.find(x=>x.id===D.sel)||null;
+  const xi=fnItensXml(n.xml), dup=(d.duplicatas||[]).filter(x=>x&&(x.vDup||x.dVenc)), tit=(_fnConf.find(x=>x.id===n.id)||{}).titulos;
+  const pct=(a,b)=>b?((a-b)/b*100):0, flag=(v,lim)=>Math.abs(v)>lim?`color:var(--red);font-weight:600`:'';
+  let comp='';
+  if(p){ const m=fnCasarItens(xi,p.itens||[],n.cnpj_emitente); const totPed=Number(p.valor_total)||0, totNota=Number(n.valor)||0, dif=pct(totNota,totPed);
+    const saldoPed=totPed-(Number(p.faturado)||0);
+    comp=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:10px 0">
+        <div class="panel" style="margin:0;padding:10px 12px"><div class="muted" style="font-size:11px">Total do pedido</div><b>${money(totPed)}</b>${Number(p.faturado)?`<div class="muted" style="font-size:11px">já faturado em outras notas ${money(p.faturado)} · saldo ${money(saldoPed)}</div>`:''}</div>
+        <div class="panel" style="margin:0;padding:10px 12px"><div class="muted" style="font-size:11px">Total da nota</div><b style="${flag(pct(totNota,saldoPed||totPed),1)}">${money(totNota)}</b><div class="muted" style="font-size:11px">${Math.abs(dif)<0.005?'igual ao pedido':(dif>0?'+':'')+dif.toFixed(1)+'% do total do pedido'}</div></div>
+        <div class="panel" style="margin:0;padding:10px 12px"><div class="muted" style="font-size:11px">Condição do pedido</div><b>${esc(p.condicao_pagamento||'—')}</b><div class="muted" style="font-size:11px">nota: ${dup.length?dup.map(x=>`${scData(x.dVenc)} ${money(x.vDup)}`).join(' · '):'sem duplicatas'}</div></div>
+        <div class="panel" style="margin:0;padding:10px 12px"><div class="muted" style="font-size:11px">Obra do pedido</div><b>${esc(fnObraNome(p.obra_id,p.obra_nome))}</b>${n.entrada_obra&&n.entrada_obra!==p.obra_id?`<div style="font-size:11px;color:var(--red)">entrada no estoque em ${esc(fnObraNome(n.entrada_obra))}</div>`:''}<div class="muted" style="font-size:11px">${esc(p.empresa_faturada||'')}</div></div></div>
+      ${xi.length?`<div class="tbl-wrap"><table style="font-size:12.5px"><thead><tr><th>Item da nota</th><th class="num">Qtd</th><th class="num">Unit.</th><th>Item do pedido</th><th class="num">Qtd ped.</th><th class="num">Unit. ped.</th><th class="num">Dif. preço</th></tr></thead><tbody>
+        ${m.pares.map(({x,p:pi,como})=>{ const dp=pi?pct(x.vUn,Number(pi.valor_unitario)):0, dq=pi?x.qtd-Number(pi.quantidade):0;
+          return `<tr><td>${esc(x.xProd)}<div class="muted mono" style="font-size:10.5px">${esc(x.cProd)}</div></td><td class="num">${numf(x.qtd)} ${esc(x.uCom)}</td><td class="num">${money(x.vUn)}</td>
+          ${pi?`<td>${esc(pi.descricao)}<div class="muted" style="font-size:10.5px">casado por ${como}</div></td><td class="num" style="${dq>0.0001?'color:var(--red);font-weight:600':''}">${numf(pi.quantidade)} ${esc(pi.unidade||'')}${Number(pi.recebida)?`<div class="muted" style="font-size:10.5px">recebido ${numf(pi.recebida)}</div>`:''}</td><td class="num">${money(pi.valor_unitario)}</td><td class="num" style="${dp>1?'color:var(--red);font-weight:600':dp<-1?'color:#1c7a52':''}">${Math.abs(dp)<0.05?'—':(dp>0?'+':'')+dp.toFixed(1)+'%'}</td>`
+            :`<td colspan="4" style="color:var(--red)">não está no pedido</td>`}</tr>`; }).join('')}
+        ${m.sobra.map(pi=>`<tr class="muted"><td colspan="3"><i>— não veio na nota —</i></td><td>${esc(pi.descricao)}</td><td class="num">${numf(pi.quantidade)} ${esc(pi.unidade||'')}</td><td class="num">${money(pi.valor_unitario)}</td><td></td></tr>`).join('')}</tbody></table></div>
+        <p class="muted" style="font-size:11px;margin-top:4px">Em vermelho: preço acima do pedido (mais de 1%), quantidade maior que a pedida ou item fora do pedido. Unidades diferentes (ex.: caixa × unidade) precisam de conferência visual.</p>`
+        :`<p class="muted" style="font-size:12.5px">${n.tipo==='nfe'?'A nota ainda não tem o XML completo (falta a ciência no Fiscal): confira só pelo total.':'CT-e / NFS-e não têm itens: confira pelo total.'}</p>`}`; }
+  modal(`<h3>Conferência · ${(typeof FS_TIPO!=='undefined'&&FS_TIPO[n.tipo])||n.tipo} ${esc(n.numero||'')} · ${esc(n.emitente||'')}</h3>
+    <div class="muted" style="font-size:12.5px">${esc(fnCnpj(n.cnpj_emitente))} · emissão ${scData(n.data_emissao)} · ${money(n.valor)} · ${esc(fnEmpresa(n.cnpj_interessado))}</div>
+    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:10px">
+      <div class="field" style="margin:0;flex:1;min-width:260px"><label>Pedido de compra</label><select onchange="_fnConfDet.sel=this.value?Number(this.value):null;fnConfDesenhar()">
+        <option value="">Sem pedido de compra</option>${peds.map(x=>`<option value="${x.id}"${x.id===D.sel?' selected':''}>${scPcNum(x.id)} · ${esc(fnObraNome(x.obra_id,x.obra_nome))} · ${money(x.valor_total)} · ${esc(x.status)}${x.id===n.pedido_id?' (vinculado)':''}</option>`).join('')}</select></div>
+      ${!peds.length?'<span class="muted" style="font-size:12px;padding-bottom:8px">Nenhum pedido aprovado deste fornecedor (CNPJ) nos últimos 13 meses.</span>':''}</div>
+    ${comp}
+    <div class="field" style="margin-top:10px"><label>Observação da conferência</label><textarea id="fnConfObs" rows="2" placeholder="Obrigatória se divergente: o que não bate e o que foi combinado com o fornecedor">${esc(n.conferencia_obs||'')}</textarea></div>
+    ${n.conferencia?`<div class="muted" style="font-size:11.5px">${FN_CONF[n.conferencia][0]} por ${esc(n.conferido_por||'')} em ${scQuando(n.conferido_em)}</div>`:''}
+    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <div>${fnGestor()&&!Number(tit)&&n.xml?`<button class="btn ghost sm" onclick="fnGerarDaNota(${n.id})" title="Para nota anterior à data inicial do Financeiro">Gerar contas a pagar</button>`:''}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${n.conferencia?`<button class="btn ghost sm" onclick="fnConferir(null)">Desfazer conferência</button>`:''}
+        <button class="btn ghost sm" onclick="closeModal()">Fechar</button>
+        <button class="btn ghost sm" style="color:var(--red)" onclick="fnConferir('divergente')">Divergente</button>
+        <button class="btn primary sm" onclick="fnConferir('ok')">Conferida ✓</button></div></div>`); const md=$('#modalRoot .modal'); if(md){ md.style.maxWidth='1000px'; md.style.width='min(1000px,96vw)'; } }
+async function fnConferir(st){ const D=_fnConfDet; if(!D)return; const obs=$('#fnConfObs')?$('#fnConfObs').value:'';
+  if(st==='divergente'&&obs.trim().length<5){ toast('Descreva a divergência na observação.','err'); $('#fnConfObs').focus(); return; }
+  const {error}=await sb.rpc('fin_conferir',{p_nota_id:D.nota.id,p_pedido_id:st===null?D.nota.pedido_id:D.sel,p_status:st,p_obs:obs});
+  if(error){ toast('Erro: '+scErr(error),'err'); return; } closeModal(); toast(st==='ok'?'Nota conferida.':st==='divergente'?'Divergência registrada.':'Conferência desfeita.','ok'); fnDrawConf(); }
+async function fnGerarDaNota(id){ if(!confirm('Gerar as contas a pagar desta nota pelas duplicatas do XML?'))return;
+  const {data,error}=await sb.rpc('fin_gerar_da_nota',{p_nota_id:id}); if(error){ toast('Erro: '+scErr(error),'err'); return; }
+  toast(`${data} título(s) gerado(s).`,'ok'); const c=_fnConf.find(x=>x.id===id); if(c)c.titulos=1; fnConfAbrir(id,_fnConfDet&&_fnConfDet.sel); }
+
+/* ---------- Fluxo de caixa por obra ---------- */
+function fnFluxoPeriodo(){ const h=new Date(), m0=new Date(h.getFullYear(),h.getMonth(),1);
+  const [a,b]={prox3:[0,2],prox6:[0,5],ult3:[-3,0],ult6:[-6,0],ano:[-h.getMonth(),11-h.getMonth()]}[_fnFluxoPer]||[0,2];
+  return [fnIso(new Date(m0.getFullYear(),m0.getMonth()+a,1)),fnIso(new Date(m0.getFullYear(),m0.getMonth()+b+1,0))]; }
+async function fnDrawFluxo(){ const box=$('#fnBody'); if(!box)return; box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+  const [d0,d1]=fnFluxoPeriodo(); const r=await sb.rpc('fin_fluxo',{p_desde:d0,p_ate:d1}); if(_fnAba!=='fluxo')return;
+  if(r.error){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro: ${scErr(r.error)}</div></div>`; return; }
+  const D=r.data||{}, meses=[]; for(let d=new Date(D.desde+'T12:00:00');fnIso(d)<=D.ate;d=new Date(d.getFullYear(),d.getMonth()+1,1,12))meses.push(fnIso(d).slice(0,7));
+  const key=o=>o||'__sem', obras=new Map(), add=(o,nome)=>{ const k=key(o); if(!obras.has(k))obras.set(k,{id:o,nome:fnObraNome(o,nome),m:{},atraso:0,comp:0}); return obras.get(k); };
+  (D.meses||[]).forEach(x=>{ const o=add(x.obra_id,x.obra_nome); o.m[x.mes]={a:Number(x.a_pagar)||0,p:Number(x.pago)||0}; });
+  (D.atrasado||[]).forEach(x=>{ add(x.obra_id,x.obra_nome).atraso=Number(x.valor)||0; });
+  (D.comprometido||[]).forEach(x=>{ add(x.obra_id,x.obra_nome).comp=Number(x.valor)||0; });
+  const linhas=[...obras.values()].sort((a,b)=>(a.id?0:1)-(b.id?0:1)||a.nome.localeCompare(b.nome));
+  const tot={atraso:0,comp:0,m:{}}; meses.forEach(m=>tot.m[m]={a:0,p:0});
+  linhas.forEach(o=>{ tot.atraso+=o.atraso; tot.comp+=o.comp; meses.forEach(m=>{ const v=o.m[m]; if(v){ tot.m[m].a+=v.a; tot.m[m].p+=v.p; } }); });
+  const somaA=meses.reduce((s,m)=>s+tot.m[m].a,0), somaP=meses.reduce((s,m)=>s+tot.m[m].p,0), mesTxt=m=>{ const [a,b]=m.split('-'); return ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][b-1]+'/'+a.slice(2); };
+  const cel=(v,obra,mes)=>!v||(!v.a&&!v.p)?'<td class="num muted">—</td>':`<td class="num" style="cursor:pointer" onclick="fnFluxoIr('${esc(obra)}','${mes}')">${v.a?`<div>${money(v.a)}</div>`:''}${v.p?`<div style="font-size:11px;color:#1c7a52">pago ${money(v.p)}</div>`:''}</td>`;
+  const card=(cls,lbl,val,sub)=>`<div class="card ${cls}" style="flex:1;min-width:170px"><div class="stripe"></div><div class="lbl">${lbl}</div><div class="val" style="font-size:21px">${val}</div><div class="sub">${sub}</div></div>`;
+  box.innerHTML=`<div style="display:flex;gap:10px;align-items:flex-end;margin-bottom:12px;flex-wrap:wrap">
+      <div class="field" style="margin:0"><label>Período</label><select onchange="_fnFluxoPer=this.value;fnDrawFluxo()" style="width:auto">${[['prox3','Este mês + 2'],['prox6','Este mês + 5'],['ult3','3 meses anteriores + este'],['ult6','6 meses anteriores + este'],['ano','Este ano']].map(([k,t])=>`<option value="${k}"${_fnFluxoPer===k?' selected':''}>${t}</option>`).join('')}</select></div>
+      <div class="muted" style="font-size:12px;padding-bottom:8px">${scData(D.desde)} a ${scData(D.ate)}</div></div>
+    <div class="cards" style="margin-bottom:12px">
+      ${card(tot.atraso?'alert':'ok','Em atraso',money(tot.atraso),'vencido e não pago')}
+      ${card('neutral','A pagar no período',money(somaA),'por vencimento')}
+      ${card('ok','Pago no período',money(somaP),'por data de pagamento')}
+      ${card('neutral','Pedidos aprovados sem nota',money(tot.comp),'compromisso que ainda vai virar conta')}</div>
+    <div class="tbl-wrap"><table style="white-space:nowrap"><thead><tr><th>Obra</th><th class="num">Em atraso</th>${meses.map(m=>`<th class="num">${mesTxt(m)}</th>`).join('')}<th class="num">A pagar no período</th><th class="num">Pedidos sem nota</th></tr></thead><tbody>
+      ${linhas.map(o=>{ const k=key(o.id), aP=meses.reduce((s,m)=>s+((o.m[m]||{}).a||0),0);
+        return `<tr><td><a href="javascript:void(0)" onclick="fnFluxoIr('${esc(k)}','')">${esc(o.nome)}</a></td><td class="num" style="${o.atraso?'color:var(--red);font-weight:600;cursor:pointer':''}" ${o.atraso?`onclick="fnFluxoIr('${esc(k)}','atraso')"`:''}>${o.atraso?money(o.atraso):'—'}</td>${meses.map(m=>cel(o.m[m],k,m)).join('')}<td class="num"><b>${aP?money(aP):'—'}</b></td><td class="num">${o.comp?money(o.comp):'—'}</td></tr>`; }).join('')
+        ||`<tr><td colspan="${meses.length+4}" class="empty" style="padding:18px">Nada no período.</td></tr>`}</tbody>
+      ${linhas.length?`<tfoot><tr><td><b>Total</b></td><td class="num"><b>${money(tot.atraso)}</b></td>${meses.map(m=>`<td class="num"><b>${money(tot.m[m].a)}</b>${tot.m[m].p?`<div style="font-size:11px;color:#1c7a52">pago ${money(tot.m[m].p)}</div>`:''}</td>`).join('')}<td class="num"><b>${money(somaA)}</b></td><td class="num"><b>${money(tot.comp)}</b></td></tr></tfoot>`:''}</table></div>
+    <p class="muted" style="font-size:11.5px;margin-top:6px">Em atraso = vencido e não pago (de qualquer mês). A pagar = títulos em aberto que ainda vão vencer, pelo mês do vencimento (notas recebidas e títulos avulsos). Pago = baixas pelo mês do pagamento. Pedidos sem nota = pedidos aprovados ou enviados ao fornecedor menos o que já foi faturado. Clique num valor para ver os títulos.</p>`; }
+function fnFluxoIr(obra,mes){ _fnFiltro={st:mes==='atraso'?'vencidos':'abertos',obra,empresa:'',q:'',desde:'',ate:''};
+  if(mes&&mes!=='atraso'){ const [a,b]=mes.split('-').map(Number); _fnFiltro.st='todos'; _fnFiltro.desde=mes+'-01'; _fnFiltro.ate=fnIso(new Date(a,b,0)); }
+  fnSetAba('pagar'); }
+
+/* ---------- Configuração ---------- */
+function fnDrawConfig(){ const box=$('#fnBody'); if(!box)return; const c=(_fnAcesso&&_fnAcesso.config)||{};
+  box.innerHTML=`<div class="panel"><h3>Contas a pagar das notas recebidas</h3>
+    <p class="desc">As notas que chegam no Fiscal com o XML completo viram títulos a pagar, uma parcela por duplicata. Nota sem duplicata (CT-e, NFS-e, à vista) vira uma parcela com vencimento estimado. Nota cancelada, desconhecida ou com operação não realizada cancela os títulos em aberto.</p>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end">
+      <label style="display:flex;gap:6px;align-items:center;font-size:13px;padding-bottom:8px"><input type="checkbox" id="fnCfgAuto"${c.gerar_automatico!==false?' checked':''}> Gerar os títulos automaticamente</label>
+      <div class="field" style="margin:0"><label>Só notas emitidas a partir de</label><input type="date" id="fnCfgDesde" value="${esc(c.gerar_desde||'')}"></div>
+      <div class="field" style="margin:0"><label>Prazo para nota sem duplicata (dias)</label><input type="number" id="fnCfgPrazo" min="0" max="365" value="${c.prazo_padrao??28}" style="width:110px"></div>
+      <button class="btn primary sm" onclick="fnCfgSalvar()" style="margin-bottom:4px">Salvar</button></div>
+    <p class="muted" style="font-size:12px;margin-top:10px">Ao salvar, as notas já recebidas que passam a entrar na regra também geram os títulos. Nota mais antiga: abra na Conferência e use "Gerar contas a pagar".${c.atualizado_por?` Última alteração: ${esc(c.atualizado_por)} em ${scQuando(c.atualizado_em)}.`:''}</p></div>
+    <div class="panel"><h3>Quem acessa</h3><p class="desc">Gestor financeiro (baixa, edita, lança, configura): administrador, usuário do setor Financeiro ou com acesso financeiro liberado. Setor Fiscal e Compras veem os títulos e o fluxo e fazem a conferência nota × pedido.</p></div>`; }
+async function fnCfgSalvar(){ const {error}=await sb.rpc('fin_config_salvar',{p_gerar_automatico:$('#fnCfgAuto').checked,p_gerar_desde:$('#fnCfgDesde').value||null,p_prazo_padrao:Number($('#fnCfgPrazo').value)});
+  if(error){ toast('Erro: '+scErr(error),'err'); return; } toast('Configuração salva.','ok'); const r=await sb.rpc('fin_acesso'); if(!r.error)_fnAcesso=r.data; fnDrawConfig(); }
 
 /* ---------- Créditos IBS/CBS (fase 2) ----------
    CBS: apuração oficial pela API da Receita (créditos e débitos, consulta assíncrona e incremental, até 4 por dia).
