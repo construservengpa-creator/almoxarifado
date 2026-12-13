@@ -3327,7 +3327,7 @@ function notaDetalhe(id){ const n=state.notas.find(x=>x.id===id); if(!n)return;
   <div class="nfd-s">Movimentações geradas</div>
   <div id="nfdMovs">${nfdMovsHtml(n,null)}</div>
   <div style="text-align:right;margin-top:12px;font-size:14px">Total de entrada: <b class="mono">${money(n.valor||totItens)}</b>${n.freteCteValor>0?`<div class="muted" style="font-size:12px">inclui ${money(n.freteCteValor)} de frete CT-e rateado</div>`:''}</div>
-  <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap">${isEncarregado()?`<button class="btn ghost" onclick="reprocXmlAbrir('${n.id}')">📄 Reprocessar XML</button>`:''}<button class="btn ghost" onclick="ctrlReenviarModal('${n.id}')">📤 Enviar ao Controle de Notas</button><button class="btn ghost" onclick="closeModal()">Fechar</button></div>`);
+  <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap">${isEncarregado()?`<button class="btn ghost" onclick="reprocXmlAbrir('${n.id}')">📄 Reprocessar XML</button>`:''}${isEncarregado()||isAlmoxarife()?`<button class="btn ghost" onclick="fsXmlNotaAbrir('${n.id}')" title="Grava a nota no Fiscal com o XML e gera o título a pagar no Financeiro">💰 Enviar XML ao Financeiro</button>`:''}<button class="btn ghost" onclick="ctrlReenviarModal('${n.id}')">📤 Enviar ao Controle de Notas</button><button class="btn ghost" onclick="closeModal()">Fechar</button></div>`);
   const m=$('#modalRoot .modal'); if(m)m.style.maxWidth='880px';
   nfdMovsCarregar(n);
   if(c.obraId&&!ctrlObra&&!_ctrlObras&&isOnline)ctrlObrasLista().then(()=>{ if($('#modalRoot .modal')&&_ctrlObras.some(o=>String(o.id)===String(c.obraId)))notaDetalhe(id); }).catch(()=>{});
@@ -3390,7 +3390,7 @@ function importXml(content){
     const emitCnpj=emit?txt(emit,'CNPJ'):''; if(emitCnpj&&$('#nfCnpjEmit'))$('#nfCnpjEmit').value=emitCnpj;
     { const dest=tagsOf(doc,'dest')[0];
       const tot=tagsOf(doc,'ICMSTot')[0]; const vNF=tot?parseFloat(txt(tot,'vNF'))||0:0;
-      _nfXmlExtra={chave:nfeChave(doc),dest:dest?txt(dest,'xNome'):'',vNF,ibsCbs:nfeIbsCbsTot(doc)}; }
+      _nfXmlExtra={chave:nfeChave(doc),dest:dest?txt(dest,'xNome'):'',vNF,ibsCbs:nfeIbsCbsTot(doc),xml:content}; }
     ctrlPreencherDoXml(doc);
     const dest=tagsOf(doc,'dest')[0]; const destDoc=dest?(txt(dest,'CNPJ')||txt(dest,'CPF')):''; if(destDoc&&$('#nfCnpjTom'))$('#nfCnpjTom').value=destDoc;
     if($('#xmlText'))$('#xmlText').value='';
@@ -3666,7 +3666,7 @@ async function processNf(force){
   if(ctrl.obraId){ if(!state.obraControleMap)state.obraControleMap={}; state.obraControleMap[obra]=ctrl.obraId; } /* lembra a obra do Controle para esta obra do estoque */
   state.notas.unshift(Object.assign({id:notaId,numero,forn,dataEmissao,cnpjTomador:cnpjTom,cnpjEmit,obra,valor:total,itens:notaItens,ts,controle:ctrl},session?{porId:session.user.id,porNome:(profile&&(profile.nome||profile.email))||''}:{},totCte>0?{freteCteValor:+totCte.toFixed(2)}:{},xmlExtra.chave?{chave:xmlExtra.chave}:{},xmlExtra.dest?{destinatario:xmlExtra.dest}:{},xmlExtra.vNF>0?{valorNF:xmlExtra.vNF}:{},xmlExtra.ibsCbs?{ibsCbs:Object.assign({},xmlExtra.ibsCbs,{noCusto:notaItens.some(i=>i.ibs>0||i.cbs>0)})}:{}));
   save('Entrada NF '+numero+' em '+obraName(obra)); const n=nfItems.length; nfItems=[];
-  if(xmlExtra.chave)fsMarcarEntrada(xmlExtra.chave,notaId,obra); /* módulo Fiscal: a nota recebida passa a constar como lançada */
+  if(xmlExtra.chave)fsRegistrarEntrada(xmlExtra,notaId,obra); /* módulo Fiscal: a nota passa a constar como lançada (com o XML: gera o título no Financeiro) */
   if(anexosCtrl.length)ctrlEnviarAnexos(ctrlRes.id,notaId,anexosCtrl);
   toast(`Entrada em ${esc(obraName(obra))} · ${n} item(ns).`,'ok'); alerts.forEach(a=>toast('⚠ '+a,'warn'));
   if(_nfPc){ const ctx=_nfPc; _nfPc=null; scPcAposNota(ctx,obra,movsNota); return; }
@@ -4311,6 +4311,14 @@ async function fsEntradaComXml(id,pcId){ const ctx=_fsXmlEntrada; if(!ctx||ctx.i
   if(typeof setEntradaTab==='function')setEntradaTab('xml');
   importXml(ctx.xml); toast('XML da nota carregado na Entrada. Confira a obra, os vínculos dos itens e clique em "Dar entrada no estoque".','ok'); }
 /* chamado depois de salvar uma entrada com chave de acesso (XML): registra no Fiscal que a nota entrou */
+/* Entrada por XML: grava a nota no Fiscal com o XML (o banco lê o XML e o Financeiro gera o título a pagar).
+   Sem a função no banco (script fiscal_xml_entrada.sql) ou sem XML, só marca a nota como lançada, se já estiver no Fiscal. */
+function fsRegistrarEntrada(xmlExtra,notaId,obra){
+  if(!xmlExtra.xml){ fsMarcarEntrada(xmlExtra.chave,notaId,obra); return; }
+  sb.rpc('fiscal_registrar_xml_entrada',{p_xml:xmlExtra.xml,p_ref:String(notaId),p_obra:obra||null}).then(({data,error})=>{
+    if(error){ console.warn('fiscal_registrar_xml_entrada:',error.message); fsMarcarEntrada(xmlExtra.chave,notaId,obra); return; }
+    if(data&&data.titulos>0)toast(`Financeiro: ${data.titulos} título(s) a pagar gerado(s) para esta nota.`,'ok');
+  },e=>{ console.warn('fiscal_registrar_xml_entrada:',e); fsMarcarEntrada(xmlExtra.chave,notaId,obra); }); }
 function fsMarcarEntrada(chave,notaId,obra){ if(!chave||_fsOk===false)return;
   sb.rpc('fiscal_nota_entrada',{p_id:null,p_chave:chave,p_status:'lancada',p_ref:String(notaId),p_obra:obra||null,p_obs:null}).then(()=>{},()=>{}); }
 
@@ -8674,6 +8682,26 @@ function recalcAplicar(){ const R=_recalc; if(!R)return; const xs=R.lista.filter
    Refaz o custo de entrada dos itens (frete, seguro, outras despesas, IPI, ICMS-ST, desconto) sem mexer no saldo.
    Confere a chave de acesso (ou o número, em nota sem chave) e casa os itens pelo código do fornecedor. */
 let _reproc=null;
+/* nota já lançada (sem o XML guardado): carrega o XML para gravar no Fiscal e gerar o título no Financeiro */
+function fsXmlNotaAbrir(id){ const n=state.notas.find(x=>x.id===id); if(!n)return;
+  modal(`<h3>💰 Enviar XML ao Financeiro · NF ${esc(n.numero)}</h3><p class="mp">Carregue o XML desta nota. Ela é gravada no módulo Fiscal como lançada em ${esc(obraName(n.obra))} e o Financeiro gera o título a pagar (pelas duplicatas do XML ou pelo prazo padrão). Se a nota já tiver título, nada é duplicado.</p>
+    <div class="filebox" onclick="document.getElementById('fxFile').click()"><div class="ico">↥</div><b>Selecionar o XML da NF-e</b><input type="file" id="fxFile" accept=".xml,text/xml" style="display:none"></div>
+    <div id="fxBox" style="margin-top:12px"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="btn ghost" onclick="notaDetalhe('${n.id}')">← Voltar</button></div>`);
+  $('#fxFile').onchange=e=>{ const f=e.target.files[0]; if(!f)return; const r=new FileReader(); r.onload=ev=>fsXmlNotaEnviar(id,ev.target.result); r.readAsText(f); }; }
+async function fsXmlNotaEnviar(id,content){ const n=state.notas.find(x=>x.id===id); const box=$('#fxBox'); if(!n||!box)return;
+  const msg=(t,ok)=>{ box.innerHTML=`<div class="pill ${ok?'good':'low'}" style="display:block;padding:10px 12px;font-size:12.5px;white-space:normal">${t}</div>`; };
+  let doc; try{ doc=new DOMParser().parseFromString(content,'text/xml'); }catch(e){ return msg('XML inválido.'); }
+  if(doc.getElementsByTagName('parsererror').length)return msg('XML inválido.');
+  const chave=nfeChave(doc), ide=tagsOf(doc,'ide')[0], nNF=ide?onlyDigits(txt(ide,'nNF')):'';
+  if(!chave)return msg('Este XML não tem chave de acesso de NF-e.');
+  if(n.chave&&n.chave!==chave)return msg('Este XML é de outra nota: a chave de acesso não confere.');
+  if(!n.chave&&nNF&&String(Number(nNF))!==String(Number(onlyDigits(n.numero))))return msg(`Este XML é da NF ${esc(nNF)}, não da NF ${esc(n.numero)}.`);
+  msg('Enviando...',true);
+  const {data,error}=await sb.rpc('fiscal_registrar_xml_entrada',{p_xml:content,p_ref:String(n.id),p_obra:n.obra||null});
+  if(error)return msg('Não foi possível gravar: '+scErr(error)+(/function|schema cache/i.test(error.message||'')?' — rode o script <b>scripts/fiscal_xml_entrada.sql</b> no Supabase.':''));
+  if(!n.chave){ n.chave=chave; save('Chave de acesso da NF '+n.numero); }
+  msg(data&&data.titulos>0?`Nota gravada no Fiscal. O Financeiro tem <b>${data.titulos}</b> título(s) a pagar para ela.`:'Nota gravada no Fiscal, mas nenhum título foi gerado: confira em Financeiro (geração automática ligada, data inicial, nota cancelada ou manifestação de desconhecimento).',data&&data.titulos>0); }
 function reprocXmlAbrir(id){ if(!isEncarregado()){ toast('Restrito a encarregados/administradores.','err'); return; } const n=state.notas.find(x=>x.id===id); if(!n)return;
   modal(`<h3>📄 Reprocessar XML · NF ${esc(n.numero)}</h3><p class="mp">Carregue o XML desta nota para refazer o custo de entrada dos itens com frete, seguro, outras despesas, IPI, ICMS-ST e desconto. O saldo não muda; depois você confere o recálculo do custo médio dos produtos.</p>
     <div class="filebox" onclick="document.getElementById('rxFile').click()"><div class="ico">↥</div><b>Selecionar o XML da NF-e</b><input type="file" id="rxFile" accept=".xml,text/xml" style="display:none"></div>
