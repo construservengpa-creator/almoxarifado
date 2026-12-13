@@ -4138,7 +4138,7 @@ async function fsCbsCredRemover(base){ if(!confirm('Remover a credencial da API 
 
 /* ---------- Notas recebidas ---------- */
 async function fsDrawNotas(){ const box=$('#fsBody'); if(!box)return;
-  $('#topActions').innerHTML=`<button class="btn primary sm" id="fsBtnBuscar" onclick="fsBuscar()">⟳ Buscar notas na SEFAZ</button>`;
+  $('#topActions').innerHTML=`<button class="btn ghost sm" onclick="fsImportarXml()" title="Recebe a nota no Fiscal sem dar entrada no estoque">📥 Importar XML</button> <button class="btn primary sm" id="fsBtnBuscar" onclick="fsBuscar()">⟳ Buscar notas na SEFAZ</button>`;
   box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
   const f=_fsFiltro;
   let q=sb.from('fiscal_notas').select('id,tipo,chave,cnpj_interessado,numero,serie,emitente,cnpj_emitente,destinatario,cnpj_destinatario,valor,data_emissao,situacao,tem_xml,manifestacao,manifestacao_em,manifestacao_por,entrada,entrada_ref,entrada_obra,entrada_em,entrada_por,entrada_obs,pedido_id,recebido_em,dados,eventos')
@@ -4204,6 +4204,21 @@ function fsDrawLista(){ const box=$('#fsBody'); if(!box)return; const f=_fsFiltr
       ||'<tr><td colspan="8" class="empty" style="padding:20px">Nenhuma nota aqui.'+(todas.length?'':' Cadastre o certificado em "Certificados e busca" e clique em "Buscar notas na SEFAZ".')+'</td></tr>'}</tbody></table></div>
     <div class="muted" style="font-size:12px;margin-top:6px">${l.length} nota(s) · ${money(totalSel)}${l.length>400?' · mostrando as 400 mais recentes — use os filtros':''}</div>`; }
 
+/* Recepção: importa XML(s) de NF-e no Fiscal com a entrada no estoque pendente (não mexe no estoque nem gera título;
+   o título nasce quando a nota recebe "Dar entrada"). O banco lê o XML (scripts/fiscal_recepcao.sql). */
+function fsImportarXml(){ const inp=document.createElement('input'); inp.type='file'; inp.accept='.xml,text/xml'; inp.multiple=true;
+  inp.onchange=async()=>{ const fs=[...inp.files]; if(!fs.length)return; toast(`Importando ${fs.length} XML...`,'warn'); const res=[];
+    for(const f of fs){ let t=''; try{ t=await f.text(); }catch(e){ res.push({f:f.name,erro:'não foi possível ler o arquivo'}); continue; }
+      const {data,error}=await sb.rpc('fiscal_importar_xml',{p_xml:t});
+      res.push(error?{f:f.name,erro:/function|schema cache/i.test(error.message||'')?'o banco ainda não tem a recepção: rode scripts/fiscal_recepcao.sql':(error.message||String(error))}:{f:f.name,d:data}); }
+    const ok=res.filter(r=>r.d), novas=ok.filter(r=>r.d.novo).length, err=res.filter(r=>r.erro);
+    const sit=d=>d.novo?'<span class="pill good" style="font-size:10px">recebida</span>':d.entrada==='lancada'?'<span class="pill in" style="font-size:10px">já lançada no estoque</span>':'<span class="pill tr" style="font-size:10px">já estava no Fiscal</span>';
+    modal(`<h3>📥 Importar XML · recepção no Fiscal</h3><p class="mp">${novas} nota(s) nova(s) recebida(s)${ok.length-novas?`, ${ok.length-novas} já existia(m)`:''}${err.length?`, ${err.length} com erro`:''}. As notas ficam com a <b>entrada no estoque pendente</b>: abra a nota e use <b>Dar entrada</b> quando o material chegar. O título a pagar é gerado na entrada.</p>
+      <div class="tbl-wrap" style="max-height:50vh;overflow:auto"><table><thead><tr><th>Arquivo</th><th>Nota</th><th>Situação</th></tr></thead><tbody>
+      ${res.map(r=>`<tr><td style="font-size:12px">${esc(r.f)}</td><td>${r.d?`<b>NF ${esc(r.d.numero||'—')}</b> · ${esc(r.d.emitente||'')}`:'—'}</td><td style="font-size:12px">${r.d?sit(r.d):`<span style="color:var(--red)">${esc(r.erro)}</span>`}</td></tr>`).join('')}</tbody></table></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn primary" onclick="closeModal()">OK</button></div>`);
+    _fsFiltro.sit='pend_entrada'; if(_fsAba==='notas')fsDrawNotas(); };
+  inp.click(); }
 async function fsBuscar(){ const b=$('#fsBtnBuscar'); if(b){ b.disabled=true; b.textContent='Consultando a SEFAZ...'; }
   try{ const r=await fsApi({acao:'buscar'}); const cs=r.consultas||[];
     const novos=cs.reduce((t,c)=>t+(c.novos||0),0), erros=cs.filter(c=>c.erro);
