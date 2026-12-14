@@ -425,6 +425,7 @@ end $$;
 
 -- ---------------------------------------------------------------------------------------------
 -- Fluxo de caixa por obra (mês a mês)
+-- Substituída por financeiro_fluxo_empresa.sql (filtro por empresa): se rodar este script de novo, rode aquele depois.
 create or replace function public.fin_fluxo(p_desde date, p_ate date)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare v_desde date := date_trunc('month', coalesce(p_desde, current_date))::date;
