@@ -3709,7 +3709,11 @@ function fsEntradaDe(n){ if(n.entrada!=='pendente')return n.entrada; return n.ti
 function fsDias(n){ if(!n.data_emissao)return null; return Math.floor((Date.now()-new Date(n.data_emissao+'T12:00:00').getTime())/864e5); }
 async function fsApi(body){
   const {data,error}=await sb.functions.invoke('fiscal-dfe',{body});
-  if(error){ let msg=error.message||String(error); try{ const j=await error.context.json(); if(j&&j.error)msg=j.error; }catch(e){} throw new Error(msg); }
+  if(error){ let msg=error.message||String(error), code='', st=error.context&&error.context.status;
+    try{ const j=await error.context.json(); if(j&&j.error)msg=j.error; else if(j&&(j.code||j.message)){ code=j.code||''; msg=j.message||j.code; } }catch(e){}
+    // 546 = a Edge Function passou do limite de CPU/memória (o que já foi lido fica salvo)
+    if(st===546||/WORKER_RESOURCE_LIMIT|WORKER_LIMIT/i.test(code+' '+msg)){ const e=new Error('A leitura passou do limite de processamento do servidor. O que já foi lido ficou salvo; buscar de novo continua de onde parou.'); e.limite=true; throw e; }
+    throw new Error(msg); }
   if(data&&data.error)throw new Error(data.error);
   return data; }
 async function fsCheck(){ const r=await sb.rpc('fiscal_painel'); if(r.error){ _fsOk=/fiscal_painel|does not exist|schema cache/i.test(r.error.message||'')?false:true; if(_fsOk)throw r.error; return; } _fsOk=true; _fsPainel=r.data||{}; }
@@ -4499,9 +4503,12 @@ async function fsBuscar(cnpjs){ const b=$('#fsBtnBuscar'), lista=cnpjs&&cnpjs.le
   try{ const cs=[], auto={ciencia:0,confirmacao:0,xml:0,erros:[]}; let falhas=[];
     for(let i=0;i<lista.length;i++){ const c=lista[i];
       if(b){ b.disabled=true; b.textContent=lista.length>1?`Consultando ${i+1}/${lista.length}...`:'Consultando a SEFAZ...'; }
-      try{ const r=await fsApi(c?{acao:'buscar',cnpj:c}:{acao:'buscar'}); cs.push(...(r.consultas||[]));
-        const a=r.automaticas; if(a){ auto.ciencia+=a.ciencia||0; auto.confirmacao+=a.confirmacao||0; auto.xml+=a.xml||0; if(a.erros)auto.erros.push(...a.erros); } }
-      catch(e){ if(!c)throw e; falhas.push(c); cs.push({cnpj:c,tipo:'',novos:0,erro:true,mensagem:e.message}); } }
+      // primeira leitura de uma empresa (fila grande) pode passar do limite do servidor: o lido fica salvo, então tenta de novo
+      for(let t=0;;t++){
+        try{ const r=await fsApi(c?{acao:'buscar',cnpj:c}:{acao:'buscar'}); cs.push(...(r.consultas||[]));
+          const a=r.automaticas; if(a){ auto.ciencia+=a.ciencia||0; auto.confirmacao+=a.confirmacao||0; auto.xml+=a.xml||0; if(a.erros)auto.erros.push(...a.erros); } break; }
+        catch(e){ if(e.limite&&t<3){ if(b)b.textContent=`Continuando a leitura${lista.length>1?` ${i+1}/${lista.length}`:''} (${t+2}ª parte)...`; continue; }
+          if(!c)throw e; falhas.push(c); cs.push({cnpj:c,tipo:'',novos:0,erro:true,mensagem:e.message}); break; } } }
     const novos=cs.reduce((t,c)=>t+(c.novos||0),0), erros=cs.filter(c=>c.erro);
     const quem=cnpjs&&cnpjs.length?(cnpjs.length===1?' ('+fsEmpresaNome(cnpjs[0])+')':` (${cnpjs.length} empresas)`):'';
     toast(`Consulta concluída${esc(quem)}: ${novos} documento(s) novo(s).`+(erros.length?` ${erros.length} com erro.`:''),erros.length?'warn':'ok');
