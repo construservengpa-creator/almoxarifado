@@ -7,6 +7,8 @@
 -- * Entrada desfeita (nota excluída no Estoque): a nota volta para a recepção (entrada pendente) e o título em aberto
 --   é cancelado ("Entrada no estoque desfeita"); pago ganha alerta. Dar entrada de novo reabre os mesmos títulos.
 --
+-- ATENÇÃO: scripts/fiscal_recebimento.sql (título só de nota recebida, NFS-e/CT-e inclusive) substitui fin_gerar_titulos_nota
+-- e fin_nota_mudou daqui. Se rodar este script de novo, rode fiscal_recebimento.sql em seguida.
 -- Rodar uma vez no SQL Editor do Supabase do Estoque, depois de fiscal_xml_entrada.sql. Pode rodar de novo.
 
 -- leitura e gravação do XML (comum à recepção e à entrada)
