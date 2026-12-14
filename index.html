@@ -3336,7 +3336,7 @@ function setEntradaTab(t){ entradaTab=t; $('#tbXml').classList.toggle('on',t==='
   const pane=$('#entradaPane');
   if(t==='xml'){ pane.innerHTML=`
     <div class="filebox" onclick="document.getElementById('xmlFile').click()"><div class="ico">↥</div><b>Clique para selecionar o arquivo XML da NF-e</b><br><span class="muted" style="font-size:12px">.xml</span><input type="file" id="xmlFile" accept=".xml,text/xml" style="display:none"></div>
-    <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn ghost sm" onclick="vinculosSalvosModal()">🔗 Vínculos salvos (${Object.keys(state.vinculosNF||{}).length})</button></div>`;
+    <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:8px">${typeof fsVeModulo==='function'&&fsVeModulo()?`<button class="btn ghost sm" onclick="nfXmlFiscalModal()" title="Busca o XML das notas recebidas da SEFAZ ou importadas no módulo Fiscal">🔎 Buscar XML no Fiscal</button>`:''}<button class="btn ghost sm" onclick="vinculosSalvosModal()">🔗 Vínculos salvos (${Object.keys(state.vinculosNF||{}).length})</button></div>`;
     $('#xmlFile').onchange=e=>{ const f=e.target.files[0]; if(!f)return; const r=new FileReader(); r.onload=ev=>importXml(ev.target.result); r.readAsText(f); };
   } else { pane.innerHTML=`
     <div class="search" style="max-width:none"><span class="si">⌕</span><input id="nfSearch" placeholder="Buscar produto já cadastrado (nome, código de barras ou auxiliar) para repor / aumentar quantidade..." autocomplete="off"></div>
@@ -4327,6 +4327,54 @@ async function fsDarEntrada(id){ const n=_fsNotas.find(x=>x.id===id); if(!n)retu
       <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn ghost sm" onclick="closeModal()">Cancelar</button></div>`); _fsXmlEntrada={id,xml:x.xml}; return; }
   _fsXmlEntrada={id,xml:x.xml}; fsEntradaComXml(id,null); }
 let _fsXmlEntrada=null;
+/* Entrada / Ler XML: busca o XML da nota dentro do próprio sistema (módulo Fiscal — notas baixadas da SEFAZ
+   ou importadas), sem precisar do arquivo. Pesquisa por número, fornecedor, CNPJ do emitente ou chave de acesso;
+   ao escolher, carrega o XML completo na Entrada como se o arquivo tivesse sido selecionado. */
+let _nfXfTimer=null, _nfXfSeq=0;
+function nfXmlFiscalModal(){
+  const cnpj=onlyDigits(($('#nfCnpjEmit')||{}).value||'');
+  modal(`<h3>🔎 Buscar XML no Fiscal</h3>
+    <p class="mp">Notas de entrada (NF-e) recebidas no módulo Fiscal. Digite o número da nota, o fornecedor, o CNPJ do emitente ou cole a chave de acesso.</p>
+    <div class="search" style="max-width:none"><span class="si">⌕</span><input id="nfXfBusca" placeholder="Número, fornecedor, CNPJ ou chave de acesso (44 dígitos)..." autocomplete="off" value="${esc(cnpj.length===14?cnpj:'')}" oninput="nfXmlFiscalAgendar()"></div>
+    <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin:8px 0"><input type="checkbox" id="nfXfTodas" onchange="nfXmlFiscalBuscar()"> Mostrar também notas já lançadas ou sem entrada no estoque</label>
+    <div id="nfXfLista" class="tbl-wrap" style="max-height:52vh;overflow:auto"><div class="empty" style="padding:18px">Carregando...</div></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn ghost" onclick="closeModal()">Fechar</button></div>`);
+  const m=$('#modalRoot .modal'); if(m)m.style.maxWidth='920px';
+  setTimeout(()=>{ const i=$('#nfXfBusca'); if(i)i.focus(); },50);
+  nfXmlFiscalBuscar(); }
+function nfXmlFiscalAgendar(){ clearTimeout(_nfXfTimer); _nfXfTimer=setTimeout(nfXmlFiscalBuscar,350); }
+async function nfXmlFiscalBuscar(){ const box=$('#nfXfLista'); if(!box)return; const seq=++_nfXfSeq;
+  const termo=(($('#nfXfBusca')||{}).value||'').trim(), todas=!!($('#nfXfTodas')||{}).checked, dig=onlyDigits(termo);
+  let q=sb.from('fiscal_notas').select('id,chave,numero,serie,emitente,cnpj_emitente,destinatario,cnpj_interessado,valor,data_emissao,situacao,tem_xml,entrada,entrada_obra')
+    .eq('tipo','nfe').order('data_emissao',{ascending:false}).limit(60);
+  if(!todas)q=q.eq('entrada','pendente');
+  if(termo){
+    if(dig.length===44)q=q.eq('chave',dig);
+    else if(dig.length===14)q=q.eq('cnpj_emitente',dig);
+    else if(dig&&dig===termo.replace(/[\s.\/-]/g,''))q=q.or(`numero.eq.${dig},numero.eq.${dig.replace(/^0+/,'')||'0'},cnpj_emitente.like.*${dig}*,chave.like.*${dig}*`);
+    else { const t=termo.replace(/[,()*%"\\]/g,' ').trim(); if(t)q=q.ilike('emitente',`%${t}%`); } }
+  const {data,error}=await q; if(seq!==_nfXfSeq||!$('#nfXfLista'))return;
+  if(error){ box.innerHTML=`<div class="empty" style="padding:18px;color:var(--red)">${/fiscal_notas|does not exist|schema cache|permission|42501/i.test(error.message||'')?'O módulo Fiscal não está disponível para o seu usuário (ou o banco ainda não tem o script scripts/fiscal_fase1.sql).':'Erro: '+esc(error.message||String(error))}</div>`; return; }
+  const l=data||[];
+  if(!l.length){ box.innerHTML=`<div class="empty" style="padding:18px">Nenhuma nota encontrada${todas?'':' com entrada pendente'}${termo?' para “'+esc(termo)+'”':''}. ${todas?'':'Marque a opção acima para ver todas, ou '}busque as notas na SEFAZ no módulo Fiscal.</div>`; return; }
+  box.innerHTML=`<table><thead><tr><th>Nota</th><th>Fornecedor</th><th>Emissão</th><th class="num">Valor</th><th>Situação</th><th></th></tr></thead><tbody>${l.map(n=>{
+      const aut=n.situacao==='autorizada', pode=aut&&n.tem_xml;
+      const sit=!aut?`<span class="pill" style="font-size:10px">${esc(n.situacao||'—')}</span>`
+        :!n.tem_xml?'<span class="pill tr" style="font-size:10px">só resumo — falta a ciência</span>'
+        :n.entrada==='lancada'?`<span class="pill in" style="font-size:10px">já lançada${n.entrada_obra?' · '+esc(obraName(n.entrada_obra)):''}</span>`
+        :n.entrada==='ignorada'?'<span class="pill" style="font-size:10px">sem entrada no estoque</span>'
+        :'<span class="pill good" style="font-size:10px">entrada pendente</span>';
+      return `<tr><td><b>NF ${esc(n.numero||'—')}</b>${n.serie?`<span class="muted" style="font-size:11px"> · s. ${esc(n.serie)}</span>`:''}<div class="mono muted" style="font-size:10.5px">${esc(n.chave||'')}</div></td>
+        <td>${esc(n.emitente||'—')}<div class="muted mono" style="font-size:11px">${esc(fmtDocBR(n.cnpj_emitente||''))}</div></td>
+        <td>${scData(n.data_emissao)}</td><td class="num">${money(n.valor)}</td><td>${sit}</td>
+        <td>${pode?`<button class="btn primary sm" onclick="nfXmlFiscalCarregar(${n.id})">Carregar XML</button>`:''}</td></tr>`; }).join('')}</tbody></table>
+    <div class="muted" style="font-size:11.5px;padding:6px 8px">${l.length>=60?'Mostrando as 60 mais recentes — refine a busca. ':''}Nota só com resumo: faça a ciência da operação no módulo Fiscal para receber o XML completo.</div>`; }
+async function nfXmlFiscalCarregar(id){
+  let x; try{ x=await fsXml(id); }catch(e){ toast('Não foi possível ler o XML: '+scErr(e),'err'); return; }
+  if(!x.xml||!x.completo){ toast('A nota ainda não tem o XML completo: faça a ciência da operação no módulo Fiscal.','err'); return; }
+  if(nfItems.some(i=>!i.reposPre)&&!confirm('Já há itens na nota em inserção. Carregar este XML vai somar os itens dele aos que já estão na lista.\n\nPara começar do zero, cancele e use "Cancelar inserção" antes. Continuar mesmo assim?'))return;
+  closeModal(); if(activeTab!=='entrada')go('entrada'); if(entradaTab!=='xml')setEntradaTab('xml');
+  importXml(x.xml); toast('XML da nota carregado do Fiscal. Confira a obra, os vínculos dos itens e clique em "Dar entrada no estoque".','ok'); }
 async function fsEntradaComXml(id,pcId){ const ctx=_fsXmlEntrada; if(!ctx||ctx.id!==id)return; _fsXmlEntrada=null; closeModal();
   if(pcId){ await scPcReceber(pcId); if(activeTab!=='entrada')return; } else go('entrada');
   if(typeof setEntradaTab==='function')setEntradaTab('xml');
