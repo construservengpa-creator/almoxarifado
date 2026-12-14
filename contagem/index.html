@@ -1100,7 +1100,10 @@ async function iniciarSessao(user){
   S.podeContar = S.gestor || perfil.setor === 'almoxarifado';
   S.tela = 'contar';
   render();
-  Promise.all([carregarFab(), carregarFotosQtd(), carregarEnderecos()]).then(() => atualizarCadFolha());
+  Promise.all([carregarFab(), carregarFotosQtd(), carregarEnderecos()]).then(async () => {
+    atualizarCadFolha();
+    if (S.fotoOk && (S.extras || []).concat(S.rev.extras || []).length) { await carregarFotosExtra(); if (!S.folha) render(); }
+  });
   await carregarCiclos();
   sync();
 }
@@ -1472,7 +1475,7 @@ function confirmarFolha(){
      "produtos" do Supabase e o banco guarda só o endereço. No máximo 4 fotos por produto.
    Sem o script fabricante_e_fotos.sql instalado, os botões simplesmente não aparecem. */
 const MAX_FOTOS = 4, MAX_FOTOS_EXTRA = 3, FOTO_LADO = 520, FOTO_ALVO = 45 * 1024;
-const VERSAO_APP = '14/12/2026 · lista livre ou por grupo de insumos';   // aparece no menu do usuário: serve para conferir se o aparelho já pegou a versão nova
+const VERSAO_APP = '14/12/2026 · fotos dos itens fora da lista ao abrir a lista';   // aparece no menu do usuário: serve para conferir se o aparelho já pegou a versão nova
 const semRecurso = e => !!e && (['PGRST202', 'PGRST205', '42P01', '42883'].includes(e.code) || /schema cache|does not exist/i.test(e.message || ''));
 function montarFab(lista){
   const map = {}, de = {};
@@ -1643,7 +1646,9 @@ function salvarEndereco(){
    estoque, o sistema de estoque passa a foto para o produto. */
 const urlFoto = path => sb.storage.from('produtos').getPublicUrl(path).data.publicUrl;
 async function carregarFotosExtra(ids){
-  if (!S.fotoOk || !navigator.onLine || !sb) return;
+  // fotoOk ainda null = a checagem do recurso de fotos (carregarFotosQtd) não terminou: tenta assim mesmo,
+  // senão a lista aberta logo no início ficava sem as fotos dos itens
+  if (S.fotoOk === false || !navigator.onLine || !sb) return;
   ids = [...new Set(ids || (S.extras || []).concat(S.rev.extras || []).map(x => x.id))].filter(Boolean);
   try {
     const m = {};
