@@ -3722,11 +3722,11 @@ async function renderFiscal(){
       <p class="desc">As tabelas do módulo Fiscal ainda não existem no Supabase. Copie o script e rode uma vez no <b>SQL Editor</b> do Supabase (projeto Estoque); depois publique a Edge Function <b>fiscal-dfe</b> e clique em Atualizar.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary sm" onclick="copiarScSQL('fiscal_fase1.sql')">Copiar script SQL</button><button class="btn ghost sm" onclick="_fsOk=null;renderFiscal()">Atualizar</button></div>
       <p class="muted" style="font-size:12px;margin-top:10px">Arquivos no repositório: scripts/fiscal_fase1.sql e supabase/functions/fiscal-dfe</p></div>`; return; }
-  const abas=[['notas','Notas recebidas'],...(fsGestor()?[['creditos','Créditos IBS/CBS']]:[]),['certificados','Certificados e busca']];
+  const abas=[['notas','Notas recebidas'],...(fsGestor()?[['creditos','Créditos IBS/CBS']]:[]),...(isAdmin()?[['certificados','Certificados e busca']]:[])];
   if(_fsAba==='creditos'&&!fsGestor())_fsAba='notas';
   $('#view').innerHTML=`<div class="tabs" style="flex-wrap:wrap">${abas.map(([k,t])=>`<button id="fsTab_${k}" onclick="fsSetAba('${k}')">${t}</button>`).join('')}</div><div id="fsBody"></div>`;
   fsSetAba(_fsAba); }
-function fsSetAba(a){ _fsAba=a; document.querySelectorAll('#view .tabs button[id^="fsTab_"]').forEach(b=>b.classList.toggle('on',b.id==='fsTab_'+a)); $('#topActions').innerHTML='';
+function fsSetAba(a){ if(a==='certificados'&&!isAdmin())a='notas'; _fsAba=a; document.querySelectorAll('#view .tabs button[id^="fsTab_"]').forEach(b=>b.classList.toggle('on',b.id==='fsTab_'+a)); $('#topActions').innerHTML='';
   if(a==='certificados'){ fsDrawCert(); if(fsGestor()&&_fsCredCache===null)fsCbsCredCarregar().then(()=>{ if(_fsAba==='certificados')fsDrawCert(); }); }
   else if(a==='creditos')fsDrawCreditos(); else fsDrawNotas(); }
 
@@ -4077,7 +4077,7 @@ async function fsDrawCreditos(){ const box=$('#fsBody'); if(!box)return;
       <div class="field" style="margin:0"><label>Período</label><select onchange="_fsCredPer=this.value;fsDrawCreditos()" style="width:auto">${[['3','Últimos 3 meses'],['6','Últimos 6 meses'],['12','Últimos 12 meses'],['ano','Este ano']].map(([v,t])=>`<option value="${v}"${_fsCredPer===v?' selected':''}>${t}</option>`).join('')}</select></div>
       <div class="muted" style="font-size:12px;padding-bottom:8px">${scData(D.desde)} a ${scData(D.ate)}</div>
       <div class="muted" style="font-size:12px;padding-bottom:8px;margin-left:auto">${temCred?`Consultas hoje: créditos ${usadas('creditos')}/4 · débitos ${usadas('debitos')}/4`:''}</div></div>
-    ${temCred?'':`<div class="panel" style="border-left:4px solid var(--amber,#f5a623)"><b>Falta a credencial da API da CBS.</b> <span class="desc">Gere em “Gerar Credencial de Acesso” (portal de Serviços da Receita ou portal da Tributação sobre o Consumo), com o certificado ou a conta gov.br da matriz, e cadastre em <a href="javascript:void(0)" onclick="fsSetAba('certificados')">Certificados e busca</a>. Enquanto isso, a tela mostra o IBS e a CBS destacados nas notas.</span></div>`}
+    ${temCred?'':`<div class="panel" style="border-left:4px solid var(--amber,#f5a623)"><b>Falta a credencial da API da CBS.</b> <span class="desc">Gere em “Gerar Credencial de Acesso” (portal de Serviços da Receita ou portal da Tributação sobre o Consumo), com o certificado ou a conta gov.br da matriz, e cadastre em ${isAdmin()?`<a href="javascript:void(0)" onclick="fsSetAba('certificados')">Certificados e busca</a>`:'Certificados e busca (administrador)'}. Enquanto isso, a tela mostra o IBS e a CBS destacados nas notas.</span></div>`}
     <div class="cards" style="margin-bottom:12px">
       ${card(saldo>0?'ok':'neutral','CBS — saldo credor (Receita)',money(saldo),'apropriado e ainda não utilizado · todos os períodos')}
       ${card('neutral','CBS — a apropriar (Receita)',money(aAprop),'apurado, ainda não liberado para uso')}
@@ -4212,7 +4212,7 @@ function fsDrawLista(){ const box=$('#fsBody'); if(!box)return; const f=_fsFiltr
       <td>${n.tipo==='nfe'?scPill(FS_MANIF,n.manifestacao||'')+(alertaPrazo?`<div style="font-size:11px;color:var(--red)">prazo: ${180-d} dia(s)</div>`:''):'<span class="muted" style="font-size:12px">—</span>'}</td>
       <td>${n.situacao!=='autorizada'&&ent==='pendente'?'<span class="muted" style="font-size:12px">—</span>':scPill(fsEntMapa(n),ent)}${n.tipo==='cte'&&!fsCteTomador(n).ok?`<div style="font-size:11px;color:var(--red)">tomador de fora</div>`:''}${n.tipo==='cte'&&n.nota_origem_id?`<div class="muted" style="font-size:11px">NF-e ${esc((_fsNotas.find(o=>o.id===n.nota_origem_id)||{}).numero||'vinculada')}</div>`:''}</td>
       <td style="white-space:nowrap" onclick="event.stopPropagation()"><button class="btn ghost sm" title="Ver DANFE / documento" onclick="fsDanfe(${n.id})">📄</button> <button class="btn ghost sm" title="Baixar XML" onclick="fsBaixarArquivoXml(${n.id})">⤓ XML</button></td></tr>`; }).join('')
-      ||'<tr><td colspan="8" class="empty" style="padding:20px">Nenhuma nota aqui.'+(todas.length?'':' Cadastre o certificado em "Certificados e busca" e clique em "Buscar notas na SEFAZ".')+'</td></tr>'}</tbody></table></div>
+      ||'<tr><td colspan="8" class="empty" style="padding:20px">Nenhuma nota aqui.'+(todas.length?'':' '+(isAdmin()?'Cadastre o certificado em "Certificados e busca" e clique em "Buscar notas na SEFAZ".':'Peça ao administrador para cadastrar o certificado da empresa.'))+'</td></tr>'}</tbody></table></div>
     <div class="muted" style="font-size:12px;margin-top:6px">${l.length} nota(s) · ${money(totalSel)}${l.length>400?' · mostrando as 400 mais recentes — use os filtros':''}</div>`; }
 
 /* Recepção: importa XML(s) de NF-e no Fiscal com a entrada no estoque pendente (não mexe no estoque nem gera título;
