@@ -4385,7 +4385,7 @@ async function fsCbsCredRemover(base){ if(!confirm('Remover a credencial da API 
 
 /* ---------- Notas recebidas ---------- */
 async function fsDrawNotas(){ const box=$('#fsBody'); if(!box)return;
-  $('#topActions').innerHTML=`<button class="btn ghost sm" onclick="fsImportarXml()" title="Recebe a nota no Fiscal sem dar entrada no estoque">📥 Importar XML</button> <button class="btn primary sm" id="fsBtnBuscar" onclick="fsBuscar()">⟳ Buscar notas na SEFAZ</button>`;
+  $('#topActions').innerHTML=`<button class="btn ghost sm" onclick="fsImportarXml()" title="Recebe a nota no Fiscal sem dar entrada no estoque">📥 Importar XML</button> <button class="btn primary sm" id="fsBtnBuscar" onclick="fsBuscarModal()">⟳ Buscar notas na SEFAZ</button>`;
   box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
   const f=_fsFiltro;
   const cols='id,tipo,chave,cnpj_interessado,numero,serie,emitente,cnpj_emitente,destinatario,cnpj_destinatario,valor,data_emissao,situacao,tem_xml,manifestacao,manifestacao_em,manifestacao_por,entrada,entrada_ref,entrada_obra,entrada_em,entrada_por,entrada_obs,pedido_id,recebido_em,dados,eventos';
@@ -4476,15 +4476,41 @@ function fsAutoAviso(a){ if(!a)return; const p=[];
   if(a.ciencia)p.push(`${a.ciencia} ciência(s)`); if(a.confirmacao)p.push(`${a.confirmacao} confirmação(ões)`); if(a.xml)p.push(`${a.xml} XML completo(s) baixado(s)`);
   if(p.length)toast('Manifestação automática: '+p.join(' · ')+'.','ok');
   if(a.erros&&a.erros.length)toast(`Manifestação automática: ${a.erros.length} nota(s) com retorno da SEFAZ — `+a.erros.slice(0,3).map(e=>`NF ${esc(e.numero||'?')} (${esc(e.etapa)}): ${esc(e.mensagem)}`).join('; '),'warn'); }
-async function fsBuscar(){ const b=$('#fsBtnBuscar'); if(b){ b.disabled=true; b.textContent='Consultando a SEFAZ...'; }
-  try{ const r=await fsApi({acao:'buscar'}); const cs=r.consultas||[];
+/* Buscar na SEFAZ: todas as empresas com certificado ou só as escolhidas */
+let _fsBuscaSel=null;
+function fsBuscaCerts(){ return ((_fsPainel&&_fsPainel.certificados)||[]).filter(c=>c.ativo!==false); }
+function fsBuscarModal(){ const cs=fsBuscaCerts();
+  if(cs.length<=1)return fsBuscar(null);
+  const sel=new Set((_fsBuscaSel||cs.map(c=>c.cnpj)).filter(c=>cs.some(x=>x.cnpj===c))); if(!sel.size)cs.forEach(c=>sel.add(c.cnpj));
+  const venc=c=>c.validade&&new Date(c.validade).getTime()<Date.now();
+  modal(`<h3>Buscar notas na SEFAZ</h3>
+    <p class="desc">Escolha as empresas a consultar. Cada empresa usa o próprio certificado A1.</p>
+    <label style="display:flex;gap:8px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line,#e5e2da);font-weight:600"><input type="checkbox" id="fsBscTodas"${sel.size===cs.length?' checked':''} onchange="document.querySelectorAll('.fsBscEmp').forEach(x=>x.checked=this.checked);fsBuscaConta()"> Todas as empresas</label>
+    ${cs.map(c=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:8px 4px;border-bottom:1px solid var(--line,#e5e2da)"><input type="checkbox" class="fsBscEmp" value="${esc(c.cnpj)}"${sel.has(c.cnpj)?' checked':''} onchange="fsBuscaConta()" style="margin-top:3px">
+      <span>${esc(fsEmpresaNome(c.cnpj))}<span class="muted mono" style="font-size:11px;display:block">${esc(fsCnpj(c.cnpj))} · ${(c.tipos||[]).map(t=>FS_TIPO[t]||t).join(', ')}${venc(c)?' · <span style="color:var(--red)">certificado vencido</span>':''}</span></span></label>`).join('')}
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn ghost sm" onclick="closeModal()">Cancelar</button><button class="btn primary sm" id="fsBscOk" onclick="fsBuscarSel()">Buscar</button></div>`);
+  fsBuscaConta(); }
+function fsBuscaConta(){ const t=[...document.querySelectorAll('.fsBscEmp')], n=t.filter(x=>x.checked).length, all=$('#fsBscTodas'), ok=$('#fsBscOk');
+  if(all){ all.checked=n===t.length; all.indeterminate=n>0&&n<t.length; }
+  if(ok){ ok.disabled=!n; ok.textContent=!n?'Escolha uma empresa':n===t.length?'Buscar todas':`Buscar ${n} empresa(s)`; } }
+function fsBuscarSel(){ const t=[...document.querySelectorAll('.fsBscEmp')], sel=t.filter(x=>x.checked).map(x=>x.value); if(!sel.length)return;
+  _fsBuscaSel=sel; closeModal(); fsBuscar(sel.length===t.length?null:sel); }
+async function fsBuscar(cnpjs){ const b=$('#fsBtnBuscar'), lista=cnpjs&&cnpjs.length?cnpjs:[null];
+  try{ const cs=[], auto={ciencia:0,confirmacao:0,xml:0,erros:[]}; let falhas=[];
+    for(let i=0;i<lista.length;i++){ const c=lista[i];
+      if(b){ b.disabled=true; b.textContent=lista.length>1?`Consultando ${i+1}/${lista.length}...`:'Consultando a SEFAZ...'; }
+      try{ const r=await fsApi(c?{acao:'buscar',cnpj:c}:{acao:'buscar'}); cs.push(...(r.consultas||[]));
+        const a=r.automaticas; if(a){ auto.ciencia+=a.ciencia||0; auto.confirmacao+=a.confirmacao||0; auto.xml+=a.xml||0; if(a.erros)auto.erros.push(...a.erros); } }
+      catch(e){ if(!c)throw e; falhas.push(c); cs.push({cnpj:c,tipo:'',novos:0,erro:true,mensagem:e.message}); } }
     const novos=cs.reduce((t,c)=>t+(c.novos||0),0), erros=cs.filter(c=>c.erro);
-    toast(`Consulta concluída: ${novos} documento(s) novo(s).`+(erros.length?` ${erros.length} com erro.`:''),erros.length?'warn':'ok');
-    fsAutoAviso(r.automaticas);
+    const quem=cnpjs&&cnpjs.length?(cnpjs.length===1?' ('+fsEmpresaNome(cnpjs[0])+')':` (${cnpjs.length} empresas)`):'';
+    toast(`Consulta concluída${esc(quem)}: ${novos} documento(s) novo(s).`+(erros.length?` ${erros.length} com erro.`:''),erros.length?'warn':'ok');
+    fsAutoAviso(auto);
     if(erros.length||cs.some(c=>c.adiado))modal(`<h3>Resultado da consulta</h3><div class="tbl-wrap"><table><thead><tr><th>Empresa</th><th>Tipo</th><th class="num">Novos</th><th>Retorno</th></tr></thead><tbody>
-      ${cs.map(c=>`<tr><td>${esc(fsEmpresaNome(c.cnpj))}</td><td>${FS_TIPO[c.tipo]||c.tipo}</td><td class="num">${c.novos||0}</td><td style="font-size:12.5px;${c.erro?'color:var(--red)':''}">${esc((c.status?c.status+' · ':'')+(c.mensagem||''))}</td></tr>`).join('')}</tbody></table></div>
+      ${cs.map(c=>`<tr><td>${esc(fsEmpresaNome(c.cnpj))}</td><td>${FS_TIPO[c.tipo]||c.tipo||'—'}</td><td class="num">${c.novos||0}</td><td style="font-size:12.5px;${c.erro?'color:var(--red)':''}">${esc((c.status?c.status+' · ':'')+(c.mensagem||''))}</td></tr>`).join('')}</tbody></table></div>
       <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn primary sm" onclick="closeModal()">Fechar</button></div>`);
   }catch(e){ toast('Não foi possível consultar: '+esc(e.message),'err'); }
+  finally{ if(b){ b.disabled=false; b.textContent='⟳ Buscar notas na SEFAZ'; } }
   await fsCheck().catch(()=>{}); if(_fsAba==='notas')fsDrawNotas(); }
 
 /* ---------- Detalhe ---------- */
