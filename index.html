@@ -1222,6 +1222,7 @@ input[type=checkbox]:focus-visible{outline:2px solid #22A35A;outline-offset:2px}
       <button data-tab="obras"><span class="ic">⌂</span><span>Obras</span></button>
       <button data-tab="aplic"><span class="ic">⚙</span><span>Aplicações</span></button>
       <button data-tab="tiposetor"><span class="ic">🏷</span><span>Tipos &amp; Setores</span></button>
+      <button data-tab="grupos"><span class="ic">🗂</span><span>Grupos de insumos</span></button>
       <button data-tab="produtos"><span class="ic">≣</span><span>Produtos &amp; Etiquetas</span></button>
       <button data-tab="importar" data-role="sem_encalmox"><span class="ic">↥</span><span>Importar Planilha</span></button>
       <button data-tab="empresas" data-role="sem_encalmox"><span class="ic">🏢</span><span>Empresas</span></button>
@@ -1553,7 +1554,7 @@ async function _drainSave(k){ const q=_saveQ[k]; q.busy=true;
 let state={ obras:[], aplicacoes:[], products:[], estoque:{}, movements:[], notas:[], seq:{baixa:0,transfer:0}, config:{supHash:null}, currentObra:null };
 let photos={};
 // Garante a estrutura mínima do state (usado no load e quando chega atualização em tempo real)
-function normalizeState(){ if(!state.obras)state.obras=[]; if(!state.aplicacoes)state.aplicacoes=[]; if(!state.estoque)state.estoque={}; if(!state.movements)state.movements=[]; if(!state.notas)state.notas=[]; if(!state.limitesObra||typeof state.limitesObra!=='object')state.limitesObra={}; if(!state.seq)state.seq={baixa:0,transfer:0}; if(!state.config)state.config={supHash:null}; if(!state.empresas)state.empresas=[]; if(!state.aplicTipos||!state.aplicTipos.length)state.aplicTipos=[{id:'equipamento',label:'EQUIPAMENTO',icone:'⚙',usaSetor:false},{id:'veiculo',label:'VEÍCULO',icone:'🚚',usaSetor:false},{id:'sede',label:'SEDE',icone:'🏢',usaSetor:true}]; if(!state.setores||!state.setores.length)state.setores=[{id:'oficina',nome:'OFICINA'},{id:'escritorio',nome:'ESCRITÓRIO / ADM'},{id:'lavajato',nome:'LAVAJATO'},{id:'diretoria',nome:'DIRETORIA'}]; patNormalizar(); }
+function normalizeState(){ if(!state.obras)state.obras=[]; if(!state.aplicacoes)state.aplicacoes=[]; if(!state.estoque)state.estoque={}; if(!state.movements)state.movements=[]; if(!state.notas)state.notas=[]; if(!state.limitesObra||typeof state.limitesObra!=='object')state.limitesObra={}; if(!state.seq)state.seq={baixa:0,transfer:0}; if(!state.config)state.config={supHash:null}; if(!state.empresas)state.empresas=[]; if(!Array.isArray(state.gruposInsumo))state.gruposInsumo=[]; if(!state.aplicTipos||!state.aplicTipos.length)state.aplicTipos=[{id:'equipamento',label:'EQUIPAMENTO',icone:'⚙',usaSetor:false},{id:'veiculo',label:'VEÍCULO',icone:'🚚',usaSetor:false},{id:'sede',label:'SEDE',icone:'🏢',usaSetor:true}]; if(!state.setores||!state.setores.length)state.setores=[{id:'oficina',nome:'OFICINA'},{id:'escritorio',nome:'ESCRITÓRIO / ADM'},{id:'lavajato',nome:'LAVAJATO'},{id:'diretoria',nome:'DIRETORIA'}]; patNormalizar(); }
 async function load(){ const pMov=isOnline?fetchMovimentosEDaldos():null; /* dispara junto com o documento principal */ const d=await Store.get(KEY);
   if(d===undefined){ if(loadCache())toast('Sem conexão — carregando última cópia salva neste aparelho.','warn'); }
   else if(d&&d.products){state=d;}
@@ -2634,7 +2635,7 @@ function atualizarTrilha(tab){ const el=document.getElementById('crumb'); if(!el
 }
 /* Desenha a tela sem mexer na navegação (usado pelo go() e pela atualização ao vivo) */
 function renderAba(tab){ $('#topActions').innerHTML='';
-  ({painel:renderPainel,fiscal:renderFiscal,financeiro:renderFinanceiro,entrada:renderEntrada,baixa:renderBaixa,notificacoes:renderNotificacoes,ajuste:renderAjuste,avaria:renderAvaria,inventario:renderInventario,aprovacoes:renderAprovacoes,separacao:renderSeparacao,expedicao:renderExpedicao,retiradas:renderRetiradaPendente,comprovantes:renderComprovantes,pneus:renderPneus,compras:renderCompras,suprimentos:renderSuprimentos,transfer:renderTransfer,mutuo:renderMutuo,devolucao:renderDevolucao,consulta:renderConsulta,obras:renderObras,aplic:renderAplic,tiposetor:renderTipoSetor,produtos:renderProdutos,importar:renderImportar,empresas:renderEmpresas,admin:renderAdmin,relatorios:renderRelatorios,auditoria:renderAuditoria,patrimonio:renderPatrimonio,patlocal:renderPatLocal,patmov:renderPatMov,patdeprec:renderPatDeprec}[tab])();
+  ({painel:renderPainel,fiscal:renderFiscal,financeiro:renderFinanceiro,entrada:renderEntrada,baixa:renderBaixa,notificacoes:renderNotificacoes,ajuste:renderAjuste,avaria:renderAvaria,inventario:renderInventario,aprovacoes:renderAprovacoes,separacao:renderSeparacao,expedicao:renderExpedicao,retiradas:renderRetiradaPendente,comprovantes:renderComprovantes,pneus:renderPneus,compras:renderCompras,suprimentos:renderSuprimentos,transfer:renderTransfer,mutuo:renderMutuo,devolucao:renderDevolucao,consulta:renderConsulta,obras:renderObras,aplic:renderAplic,tiposetor:renderTipoSetor,grupos:renderGrupos,produtos:renderProdutos,importar:renderImportar,empresas:renderEmpresas,admin:renderAdmin,relatorios:renderRelatorios,auditoria:renderAuditoria,patrimonio:renderPatrimonio,patlocal:renderPatLocal,patmov:renderPatMov,patdeprec:renderPatDeprec}[tab])();
 }
 function abaPermitida(t){ if(!t||!titles[t])return false;
   if(isEncAlmox()&&ABAS_BLOQUEADAS_ENCALMOX.includes(t))return false;
@@ -3070,6 +3071,70 @@ function saveAplic(id){ const tipo=$('#apTipo').value; let nome,tag='',sub='';
 function delAplic(id){ const nm=aplicName(id); requireSupervisor(`Excluir aplicação "${nm}"`,()=>{ state.aplicacoes=state.aplicacoes.filter(a=>a.id!==id); save('Aplicação excluída: '+nm); renderAplic(); toast('Aplicação excluída.','ok'); }); }
 
 /* ===== TIPOS DE APLICAÇÃO & SETORES ===== */
+/* ===== GRUPOS DE INSUMOS =====
+   Cadastro padronizado dos grupos (state.gruposInsumo = [{id, nome}]). O produto continua guardando o nome do grupo
+   em p.grupo (painel, busca, etiquetas e app de Contagem usam o nome); renomear ou unificar aqui atualiza os produtos.
+   Com o cadastro preenchido, o campo "Grupo do insumo" do produto vira uma lista de escolha. */
+function grpNorm(t){ return String(t||'').trim().replace(/\s+/g,' ').toUpperCase(); }
+function grpLista(){ if(!Array.isArray(state.gruposInsumo))state.gruposInsumo=[]; return state.gruposInsumo.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')); }
+function grpContagem(){ const m={}; state.products.forEach(p=>{ const g=String(p.grupo||'').trim(); m[g]=(m[g]||0)+1; }); return m; }
+function grpCampoHTML(id,valor,listId){ const gs=grpLista();
+  if(!gs.length){ const usados=[...new Set(state.products.map(x=>x.grupo).filter(Boolean))];
+    return `<input id="${id}" list="${listId}" value="${esc(valor)}" placeholder="Ex.: Elétrica, EPI..."><datalist id="${listId}">${usados.map(g=>`<option value="${esc(g)}">`).join('')}</datalist>`; }
+  const fora=valor&&!gs.some(g=>g.nome===valor);
+  return `<select id="${id}"><option value="">— sem grupo —</option>${gs.map(g=>`<option value="${esc(g.nome)}"${g.nome===valor?' selected':''}>${esc(g.nome)}</option>`).join('')}${fora?`<option value="${esc(valor)}" selected>${esc(valor)} (fora do cadastro)</option>`:''}</select>`; }
+function grpPode(){ return isAlmoxarife(); }
+function renderGrupos(){ const pode=grpPode(), gs=grpLista(), cont=grpContagem();
+  $('#topActions').innerHTML=pode?`<button class="btn primary sm" onclick="grpModal('')">+ Novo grupo</button>`:'';
+  const nomes=new Set(gs.map(g=>g.nome));
+  const fora=Object.entries(cont).filter(([g])=>g&&!nomes.has(g)).sort((a,b)=>b[1]-a[1]);
+  const sem=cont['']||0;
+  let html=`<div class="panel"><h3>🗂 Grupos de insumos</h3><p class="desc">Lista padronizada dos grupos usados no cadastro dos produtos, no painel e nas listas de contagem por grupo. Renomear ou unificar um grupo atualiza todos os produtos dele. ${pode?'':'<b>Só o almoxarifado e o administrador alteram este cadastro.</b>'}</p></div>`;
+  if(fora.length)html+=`<div class="panel" style="border-left:4px solid var(--amber,#f5a623)"><h3>${fora.length} grupo(s) usados nos produtos e fora do cadastro</h3>
+    <p class="desc">Vieram do campo livre antigo. Cadastre os que estão certos e unifique os repetidos ou escritos de outro jeito (ex.: "CORREIA" em "CORREIAS").</p>
+    ${pode?`<div style="margin-bottom:8px"><button class="btn primary sm" onclick="grpImportarTodos()">Cadastrar todos (${fora.length})</button></div>`:''}
+    <div class="tbl-wrap"><table><thead><tr><th>Grupo no produto</th><th class="num">Produtos</th><th></th></tr></thead><tbody>
+    ${fora.map(([g,n])=>`<tr><td><b>${esc(g)}</b></td><td class="num">${n}</td><td class="num" style="white-space:nowrap">${pode?`<button class="btn ghost sm" onclick="grpCadastrarNome(decodeURIComponent('${encodeURIComponent(g)}'))">Cadastrar</button> <button class="btn ghost sm" onclick="grpUnificarModal(decodeURIComponent('${encodeURIComponent(g)}'))">Unificar em…</button>`:''}</td></tr>`).join('')}</tbody></table></div></div>`;
+  html+=`<div class="tbl-wrap"><table><thead><tr><th>Grupo</th><th class="num">Produtos</th><th></th></tr></thead><tbody>
+    ${gs.map(g=>`<tr><td><b>${esc(g.nome)}</b></td><td class="num">${cont[g.nome]||0}</td><td class="num" style="white-space:nowrap">${pode?`<button class="btn ghost sm" onclick="grpModal('${g.id}')">✎ Renomear</button> <button class="btn ghost sm" onclick="grpUnificarModal(decodeURIComponent('${encodeURIComponent(g.nome)}'))">Unificar em…</button> <button class="btn danger sm" onclick="grpExcluir('${g.id}')">✕</button>`:''}</td></tr>`).join('')
+      ||`<tr><td colspan="3" class="empty" style="padding:18px">Nenhum grupo cadastrado.${fora.length&&pode?' Use "Cadastrar todos" acima para começar pelos grupos que já estão nos produtos.':''}</td></tr>`}</tbody></table></div>
+    ${sem?`<p class="muted" style="font-size:12px;margin-top:8px">${sem} produto(s) sem grupo.</p>`:''}`;
+  $('#view').innerHTML=html; }
+function grpModal(id){ if(!grpPode())return; const g=id?state.gruposInsumo.find(x=>x.id===id):null;
+  modal(`<h3>${g?'Renomear grupo':'Novo grupo de insumos'}</h3>
+    <div class="field"><label>Nome do grupo</label><input id="grpNome" value="${esc(g?g.nome:'')}" placeholder="Ex.: FILTROS" maxlength="80"></div>
+    ${g?`<p class="muted" style="font-size:12px">Os ${grpContagem()[g.nome]||0} produto(s) deste grupo passam a usar o nome novo.</p>`:''}
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="grpSalvar('${id||''}')">Salvar</button></div>`);
+  setTimeout(()=>{ const i=$('#grpNome'); if(i)i.focus(); },50); }
+async function grpSalvar(id){ const nome=grpNorm($('#grpNome').value); if(!nome)return toast('Informe o nome do grupo.','err');
+  const g=id?state.gruposInsumo.find(x=>x.id===id):null;
+  if(state.gruposInsumo.some(x=>x.nome===nome&&x.id!==id))return toast('Já existe um grupo com esse nome: use "Unificar em…".','err');
+  if(g){ const velho=g.nome; let n=0; if(velho!==nome)state.products.forEach(p=>{ if(String(p.grupo||'').trim()===velho){ p.grupo=nome; n++; } }); g.nome=nome;
+    if(await save(`Grupo de insumos renomeado: ${velho} → ${nome}`+(n?` (${n} produto(s))`:'')))return; }
+  else { state.gruposInsumo.push({id:uid(),nome}); if(await save('Grupo de insumos criado: '+nome))return; }
+  closeModal(); renderGrupos(); toast('Grupo salvo.','ok'); }
+async function grpCadastrarNome(nomeOrig){ if(!grpPode())return; const nome=grpNorm(nomeOrig);
+  if(!state.gruposInsumo.some(x=>x.nome===nome))state.gruposInsumo.push({id:uid(),nome});
+  let n=0; if(nome!==nomeOrig)state.products.forEach(p=>{ if(String(p.grupo||'').trim()===nomeOrig){ p.grupo=nome; n++; } });
+  if(await save('Grupo de insumos cadastrado: '+nome))return; renderGrupos(); toast('Grupo cadastrado.','ok'); }
+async function grpImportarTodos(){ if(!grpPode())return; const cont=grpContagem(); let novos=0, ren=0;
+  Object.keys(cont).filter(Boolean).forEach(g=>{ const nome=grpNorm(g); if(!state.gruposInsumo.some(x=>x.nome===nome)){ state.gruposInsumo.push({id:uid(),nome}); novos++; } });
+  state.products.forEach(p=>{ const g=String(p.grupo||'').trim(); if(g){ const n=grpNorm(g); if(n!==p.grupo){ p.grupo=n; ren++; } } });
+  if(await save(`Grupos de insumos importados dos produtos: ${novos}`))return; renderGrupos(); toast(`${novos} grupo(s) cadastrado(s)`+(ren?` · ${ren} produto(s) com o nome padronizado`:'')+'.','ok'); }
+function grpUnificarModal(origem){ if(!grpPode())return; const gs=grpLista().filter(g=>g.nome!==origem), n=grpContagem()[origem]||0;
+  if(!gs.length)return toast('Cadastre antes o grupo de destino.','err');
+  modal(`<h3>Unificar grupo</h3><p class="mp">Os <b>${n}</b> produto(s) do grupo <b>${esc(origem)}</b> passam para o grupo escolhido${state.gruposInsumo.some(g=>g.nome===origem)?' e o grupo de origem sai do cadastro':''}.</p>
+    <div class="field"><label>Unificar em</label><select id="grpDestino">${gs.map(g=>`<option value="${esc(g.nome)}">${esc(g.nome)}</option>`).join('')}</select></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="grpUnificar(decodeURIComponent('${encodeURIComponent(origem)}'))">Unificar</button></div>`); }
+async function grpUnificar(origem){ const dest=$('#grpDestino').value; if(!dest||dest===origem)return; let n=0;
+  state.products.forEach(p=>{ if(String(p.grupo||'').trim()===origem){ p.grupo=dest; n++; } });
+  state.gruposInsumo=state.gruposInsumo.filter(g=>g.nome!==origem);
+  if(await save(`Grupo de insumos unificado: ${origem} → ${dest} (${n} produto(s))`))return; closeModal(); renderGrupos(); toast(`${n} produto(s) passaram para ${dest}.`,'ok'); }
+async function grpExcluir(id){ if(!grpPode())return; const g=state.gruposInsumo.find(x=>x.id===id); if(!g)return; const n=grpContagem()[g.nome]||0;
+  if(n)return toast(`O grupo tem ${n} produto(s): use "Unificar em…" para movê-los antes de excluir.`,'err');
+  if(!confirm(`Excluir o grupo "${g.nome}"?`))return;
+  state.gruposInsumo=state.gruposInsumo.filter(x=>x.id!==id); if(await save('Grupo de insumos excluído: '+g.nome))return; renderGrupos(); toast('Grupo excluído.','ok'); }
+
 function renderTipoSetor(){
   $('#topActions').innerHTML='';
   if(!state.aplicTipos)state.aplicTipos=[]; if(!state.setores)state.setores=[];
@@ -5105,7 +5170,7 @@ function editProductModal(code){ const p=findProduct(code); if(!p)return;
     ${fabCampoHTML('ep',p.fab,`lerFabNoModal('ep',()=>editProductModal('${esc(code)}'),'${esc(code)}')`)}
     <div class="row c2"><div class="field"><label>Custo médio (R$)</label><input id="epCusto" type="number" step="any" value="${p.custo||0}"></div><div class="field"><label>Preço venda (R$)</label><input id="epPreco" type="number" step="any" value="${p.preco||0}"></div></div>
     <div class="row c3">
-      <div class="field" style="margin:0"><label>Grupo do insumo</label><input id="epGrupo" list="grupoListE" value="${esc(p.grupo||'')}" placeholder="Ex.: Elétrica, EPI..."></div>
+      <div class="field" style="margin:0"><label>Grupo do insumo</label>${grpCampoHTML('epGrupo',p.grupo||'','grupoListE')}</div>
       <div class="field" style="margin:0"><label>Estoque (Localização)</label><input id="epLocal" list="localListE" value="${esc(p.localizacao||'')}" placeholder="Ex.: Almoxarifado Central"></div>
       <div class="field" style="margin:0"><label>Endereço</label><input id="epEndereco" value="${esc(p.endereco||'')}" placeholder="Ex.: Corredor B, Prateleira 3"></div>
     </div>
@@ -5181,7 +5246,7 @@ function newProductModal(){ const grupos=[...new Set(state.products.map(p=>p.gru
     <div class="row c3"><div class="field"><label>Unid.</label><input id="npUnit" value="UN"></div><div class="field"><label>Saldo inicial</label><input id="npQty" type="number" step="any" value="0"></div><div class="field"><label>Custo</label><input id="npCusto" type="number" step="any" value="0"></div></div>
     <div class="row c3"><div class="field"><label>Estoque mín.</label><input id="npMin" type="number" step="any" value="0"></div><div class="field"><label>Estoque máx.</label><input id="npMax" type="number" step="any" value="0"></div><div class="field"><label>Preço venda</label><input id="npPreco" type="number" step="any" value="0"></div></div>
     <div class="row c3">
-      <div class="field" style="margin:0"><label>Grupo do insumo</label><input id="npGrupo" list="grupoList" placeholder="Ex.: Elétrica, EPI, Hidráulica..."></div>
+      <div class="field" style="margin:0"><label>Grupo do insumo</label>${grpCampoHTML('npGrupo','','grupoList')}</div>
       <div class="field" style="margin:0"><label>Estoque (Localização)</label><input id="npLocal" list="localList" placeholder="Ex.: Almoxarifado Central"></div>
       <div class="field" style="margin:0"><label>Endereço</label><input id="npEndereco" placeholder="Ex.: Corredor B, Prateleira 3"></div>
     </div>

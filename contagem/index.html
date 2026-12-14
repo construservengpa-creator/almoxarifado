@@ -933,6 +933,13 @@ function lerObras(v){
   return arr.map(x => ({ id:String(x.id ?? x.codigo ?? x.cod ?? ''), nome:String(x.nome ?? x.name ?? x.desc ?? x.id ?? '') }))
             .filter(x => x.id);
 }
+/* grupos de insumos: cadastro padronizado do almoxarifado (gruposInsumo); sem cadastro, os grupos usados nos produtos */
+function lerGrupos(v, produtos){
+  const cont = {}; for (const p of produtos) if (p.grupo) cont[p.grupo] = (cont[p.grupo] || 0) + 1;
+  const cad = Array.isArray(v && v.gruposInsumo) ? v.gruposInsumo.map(g => String(g && g.nome || '').trim()).filter(Boolean) : [];
+  const nomes = cad.length ? cad : Object.keys(cont);
+  return [...new Set(nomes)].sort((a, b) => a.localeCompare(b, 'pt-BR')).map(nome => ({ nome, n: cont[nome] || 0 }));
+}
 function lerProdutos(v){
   const p = v && v.products; let arr = [];
   if (Array.isArray(p)) arr = p;
@@ -1041,7 +1048,7 @@ const S = {
   folha:null,
   blob:null,
   fabMap:{}, fabDe:{}, fabOk:null, fotoOk:null, fotosQtd:{}, fotosExtra:{}, endMap:{}, endOk:null, adds:[], addOk:null,
-  nova:{ obraId:'', grupo:'', ordem:'antigos', qtd:'20', soSaldo:true, soMinimo:false, ignorarAbertas:true,
+  nova:{ obraId:'', grupo:'', abrang:'livre', grupos:[], todosGrupo:true, grpBusca:'', ordem:'antigos', qtd:'20', soSaldo:true, soMinimo:false, ignorarAbertas:true,
          previa:[], nome:'', tol:'0', outro:true, obs:'', busca:'', obras:[], produtos:[], estado:'idle', erro:'',
          modo:'itens', nomeLivre:'' },
   rev:{ ciclos:[], id:'', itens:[], extras:[], form:{}, filtro:'em_analise', carregando:false }
@@ -1465,7 +1472,7 @@ function confirmarFolha(){
      "produtos" do Supabase e o banco guarda só o endereço. No máximo 4 fotos por produto.
    Sem o script fabricante_e_fotos.sql instalado, os botões simplesmente não aparecem. */
 const MAX_FOTOS = 4, MAX_FOTOS_EXTRA = 3, FOTO_LADO = 520, FOTO_ALVO = 45 * 1024;
-const VERSAO_APP = '14/12/2026 · adicionar quantidade também em item fora da lista';   // aparece no menu do usuário: serve para conferir se o aparelho já pegou a versão nova
+const VERSAO_APP = '14/12/2026 · lista livre ou por grupo de insumos';   // aparece no menu do usuário: serve para conferir se o aparelho já pegou a versão nova
 const semRecurso = e => !!e && (['PGRST202', 'PGRST205', '42P01', '42883'].includes(e.code) || /schema cache|does not exist/i.test(e.message || ''));
 function montarFab(lista){
   const map = {}, de = {};
@@ -2189,7 +2196,7 @@ function htmlNova(){
   if (n.estado === 'erro' || n.estado === 'vazio') return `<div class="pad stack"><div class="erro-box">${esc(n.erro)}</div>
     <button class="btn" data-act="nova-recarregar">Tentar de novo</button>
     <button class="btn" data-act="diag">Copiar diagnóstico do formato dos dados</button></div>`;
-  const grupos = [...new Set(n.produtos.map(p => p.grupo).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const grupos = lerGrupos(S.blob, n.produtos);
   const obraOpts = n.obras.map(o => `<option value="${esc(o.id)}" ${o.id === n.obraId ? 'selected' : ''}>${esc(o.nome)}</option>`).join('');
   const ordOpts = [['antigos', 'Há mais tempo sem contar'], ['aleatorio', 'Aleatório'], ['codigo', 'Código']]
     .map(([v, l]) => `<option value="${v}" ${n.ordem === v ? 'selected' : ''}>${l}</option>`).join('');
@@ -2210,11 +2217,16 @@ function htmlNova(){
     <h2>Escolher itens</h2>
     <div class="stack">
       <div><label class="f" for="n-obra">Obra</label><select id="n-obra" class="inp" data-bind="nova.obraId">${obraOpts}</select></div>
-      ${grupos.length ? `<div><label class="f" for="n-grupo">Grupo</label><select id="n-grupo" class="inp" data-bind="nova.grupo">
-        <option value="">Todos os grupos</option>${grupos.map(g => `<option ${g === n.grupo ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></div>` : ''}
+      <div><label class="f">Tipo de contagem</label>
+        <div class="grid2">
+          <label class="chk"><input type="radio" name="n-abr" value="livre" data-act="nova-abr" ${n.abrang !== 'grupo' ? 'checked' : ''}> Livre (todos os grupos)</label>
+          <label class="chk"><input type="radio" name="n-abr" value="grupo" data-act="nova-abr" ${n.abrang === 'grupo' ? 'checked' : ''} ${grupos.length ? '' : 'disabled'}> Por grupo de insumos</label>
+        </div>
+        ${grupos.length ? '' : '<div class="mu sm">Nenhum grupo de insumos cadastrado no almoxarifado (Cadastros › Grupos de insumos).</div>'}</div>
+      ${n.abrang === 'grupo' && grupos.length ? htmlGruposNova(grupos) : ''}
       <div class="grid2">
         <div><label class="f" for="n-ord">Prioridade</label><select id="n-ord" class="inp" data-bind="nova.ordem">${ordOpts}</select></div>
-        <div><label class="f" for="n-qtd">Quantos itens</label><input id="n-qtd" class="inp" type="number" min="1" max="500" inputmode="numeric" value="${esc(n.qtd)}" data-bind="nova.qtd"></div>
+        <div><label class="f" for="n-qtd">Quantos itens</label><input id="n-qtd" class="inp" type="number" min="1" max="500" inputmode="numeric" value="${esc(n.qtd)}" data-bind="nova.qtd" ${n.abrang === 'grupo' && n.todosGrupo ? 'disabled' : ''}></div>
       </div>
       <label class="chk"><input type="checkbox" data-bind="nova.soSaldo" ${n.soSaldo ? 'checked' : ''}> Somente itens com saldo maior que zero</label>
       <label class="chk"><input type="checkbox" data-bind="nova.soMinimo" ${n.soMinimo ? 'checked' : ''}> Somente itens abaixo do estoque mínimo</label>
@@ -2222,6 +2234,24 @@ function htmlNova(){
       <button class="btn pri grande" data-act="nova-previa" ${n.estado === 'gerando' ? 'disabled' : ''}>${n.estado === 'gerando' ? 'Montando…' : 'Montar prévia'}</button>
     </div>
     ${previa}
+  </div>`;
+}
+function htmlListaGrupos(grupos){
+  const n = S.nova, sel = new Set(n.grupos), q = (n.grpBusca || '').trim().toLowerCase();
+  const vis = q ? grupos.filter(g => g.nome.toLowerCase().includes(q) || sel.has(g.nome)) : grupos;
+  return vis.map(g => `<label class="row" style="cursor:pointer">
+      <input type="checkbox" style="width:22px;height:22px;accent-color:var(--ac)" data-act="nova-grp" data-grp="${esc(g.nome)}" ${sel.has(g.nome) ? 'checked' : ''}>
+      <div class="rmain"><div class="rdesc">${esc(g.nome)}</div></div><div class="rside"><span class="sub">${g.n} ${g.n === 1 ? 'item' : 'itens'}</span></div></label>`).join('')
+    || '<div class="vazio">Nenhum grupo com essa busca.</div>';
+}
+function htmlGruposNova(grupos){
+  const n = S.nova, sel = new Set(n.grupos);
+  const tot = grupos.filter(g => sel.has(g.nome)).reduce((t, g) => t + g.n, 0);
+  return `<div class="stack" style="gap:6px">
+    <label class="f">Grupos (${sel.size} escolhido${sel.size === 1 ? '' : 's'} · ${tot} ${tot === 1 ? 'item' : 'itens'} no cadastro)</label>
+    ${grupos.length > 8 ? `<input id="n-grpbusca" class="inp" type="search" placeholder="Buscar grupo" value="${esc(n.grpBusca || '')}" autocomplete="off">` : ''}
+    <div id="n-grplist" class="rows" style="max-height:260px;overflow:auto">${htmlListaGrupos(grupos)}</div>
+    <label class="chk"><input type="checkbox" data-bind="nova.todosGrupo" data-rerender="nova-rerender" ${n.todosGrupo ? 'checked' : ''}> Incluir todos os itens dos grupos escolhidos (sem limite de quantidade)</label>
   </div>`;
 }
 function htmlPrevia(){
@@ -2256,7 +2286,9 @@ const htmlAchados = a => a.map(p => `<div class="row tap" data-act="nova-add" da
 async function gerarPrevia(){
   const n = S.nova, obra = n.obras.find(o => o.id === n.obraId);
   if (!obra) return toast('Escolha a obra', 'bad');
-  const qtd = Math.max(1, Math.min(500, parseInt(n.qtd) || 20));
+  const porGrupo = n.abrang === 'grupo';
+  if (porGrupo && !n.grupos.length) return toast('Escolha ao menos um grupo de insumos.', 'bad');
+  const qtd = porGrupo && n.todosGrupo ? 5000 : Math.max(1, Math.min(500, parseInt(n.qtd) || 20));
   n.estado = 'gerando'; render();
   try {
     await Promise.all([carregarBlob(), carregarSaldos(obra.id)]); n.produtos = lerProdutos(S.blob);
@@ -2266,7 +2298,7 @@ async function gerarPrevia(){
       return render();
     }
     cand.forEach(c => { if (c.saldo === null) c.saldo = 0; });
-    if (n.grupo) cand = cand.filter(c => c.grupo === n.grupo);
+    if (porGrupo) { const gs = new Set(n.grupos); cand = cand.filter(c => gs.has(c.grupo)); }
     if (n.soSaldo) cand = cand.filter(c => c.saldo > 0);
     if (n.soMinimo) cand = cand.filter(c => c.min > 0 && c.saldo < c.min);
     if (n.ignorarAbertas) { const ab = await itensEmListasAbertas(obra.id); cand = cand.filter(c => !ab.has(c.code)); }
@@ -2311,12 +2343,14 @@ async function criarLista(){
   const tol = parseNum(n.tol); if (n.tol !== '' && !Number.isFinite(tol)) return toast('Tolerância inválida', 'bad');
   const btn = $('[data-act="nova-criar"]'); if (btn) { btn.disabled = true; btn.textContent = 'Criando…'; }
   const { data, error } = await sb.rpc('contagem_criar_ciclo', {
-    p_ciclo: { obra_id: obra.id, obra_nome: obra.nome, nome: n.nome.trim() || nomePadrao(), tolerancia_pct: Number.isFinite(tol) ? tol : 0,
-               recontagem_outro_contador: !!n.outro, observacao: n.obs.trim() },
+    p_ciclo: { obra_id: obra.id, obra_nome: obra.nome, nome: n.nome.trim() || (n.abrang === 'grupo' && n.grupos.length ? nomePadrao() + ' · ' + n.grupos.join(', ').slice(0, 60) : nomePadrao()), tolerancia_pct: Number.isFinite(tol) ? tol : 0,
+               recontagem_outro_contador: !!n.outro,
+               observacao: [n.abrang === 'grupo' && n.grupos.length ? 'Grupos: ' + n.grupos.join(', ') : '', n.obs.trim()].filter(Boolean).join(' · ').slice(0, 500) },
     p_itens: sel.map(p => ({ code: p.code, descricao: p.desc, unidade: p.unit, aux: p.aux, ref: p.ref, saldo_sistema: p.saldo }))
   });
   if (error) { toast('Não foi possível criar a lista: ' + error.message, 'bad'); return render(); }
   toast(`Lista criada com ${sel.length} itens`, 'ok');
+  n.grupos = []; n.abrang = 'livre';
   n.previa = []; n.nome = ''; n.busca = '';
   await carregarCiclos();
   S.rev.id = data; await irRevisao();
@@ -2587,6 +2621,9 @@ const ACT = {
   'rev-csv'(){ exportarCsv(); },
   'rev-render'(){ render(); },
   'nova-modo'(el){ S.nova.modo = el.dataset.modo; render(); },
+  'nova-abr'(el){ S.nova.abrang = el.value; S.nova.previa = []; render(); },
+  'nova-grp'(el){ const g = el.dataset.grp, a = S.nova.grupos; const i = a.indexOf(g); if (el.checked && i < 0) a.push(g); if (!el.checked && i >= 0) a.splice(i, 1); S.nova.previa = []; render(); },
+  'nova-rerender'(){ render(); },
   'nova-criar-livre'(){ criarListaLivre(); },
   'extra-novo'(){ abrirFolhaExtra(); },
   'foto-prod'(){ const i = $('#fp-file'); if (i) i.click(); },
@@ -2698,6 +2735,7 @@ document.addEventListener('input', e => {
   }
   if (el.id === 'chkCont') { S.continuo = el.checked; LS.set('contagem_continuo', S.continuo); return; }
   if (el.id === 'fx-unid') return atualizarPrev();
+  if (el.id === 'n-grpbusca') { S.nova.grpBusca = el.value; $('#n-grplist').innerHTML = htmlListaGrupos(lerGrupos(S.blob, S.nova.produtos)); return; }
   if (el.dataset.exid) {
     const id = el.dataset.exid, f = S.rev.form[id]; if (!f) return; f.busca = el.value;
     const q = el.value.trim().toLowerCase(), prods = prodsBlob();
