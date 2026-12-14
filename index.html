@@ -3735,7 +3735,7 @@ function fsSetAba(a){ if(a==='certificados'&&!isAdmin())a='notas'; _fsAba=a; doc
    SQL: scripts/financeiro_fase3.sql. Os títulos nascem das notas do Fiscal (duplicatas do XML).
    ===================================================================================================== */
 let _fnAcesso=null, _fnAba='pagar', _fnTit=[], _fnSel=new Set(), _fnConf=[], _fnConfDet=null;
-let _fnFiltro={st:'abertos',obra:'',empresa:'',q:'',desde:'',ate:''}, _fnConfFiltro={st:'pendente',q:'',dias:'90'}, _fnFluxoPer='prox3';
+let _fnFiltro={st:'abertos',obra:'',empresa:'',q:'',desde:'',ate:''}, _fnConfFiltro={st:'pendente',q:'',dias:'90'}, _fnFluxoPer='prox3', _fnFluxoEmp='';
 const FN_ST={aberto:['Em aberto','pendente'],pago:['Pago','aprovada'],cancelado:['Cancelado','cancelada']};
 const FN_CONF={'':['A conferir','pendente'],ok:['Conferida','aprovada'],divergente:['Divergente','rejeitada']};
 const FN_CAT={material:'Material',servico:'Serviço',frete:'Frete',imposto:'Imposto',outros:'Outros'};
@@ -4220,8 +4220,12 @@ function fnFluxoPeriodo(){ const h=new Date(), m0=new Date(h.getFullYear(),h.get
   const [a,b]={prox3:[0,2],prox6:[0,5],ult3:[-3,0],ult6:[-6,0],ano:[-h.getMonth(),11-h.getMonth()]}[_fnFluxoPer]||[0,2];
   return [fnIso(new Date(m0.getFullYear(),m0.getMonth()+a,1)),fnIso(new Date(m0.getFullYear(),m0.getMonth()+b+1,0))]; }
 async function fnDrawFluxo(){ const box=$('#fnBody'); if(!box)return; box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
-  const [d0,d1]=fnFluxoPeriodo(); const r=await sb.rpc('fin_fluxo',{p_desde:d0,p_ate:d1}); if(_fnAba!=='fluxo')return;
-  if(r.error){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro: ${scErr(r.error)}</div></div>`; return; }
+  const [d0,d1]=fnFluxoPeriodo(), arg={p_desde:d0,p_ate:d1}; if(_fnFluxoEmp)arg.p_empresa=_fnFluxoEmp;
+  const r=await sb.rpc('fin_fluxo',arg); if(_fnAba!=='fluxo')return;
+  if(r.error){ const semScript=_fnFluxoEmp&&(r.error.code==='PGRST202'||/p_empresa|fin_fluxo/i.test(r.error.message||''));
+    box.innerHTML=semScript?`<div class="panel"><h3>Filtro por empresa</h3><p class="desc">Para separar o fluxo de caixa por empresa, rode no Supabase o script <b>financeiro_fluxo_empresa.sql</b>.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary sm" onclick="copiarScSQL('financeiro_fluxo_empresa.sql')">Copiar script SQL</button><button class="btn ghost sm" onclick="_fnFluxoEmp='';fnDrawFluxo()">Ver todas as empresas</button></div></div>`
+      :`<div class="tbl-wrap"><div class="empty">Erro: ${scErr(r.error)}</div></div>`; return; }
   const D=r.data||{}, meses=[]; for(let d=new Date(D.desde+'T12:00:00');fnIso(d)<=D.ate;d=new Date(d.getFullYear(),d.getMonth()+1,1,12))meses.push(fnIso(d).slice(0,7));
   const key=o=>o||'__sem', obras=new Map(), add=(o,nome)=>{ const k=key(o); if(!obras.has(k))obras.set(k,{id:o,nome:fnObraNome(o,nome),m:{},atraso:0,comp:0}); return obras.get(k); };
   (D.meses||[]).forEach(x=>{ const o=add(x.obra_id,x.obra_nome); o.m[x.mes]={a:Number(x.a_pagar)||0,p:Number(x.pago)||0}; });
@@ -4235,7 +4239,8 @@ async function fnDrawFluxo(){ const box=$('#fnBody'); if(!box)return; box.innerH
   const card=(cls,lbl,val,sub)=>`<div class="card ${cls}" style="flex:1;min-width:170px"><div class="stripe"></div><div class="lbl">${lbl}</div><div class="val" style="font-size:21px">${val}</div><div class="sub">${sub}</div></div>`;
   box.innerHTML=`<div style="display:flex;gap:10px;align-items:flex-end;margin-bottom:12px;flex-wrap:wrap">
       <div class="field" style="margin:0"><label>Período</label><select onchange="_fnFluxoPer=this.value;fnDrawFluxo()" style="width:auto">${[['prox3','Este mês + 2'],['prox6','Este mês + 5'],['ult3','3 meses anteriores + este'],['ult6','6 meses anteriores + este'],['ano','Este ano']].map(([k,t])=>`<option value="${k}"${_fnFluxoPer===k?' selected':''}>${t}</option>`).join('')}</select></div>
-      <div class="muted" style="font-size:12px;padding-bottom:8px">${scData(D.desde)} a ${scData(D.ate)}</div></div>
+      ${fnFluxoEmpOpts().length?`<div class="field" style="margin:0"><label>Empresa</label><select onchange="_fnFluxoEmp=this.value;fnDrawFluxo()" style="width:auto;max-width:280px"><option value="">Todas as empresas</option>${fnFluxoEmpOpts().map(([c,n])=>`<option value="${c}"${_fnFluxoEmp===c?' selected':''}>${esc(n)}</option>`).join('')}</select></div>`:''}
+      <div class="muted" style="font-size:12px;padding-bottom:8px">${scData(D.desde)} a ${scData(D.ate)}${_fnFluxoEmp?` · ${esc(fnEmpresa(_fnFluxoEmp))}`:''}</div></div>
     <div class="cards" style="margin-bottom:12px">
       ${card(tot.atraso?'alert':'ok','Em atraso',money(tot.atraso),'vencido e não pago')}
       ${card('neutral','A pagar no período',money(somaA),'por vencimento')}
@@ -4246,8 +4251,11 @@ async function fnDrawFluxo(){ const box=$('#fnBody'); if(!box)return; box.innerH
         return `<tr><td><a href="javascript:void(0)" onclick="fnFluxoIr('${esc(k)}','')">${esc(o.nome)}</a></td><td class="num" style="${o.atraso?'color:var(--red);font-weight:600;cursor:pointer':''}" ${o.atraso?`onclick="fnFluxoIr('${esc(k)}','atraso')"`:''}>${o.atraso?money(o.atraso):'—'}</td>${meses.map(m=>cel(o.m[m],k,m)).join('')}<td class="num"><b>${aP?money(aP):'—'}</b></td><td class="num">${o.comp?money(o.comp):'—'}</td></tr>`; }).join('')
         ||`<tr><td colspan="${meses.length+4}" class="empty" style="padding:18px">Nada no período.</td></tr>`}</tbody>
       ${linhas.length?`<tfoot><tr><td><b>Total</b></td><td class="num"><b>${money(tot.atraso)}</b></td>${meses.map(m=>`<td class="num"><b>${money(tot.m[m].a)}</b>${tot.m[m].p?`<div style="font-size:11px;color:#1c7a52">pago ${money(tot.m[m].p)}</div>`:''}</td>`).join('')}<td class="num"><b>${money(somaA)}</b></td><td class="num"><b>${money(tot.comp)}</b></td></tr></tfoot>`:''}</table></div>
-    <p class="muted" style="font-size:11.5px;margin-top:6px">Em atraso = vencido e não pago (de qualquer mês). A pagar = títulos em aberto que ainda vão vencer, pelo mês do vencimento (notas recebidas e títulos avulsos). Pago = baixas pelo mês do pagamento. Pedidos sem nota = pedidos aprovados ou enviados ao fornecedor menos o que já foi faturado. Clique num valor para ver os títulos.</p>`; }
-function fnFluxoIr(obra,mes){ _fnFiltro={st:mes==='atraso'?'vencidos':'abertos',obra,empresa:'',q:'',desde:'',ate:''};
+    <p class="muted" style="font-size:11.5px;margin-top:6px">Em atraso = vencido e não pago (de qualquer mês). A pagar = títulos em aberto que ainda vão vencer, pelo mês do vencimento (notas recebidas e títulos avulsos). Pago = baixas pelo mês do pagamento. Pedidos sem nota = pedidos aprovados ou enviados ao fornecedor menos o que já foi faturado. Empresa = empresa pagadora do título; no pedido, a empresa do "Faturar para" (ou a da obra). Clique num valor para ver os títulos.</p>`; }
+// empresas para o filtro do fluxo: Cadastros › Empresas (com CNPJ)
+function fnFluxoEmpOpts(){ const m=new Map(); (state.empresas||[]).forEach(e=>{ const c=onlyDigits(e.cnpj||''); if(c.length>=11&&!m.has(c))m.set(c,e.razaoSocial||fnCnpj(c)); });
+  if(_fnFluxoEmp&&!m.has(_fnFluxoEmp))m.set(_fnFluxoEmp,fnEmpresa(_fnFluxoEmp)); return [...m].sort((a,b)=>a[1].localeCompare(b[1])); }
+function fnFluxoIr(obra,mes){ _fnFiltro={st:mes==='atraso'?'vencidos':'abertos',obra,empresa:_fnFluxoEmp||'',q:'',desde:'',ate:''};
   if(mes&&mes!=='atraso'){ const [a,b]=mes.split('-').map(Number); _fnFiltro.st='todos'; _fnFiltro.desde=mes+'-01'; _fnFiltro.ate=fnIso(new Date(a,b,0)); }
   fnSetAba('pagar'); }
 
