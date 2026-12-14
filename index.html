@@ -3679,10 +3679,13 @@ async function processNf(force){
    As notas chegam pela Edge Function fiscal-dfe (certificado A1 da empresa): NF-e e CT-e da Distribuição DF-e
    da SEFAZ, NFS-e do ADN. Aqui: manifestação do destinatário, XML completo, DANFE/DACTE/DANFSe e a entrada
    no estoque (a mesma tela de Entrada / Nota Fiscal, já com o XML lido). SQL: scripts/fiscal_fase1.sql. */
-let _fsOk=null, _fsPainel=null, _fsAba='notas', _fsNotas=[], _fsSincronizadas=new Set();
+let _fsOk=null, _fsPainel=null, _fsAba='notas', _fsNotas=[], _fsSincronizadas=new Set(), _fsRecebOk=null;
 let _fsFiltro={q:'',tipo:'',sit:'pend_manif',empresa:'',desde:'',ate:''};
 const FS_MANIF={'':['Sem manifestação','pendente'],ciencia:['Ciência','em_separacao'],confirmada:['Confirmada','aprovada'],desconhecida:['Desconhecida','rejeitada'],nao_realizada:['Não realizada','rejeitada']};
 const FS_ENTRADA={pendente:['Entrada pendente','pendente'],lancada:['Lançada no estoque','aprovada'],ignorada:['Sem entrada','cancelada']};
+/* NFS-e e CT-e não entram no estoque: "entrada" = recebimento registrado no Fiscal (é o que gera o título a pagar) */
+const FS_RECEB={pendente:['Recebimento pendente','pendente'],lancada:['Recebida','aprovada'],ignorada:['Sem título','cancelada']};
+const fsEntMapa=n=>n.tipo==='nfe'?FS_ENTRADA:FS_RECEB;
 const FS_SIT={autorizada:['Autorizada','aprovada'],cancelada:['Cancelada','rejeitada'],denegada:['Denegada','rejeitada']};
 const FS_TIPO={nfe:'NF-e',cte:'CT-e',nfse:'NFS-e'};
 const FS_EVENTOS={'210210':['Ciência da operação','Reconhece que a nota existe e libera o XML completo. Não confirma o recebimento.'],
@@ -4141,10 +4144,13 @@ async function fsDrawNotas(){ const box=$('#fsBody'); if(!box)return;
   $('#topActions').innerHTML=`<button class="btn ghost sm" onclick="fsImportarXml()" title="Recebe a nota no Fiscal sem dar entrada no estoque">📥 Importar XML</button> <button class="btn primary sm" id="fsBtnBuscar" onclick="fsBuscar()">⟳ Buscar notas na SEFAZ</button>`;
   box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
   const f=_fsFiltro;
-  let q=sb.from('fiscal_notas').select('id,tipo,chave,cnpj_interessado,numero,serie,emitente,cnpj_emitente,destinatario,cnpj_destinatario,valor,data_emissao,situacao,tem_xml,manifestacao,manifestacao_em,manifestacao_por,entrada,entrada_ref,entrada_obra,entrada_em,entrada_por,entrada_obs,pedido_id,recebido_em,dados,eventos')
-    .order('data_emissao',{ascending:false,nullsFirst:false}).order('id',{ascending:false}).limit(1000);
-  if(f.desde)q=q.gte('data_emissao',f.desde); if(f.ate)q=q.lte('data_emissao',f.ate);
-  const r=await q; if(_fsAba!=='notas'||!$('#fsBody'))return;
+  const cols='id,tipo,chave,cnpj_interessado,numero,serie,emitente,cnpj_emitente,destinatario,cnpj_destinatario,valor,data_emissao,situacao,tem_xml,manifestacao,manifestacao_em,manifestacao_por,entrada,entrada_ref,entrada_obra,entrada_em,entrada_por,entrada_obs,pedido_id,recebido_em,dados,eventos';
+  const consulta=c=>{ let q=sb.from('fiscal_notas').select(c).order('data_emissao',{ascending:false,nullsFirst:false}).order('id',{ascending:false}).limit(1000);
+    if(f.desde)q=q.gte('data_emissao',f.desde); if(f.ate)q=q.lte('data_emissao',f.ate); return q; };
+  /* recebimento_vencimento / nota_origem_id: scripts/fiscal_recebimento.sql (sem o script, carrega sem eles) */
+  let r=_fsRecebOk===false?null:await consulta(cols+',recebimento_vencimento,nota_origem_id');
+  if(!r||(r.error&&/recebimento_vencimento|nota_origem_id/i.test(r.error.message||''))){ _fsRecebOk=false; r=await consulta(cols); } else if(!r.error)_fsRecebOk=true;
+  if(_fsAba!=='notas'||!$('#fsBody'))return;
   if(r.error){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro ao carregar: ${esc(scErr(r.error))}</div></div>`; return; }
   _fsNotas=r.data||[];
   fsSincronizarEntradas();
@@ -4177,20 +4183,22 @@ function fsDrawLista(){ const box=$('#fsBody'); if(!box)return; const f=_fsFiltr
   const empresas=[...new Set(todas.map(n=>n.cnpj_interessado))];
   const ctl=(_fsPainel&&_fsPainel.controle)||[]; const ult=ctl.map(c=>c.ultima_consulta).filter(Boolean).sort().pop();
   const totalSel=l.reduce((t,n)=>t+(Number(n.valor)||0),0);
-  box.innerHTML=`<div class="cards" style="margin-bottom:12px">
+  box.innerHTML=`${_fsRecebOk===false?`<div class="panel" style="padding:10px 12px;margin-bottom:12px"><b style="font-size:13px">Falta atualizar o banco: recebimento de NFS-e e CT-e</b>
+      <div class="muted" style="font-size:12.5px;margin:4px 0 8px">O título a pagar passa a ser gerado só para notas recebidas (NF-e na entrada no estoque; NFS-e e CT-e no “Registrar recebimento”). Rode o script no SQL Editor do Supabase (projeto Estoque).</div>
+      <button class="btn primary sm" onclick="copiarScSQL('fiscal_recebimento.sql')">Copiar script SQL</button> <span class="muted" style="font-size:12px">scripts/fiscal_recebimento.sql</span></div>`:''}<div class="cards" style="margin-bottom:12px">
       ${card(kSemManif?'alert':'ok','NF-e sem manifestação',kSemManif,kCiencia?`+ ${kCiencia} só com ciência (falta a conclusiva)`:'ciência / confirmação','pend_manif')}
       ${card(kSemXml?'alert':'ok','Só o resumo (sem XML)',kSemXml,'a ciência libera o XML completo','sem_xml')}
-      ${card(pendEnt.length?'neutral':'ok','Entrada no estoque pendente',pendEnt.length,money(pendEnt.reduce((t,n)=>t+(Number(n.valor)||0),0)),'pend_entrada')}
+      ${card(pendEnt.length?'neutral':'ok','Entrada / recebimento pendente',pendEnt.length,money(pendEnt.reduce((t,n)=>t+(Number(n.valor)||0),0)),'pend_entrada')}
       ${card(cancLanc.length?'alert':'ok','Canceladas com entrada lançada',cancLanc.length,cancLanc.length?'estornar a entrada no estoque':'nenhuma','canceladas')}</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
       <div class="field" style="margin:0;min-width:220px;flex:1"><label>Buscar</label><input id="fsQ" value="${esc(f.q)}" placeholder="Nº, fornecedor, CNPJ ou chave" oninput="_fsFiltro.q=this.value;clearTimeout(window._fsT);window._fsT=setTimeout(()=>{fsDrawLista();const e=$('#fsQ');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},250)"></div>
-      <div class="field" style="margin:0"><label>Situação</label><select onchange="_fsFiltro.sit=this.value;fsDrawLista()" style="width:auto">${[['pend_manif','Pendentes de manifestação'],['sem_xml','Sem XML completo'],['pend_entrada','Entrada pendente'],['lancadas','Lançadas no estoque'],['ignoradas','Sem entrada (ignoradas)'],['canceladas','Canceladas / denegadas'],['todas','Todas']].map(([k,t])=>`<option value="${k}"${f.sit===k?' selected':''}>${t}</option>`).join('')}</select></div>
+      <div class="field" style="margin:0"><label>Situação</label><select onchange="_fsFiltro.sit=this.value;fsDrawLista()" style="width:auto">${[['pend_manif','Pendentes de manifestação'],['sem_xml','Sem XML completo'],['pend_entrada','Entrada / recebimento pendente'],['lancadas','Lançadas / recebidas'],['ignoradas','Sem entrada / sem título'],['canceladas','Canceladas / denegadas'],['todas','Todas']].map(([k,t])=>`<option value="${k}"${f.sit===k?' selected':''}>${t}</option>`).join('')}</select></div>
       <div class="field" style="margin:0"><label>Tipo</label><select onchange="_fsFiltro.tipo=this.value;fsDrawLista()" style="width:auto"><option value="">Todos</option>${Object.entries(FS_TIPO).map(([k,t])=>`<option value="${k}"${f.tipo===k?' selected':''}>${t}</option>`).join('')}</select></div>
       ${empresas.length>1?`<div class="field" style="margin:0"><label>Empresa</label><select onchange="_fsFiltro.empresa=this.value;fsDrawLista()" style="width:auto"><option value="">Todas</option>${empresas.map(c=>`<option value="${c}"${f.empresa===c?' selected':''}>${esc(fsEmpresaNome(c))}</option>`).join('')}</select></div>`:''}
       <div class="field" style="margin:0"><label>Emissão de</label><input type="date" value="${f.desde}" onchange="_fsFiltro.desde=this.value;fsDrawNotas()"></div>
       <div class="field" style="margin:0"><label>até</label><input type="date" value="${f.ate}" onchange="_fsFiltro.ate=this.value;fsDrawNotas()"></div>
       <div class="muted" style="font-size:12px;padding-bottom:8px;margin-left:auto">${ult?'Última consulta à SEFAZ: '+scQuando(ult):'Ainda sem consulta à SEFAZ'}</div></div>
-    <div class="tbl-wrap"><table><thead><tr><th>Emissão</th><th>Nota</th><th>Emitente</th><th class="num">Valor</th><th>SEFAZ</th><th>Manifestação</th><th>Estoque</th><th></th></tr></thead><tbody>
+    <div class="tbl-wrap"><table><thead><tr><th>Emissão</th><th>Nota</th><th>Emitente</th><th class="num">Valor</th><th>SEFAZ</th><th>Manifestação</th><th title="NF-e: entrada no estoque · NFS-e e CT-e: recebimento">Entrada / receb.</th><th></th></tr></thead><tbody>
     ${l.slice(0,400).map(n=>{ const ent=fsEntradaDe(n), d=fsDias(n);
       const alertaPrazo=n.tipo==='nfe'&&n.situacao==='autorizada'&&(!n.manifestacao||n.manifestacao==='ciencia')&&d!=null&&d>=150;
       return `<tr style="cursor:pointer" onclick="fsAbrir(${n.id})"><td>${scData(n.data_emissao)}${d!=null?`<div class="muted" style="font-size:11px">${d} dia(s)</div>`:''}</td>
@@ -4199,7 +4207,7 @@ function fsDrawLista(){ const box=$('#fsBody'); if(!box)return; const f=_fsFiltr
       <td class="num"><b>${money(n.valor)}</b></td>
       <td>${scPill(FS_SIT,n.situacao)}</td>
       <td>${n.tipo==='nfe'?scPill(FS_MANIF,n.manifestacao||'')+(alertaPrazo?`<div style="font-size:11px;color:var(--red)">prazo: ${180-d} dia(s)</div>`:''):'<span class="muted" style="font-size:12px">—</span>'}</td>
-      <td>${n.situacao!=='autorizada'&&ent==='pendente'?'<span class="muted" style="font-size:12px">—</span>':scPill(FS_ENTRADA,ent)}</td>
+      <td>${n.situacao!=='autorizada'&&ent==='pendente'?'<span class="muted" style="font-size:12px">—</span>':scPill(fsEntMapa(n),ent)}${n.tipo==='cte'&&n.nota_origem_id?`<div class="muted" style="font-size:11px">NF-e ${esc((_fsNotas.find(o=>o.id===n.nota_origem_id)||{}).numero||'vinculada')}</div>`:''}</td>
       <td style="white-space:nowrap" onclick="event.stopPropagation()"><button class="btn ghost sm" title="Ver DANFE / documento" onclick="fsDanfe(${n.id})">📄</button> <button class="btn ghost sm" title="Baixar XML" onclick="fsBaixarArquivoXml(${n.id})">⤓ XML</button></td></tr>`; }).join('')
       ||'<tr><td colspan="8" class="empty" style="padding:20px">Nenhuma nota aqui.'+(todas.length?'':' Cadastre o certificado em "Certificados e busca" e clique em "Buscar notas na SEFAZ".')+'</td></tr>'}</tbody></table></div>
     <div class="muted" style="font-size:12px;margin-top:6px">${l.length} nota(s) · ${money(totalSel)}${l.length>400?' · mostrando as 400 mais recentes — use os filtros':''}</div>`; }
@@ -4264,14 +4272,16 @@ function fsAbrir(id){ const n=_fsNotas.find(x=>x.id===id); if(!n)return; const d
         ${!n.manifestacao||n.manifestacao==='ciencia'?bt('210220','ghost'):''}</div>
         <div class="muted" style="font-size:11.5px;margin-top:6px">A confirmação, o desconhecimento e a operação não realizada são definitivos (prazo: 180 dias da autorização). Passe o mouse no botão para ver o que cada um significa.</div>`
       :!g?'<div class="muted" style="font-size:12px;margin-top:6px">A manifestação é feita pelo gestor fiscal.</div>':''}</div>`:''}
-    <div class="panel" style="padding:10px 12px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">Entrada no estoque</b>${scPill(FS_ENTRADA,ent)}</div>
+    ${nfe?'':fsRecebPainel(n)}${nfe?`<div class="panel" style="padding:10px 12px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">Entrada no estoque</b>${scPill(FS_ENTRADA,ent)}</div>
       ${ent==='lancada'?`<div class="muted" style="font-size:12px;margin-top:4px">${ne?'Entrada em '+esc(obraName(ne.obra))+' · '+fmtDate(ne.ts)+(ne.porNome?' · '+esc(ne.porNome):''):(n.entrada_obra?esc(obraName(n.entrada_obra))+' · ':'')+(n.entrada_em?scQuando(n.entrada_em):'')+(n.entrada_por?' · '+esc(n.entrada_por):'')}</div>`:''}
       ${ent==='ignorada'?`<div class="muted" style="font-size:12px;margin-top:4px">${esc(n.entrada_obs||'')}${n.entrada_por?' · '+esc(n.entrada_por):''}</div>`:''}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
         ${ent==='pendente'&&nfe&&aut?`<button class="btn primary sm" onclick="fsDarEntrada(${n.id})">↧ Dar entrada no estoque</button>`:''}
         ${ent==='pendente'?`<button class="btn ghost sm" onclick="fsIgnorar(${n.id})">Não entra no estoque…</button>`:''}
         ${ent==='ignorada'||(ent==='lancada'&&!ne)?`<button class="btn ghost sm" onclick="fsEntradaPendente(${n.id})">Voltar para pendente</button>`:''}</div>
-      ${ent==='pendente'&&nfe&&!n.tem_xml?'<div class="muted" style="font-size:11.5px;margin-top:6px">Para dar entrada é preciso o XML completo: faça a ciência da operação (ou “Buscar XML completo”).</div>':''}</div>
+      ${ent==='pendente'&&nfe&&!n.tem_xml?'<div class="muted" style="font-size:11.5px;margin-top:6px">Para dar entrada é preciso o XML completo: faça a ciência da operação (ou “Buscar XML completo”).</div>':''}
+      ${ent==='pendente'?'<div class="muted" style="font-size:11.5px;margin-top:6px">O título a pagar é gerado quando a nota dá entrada no estoque.</div>':''}
+      ${(()=>{ const ctes=_fsNotas.filter(c=>c.tipo==='cte'&&c.nota_origem_id===n.id); return ctes.length?`<div style="font-size:12.5px;margin-top:8px">Frete (CT-e vinculado): ${ctes.map(c=>`<a href="#" onclick="event.preventDefault();closeModal();fsAbrir(${c.id})">CT-e ${esc(c.numero||'—')}</a> · ${esc(c.emitente||'')} · ${money(c.valor)}`).join('; ')}</div>`:''; })()}</div>`:''}
     ${evs.length?`<div style="margin-bottom:10px"><b style="font-size:13px">Eventos</b><ul style="margin:4px 0 0 18px;font-size:12.5px">${evs.map(e=>`<li>${esc(FS_EV_NOME[e.tp]||e.desc||e.tp)} · ${e.dh?scQuando(e.dh):''}${e.por?' · '+esc(e.por):''}${e.protocolo?' · prot. <span class="mono">'+esc(e.protocolo)+'</span>':''}${e.just?'<br><span class="muted">'+esc(e.just)+'</span>':''}${e.correcao?'<br><span class="muted">'+esc(e.correcao)+'</span>':''}</li>`).join('')}</ul></div>`:''}
     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px">
       <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn ghost sm" onclick="fsDanfe(${n.id})">📄 ${n.tipo==='cte'?'DACTE':n.tipo==='nfse'?'DANFSe':'DANFE'} / PDF</button><button class="btn ghost sm" onclick="fsBaixarArquivoXml(${n.id})">⤓ Baixar XML</button>
@@ -4308,11 +4318,60 @@ async function fsBaixarArquivoXml(id){ try{ const x=await fsXml(id); if(!x.xml)t
     a.download=`${n.chave||('nota_'+id)}${x.completo?'':'_resumo'}.xml`; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500);
   }catch(e){ toast('Não foi possível baixar: '+esc(e.message||String(e)),'err'); } }
 async function fsIgnorar(id){ const n=_fsNotas.find(x=>x.id===id); if(!n)return;
-  const obs=(prompt(`NF ${n.numero} de ${n.emitente} não entra no estoque.\n\nMotivo (ex.: serviço, uso e consumo lançado direto, nota de outra obra...):`)||'').trim(); if(!obs)return;
+  const obs=(prompt(n.tipo==='nfe'?`NF ${n.numero} de ${n.emitente} não entra no estoque.\n\nMotivo (ex.: serviço, uso e consumo lançado direto, nota de outra obra...):`
+    :`${FS_TIPO[n.tipo]} ${n.numero} de ${n.emitente}: não gera título a pagar.\n\nMotivo (ex.: já pago por outro meio, nota de outra empresa, cancelada pelo prestador...):`)||'').trim(); if(!obs)return;
   const {error}=await sb.rpc('fiscal_nota_entrada',{p_id:id,p_chave:null,p_status:'ignorada',p_ref:null,p_obra:null,p_obs:obs});
-  if(error){ toast('Erro: '+esc(scErr(error)),'err'); return; } toast('Marcada como sem entrada no estoque.','ok'); closeModal(); fsDrawNotas(); }
+  if(error){ toast('Erro: '+esc(scErr(error)),'err'); return; } toast(n.tipo==='nfe'?'Marcada como sem entrada no estoque.':'Marcada como sem título a pagar.','ok'); closeModal(); fsDrawNotas(); }
 async function fsEntradaPendente(id){ const {error}=await sb.rpc('fiscal_nota_entrada',{p_id:id,p_chave:null,p_status:'pendente',p_ref:null,p_obra:null,p_obs:null});
-  if(error){ toast('Erro: '+esc(scErr(error)),'err'); return; } _fsSincronizadas.add(id); toast('Entrada voltou para pendente.','ok'); closeModal(); fsDrawNotas(); }
+  if(error){ toast('Erro: '+esc(scErr(error)),'err'); return; } _fsSincronizadas.add(id); toast('Voltou para pendente. Título em aberto desta nota foi cancelado até o novo recebimento.','ok'); closeModal(); fsDrawNotas(); }
+/* ---------- Recebimento de NFS-e e CT-e (gera o título a pagar) ----------
+   NF-e é recebida pela entrada no estoque. NFS-e e CT-e: "Registrar recebimento" informa obra, vencimento,
+   pedido de compra e (CT-e) a NF-e de origem. CT-e que cita NF-e já lançada no estoque é recebido sozinho, na
+   obra da entrada. SQL: scripts/fiscal_recebimento.sql */
+function fsRecebPainel(n){ const ent=fsEntradaDe(n), aut=n.situacao==='autorizada', orig=n.nota_origem_id?_fsNotas.find(o=>o.id===n.nota_origem_id):null;
+  return `<div class="panel" style="padding:10px 12px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">Recebimento ${n.tipo==='cte'?'do frete':'do serviço'}</b>${scPill(FS_RECEB,ent)}</div>
+    ${ent==='lancada'?`<div class="muted" style="font-size:12px;margin-top:4px">${n.entrada_obra?esc(obraName(n.entrada_obra))+' · ':'sem obra · '}${n.entrada_em?scQuando(n.entrada_em):''}${n.entrada_por?' · '+esc(n.entrada_por):''}${n.recebimento_vencimento?' · vencimento '+scData(n.recebimento_vencimento):''}${n.entrada_obs?'<br>'+esc(n.entrada_obs):''}</div>`:''}
+    ${n.tipo==='cte'&&n.nota_origem_id?`<div style="font-size:12.5px;margin-top:4px">NF-e de origem: ${orig?`<a href="#" onclick="event.preventDefault();closeModal();fsAbrir(${orig.id})">NF-e ${esc(orig.numero||'—')} · ${esc(orig.emitente||'')}</a>`:'vinculada (fora do período carregado)'}</div>`:''}
+    ${ent==='ignorada'?`<div class="muted" style="font-size:12px;margin-top:4px">${esc(n.entrada_obs||'')}${n.entrada_por?' · '+esc(n.entrada_por):''}</div>`:''}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+      ${ent==='pendente'&&aut&&n.tem_xml?`<button class="btn primary sm" onclick="fsReceber(${n.id})">✓ Registrar recebimento</button>`:''}
+      ${ent==='pendente'?`<button class="btn ghost sm" onclick="fsIgnorar(${n.id})">Não gera título…</button>`:''}
+      ${ent!=='pendente'?`<button class="btn ghost sm" onclick="if(confirm('Voltar para recebimento pendente? O título em aberto desta nota é cancelado até registrar o recebimento de novo.'))fsEntradaPendente(${n.id})">Voltar para pendente</button>`:''}</div>
+    ${ent==='pendente'?`<div class="muted" style="font-size:11.5px;margin-top:6px">${n.tem_xml?'O título a pagar só é gerado depois do recebimento registrado'+(n.tipo==='cte'?' (ou da entrada no estoque da NF-e transportada).':' (serviço prestado).'):'Falta o XML completo da nota para registrar o recebimento.'}</div>`:''}</div>`; }
+let _fsRecebCtx=null;
+async function fsReceber(id){ const n=_fsNotas.find(x=>x.id===id); if(!n)return; const cte=n.tipo==='cte', d=n.dados||{};
+  /* CT-e: NF-e citadas no CT-e (dados.nfeChaves) e, se não houver, NF-e lançadas do mesmo período */
+  let nfes=[]; if(cte){ const ch=(d.nfeChaves||[]).filter(Boolean);
+    const r=ch.length?await sb.from('fiscal_notas').select('id,chave,numero,emitente,valor,entrada,entrada_obra,data_emissao').eq('tipo','nfe').in('chave',ch):{data:[]};
+    nfes=(r.data||[]).map(x=>Object.assign(x,{citada:true}));
+    if(!nfes.length){ const ini=n.data_emissao?new Date(new Date(n.data_emissao+'T12:00:00').getTime()-30*864e5).toISOString().slice(0,10):null;
+      let q=sb.from('fiscal_notas').select('id,chave,numero,emitente,valor,entrada,entrada_obra,data_emissao').eq('tipo','nfe').eq('cnpj_interessado',n.cnpj_interessado).order('data_emissao',{ascending:false}).limit(80);
+      if(ini)q=q.gte('data_emissao',ini); const r2=await q; nfes=r2.data||[]; } }
+  let pcs=[]; if(!cte&&(typeof scVeModulo==='function'&&scVeModulo()||isAlmoxarife())){ try{ const r=await sb.rpc('compras_pc_a_receber',{p_obra:null}); pcs=((r&&r.data)||[]).filter(p=>onlyDigits(p.fornecedor_cnpj)===n.cnpj_emitente); }catch(e){} }
+  _fsRecebCtx={id,nfes};
+  const orig0=nfes.find(x=>x.citada&&x.entrada==='lancada')||nfes.find(x=>x.citada)||null;
+  const obras=[...state.obras].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  modal(`<h3>✓ Registrar recebimento · ${FS_TIPO[n.tipo]} ${esc(n.numero||'—')}</h3>
+    <p class="mp">${esc(n.emitente||'')} · ${money(cte?n.valor:(Number(d.valorLiquido)||n.valor))}${!cte&&d.valorLiquido&&Number(d.valorLiquido)!==Number(n.valor)?` <span class="muted">(líquido; bruto ${money(n.valor)})</span>`:''}. ${cte?'Confirma que o transporte foi realizado.':'Confirma que o serviço foi prestado.'} O título a pagar é gerado no Financeiro.</p>
+    ${cte?`<div class="field"><label>NF-e de origem (transportada)</label><select id="fsRcOrig" onchange="fsReceberOrig()"><option value="">Sem vínculo (CT-e avulso)</option>${nfes.map(x=>`<option value="${x.id}"${orig0&&orig0.id===x.id?' selected':''}>NF-e ${esc(x.numero||'—')} · ${esc(x.emitente||'')} · ${money(x.valor)}${x.citada?' · citada no CT-e':''}${x.entrada==='lancada'?' · entrada em '+esc(obraName(x.entrada_obra)):' · entrada pendente'}</option>`).join('')}</select>
+      <div class="muted" style="font-size:11.5px;margin-top:4px">${(d.nfeChaves||[]).length?`O CT-e cita ${(d.nfeChaves||[]).length} NF-e${nfes.some(x=>x.citada)?'':' que ainda não estão no Fiscal'}.`:'O CT-e não cita NF-e: escolha a nota transportada, se houver.'} Com a NF-e vinculada, a obra vem da entrada dela.</div></div>`:''}
+    <div class="row c2">
+      <div class="field"><label>Obra (centro de custo)</label><select id="fsRcObra"><option value="">Sem obra</option>${obras.map(o=>`<option value="${esc(o.id)}"${orig0&&orig0.entrada_obra===o.id?' selected':''}>${esc(o.nome)}</option>`).join('')}</select></div>
+      <div class="field"><label>Vencimento</label><input id="fsRcVenc" type="date"><div class="muted" style="font-size:11px;margin-top:2px">Vazio: emissão + prazo padrão (estimado).</div></div></div>
+    ${!cte&&pcs.length?`<div class="field"><label>Pedido de compra</label><select id="fsRcPc"><option value="">Sem pedido</option>${pcs.map(p=>`<option value="${p.id}">${scPcNum(p.id)} · ${esc(p.obra_nome||p.obra_id||'')} · ${money(p.valor_total)}</option>`).join('')}</select></div>`:''}
+    <div class="field"><label>Observação</label><input id="fsRcObs" placeholder="${cte?'ex.: frete da compra de cimento':'ex.: medição de novembro'}"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn ghost" onclick="closeModal();fsAbrir(${id})">Voltar</button><button class="btn primary" id="fsRcBtn" onclick="fsReceberSalvar()">✓ Registrar recebimento</button></div>`); }
+function fsReceberOrig(){ const ctx=_fsRecebCtx, o=$('#fsRcOrig'), ob=$('#fsRcObra'); if(!ctx||!o||!ob)return;
+  const x=ctx.nfes.find(y=>String(y.id)===o.value); if(x&&x.entrada_obra&&[...ob.options].some(op=>op.value===x.entrada_obra))ob.value=x.entrada_obra; }
+async function fsReceberSalvar(){ const ctx=_fsRecebCtx; if(!ctx)return; const v=id=>{ const e=$('#'+id); return e?e.value.trim():''; };
+  const b=$('#fsRcBtn'); if(b){ b.disabled=true; b.textContent='Registrando...'; }
+  const {data,error}=await sb.rpc('fiscal_registrar_recebimento',{p_id:ctx.id,p_obra:v('fsRcObra')||null,p_vencimento:v('fsRcVenc')||null,
+    p_pedido:v('fsRcPc')?Number(v('fsRcPc')):null,p_origem_id:v('fsRcOrig')?Number(v('fsRcOrig')):null,p_obs:v('fsRcObs')||null});
+  if(error){ if(b){ b.disabled=false; b.textContent='✓ Registrar recebimento'; }
+    toast(/fiscal_registrar_recebimento|schema cache/i.test(error.message||'')?'O banco ainda não tem o recebimento de NFS-e/CT-e: rode scripts/fiscal_recebimento.sql no Supabase.':'Erro: '+scErr(error),'err'); return; }
+  _fsRecebCtx=null; closeModal();
+  toast(`Recebimento registrado.${data&&data.titulos?` Financeiro: ${data.titulos} título(s) a pagar · ${money(data.valor)}.`:' Nenhum título gerado (confira a data inicial e a geração automática na Configuração do Financeiro).'}`,data&&data.titulos?'ok':'warn');
+  await fsDrawNotas(); fsAbrir(ctx.id); }
 /* Dar entrada: abre Entrada / Nota Fiscal com o XML já lido. Se houver pedido de compra do mesmo fornecedor
    aguardando entrega, oferece receber pelo pedido (a nota fica vinculada ao pedido). */
 async function fsDarEntrada(id){ const n=_fsNotas.find(x=>x.id===id); if(!n)return;
