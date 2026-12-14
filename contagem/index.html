@@ -1040,7 +1040,7 @@ const S = {
   continuo: LS.get('contagem_continuo', true),
   folha:null,
   blob:null,
-  fabMap:{}, fabDe:{}, fabOk:null, fotoOk:null, fotosQtd:{}, fotosExtra:{}, endMap:{}, endOk:null,
+  fabMap:{}, fabDe:{}, fabOk:null, fotoOk:null, fotosQtd:{}, fotosExtra:{}, endMap:{}, endOk:null, adds:[], addOk:null,
   nova:{ obraId:'', grupo:'', ordem:'antigos', qtd:'20', soSaldo:true, soMinimo:false, ignorarAbertas:true,
          previa:[], nome:'', tol:'0', outro:true, obs:'', busca:'', obras:[], produtos:[], estado:'idle', erro:'',
          modo:'itens', nomeLivre:'' },
@@ -1213,6 +1213,10 @@ async function carregarItens(){
                     .eq('ciclo_id', id).eq('contador', S.user.id).order('criado_em').order('id')).catch(() => S.extras || [])
     ]);
     if (!S.ciclo || S.ciclo.id !== id) return;
+    // adições (quantidade achada depois em item já contado) — sem o script contagem_adicao.sql, a opção não aparece
+    try { S.adds = await buscarTudo(() => sb.from('contagem_adicoes').select('code,quantidade,criado_em').eq('ciclo_id', id).eq('contador', S.user.id).order('criado_em'));
+          S.addOk = true; cacheSet('adds:' + id, S.adds); }
+    catch (e) { if (semRecurso(e)) S.addOk = false; S.adds = cacheGet('adds:' + id) || []; }
     await carregarFotosExtra(extras.map(x => x.id));
     S.itens = itens; S.meus = meus; S.extras = extras;
     cacheSet('itens:' + id, itens); cacheSet('meus:' + id, meus); cacheSet('extras:' + id, extras);
@@ -1293,12 +1297,12 @@ function renderListaCiclo(){
     const unid = esc(it.unidade || '');
     let lado = '';
     if (S.aba === 'aContar') lado = it.status === 'recontagem' ? '<span class="chip ac">Recontagem</span>' : '';
-    else if (S.aba === 'contados') lado = ultimo
+    else if (S.aba === 'contados') lado = (adicionadoDe(it.code) ? `<span class="chip ac">+${fmt(adicionadoDe(it.code))} depois</span>` : '') + (ultimo
       ? `<span class="qtd">${fmt(ultimo.quantidade)} <small class="mu" style="font:400 12px var(--f-body)">${unid}</small></span>` +
         (noFila ? '<span class="chip ac">Na fila · toque p/ editar</span>' : '<span class="chip ok">Enviado</span>')
-      : '<span class="chip">Concluído por outro</span>';
+      : '<span class="chip">Concluído por outro</span>');
     else lado = '<span class="chip">Outro contador</span>';
-    const tap = S.aba === 'aContar' || noFila || S.aba === 'espera';
+    const tap = S.aba === 'aContar' || noFila || S.aba === 'espera' || (S.aba === 'contados' && podeAdicionar(it));
     return `<div class="row ${tap ? 'tap' : ''}" data-act="abrir-item" data-code="${esc(it.code)}">
       <div class="rmain"><div class="rcode">${esc(it.code)}</div><div class="rdesc">${esc(it.descricao)}</div></div>
       <div class="rside">${lado}</div></div>`;
@@ -1337,10 +1341,58 @@ function tratarItem(it){
           : E.espera.find(x => x.it.code === it.code) ? 'espera'
           : (E.contados.find(x => x.it.code === it.code) || {}).noFila ? 'editar' : 'contado';
   if (e === 'aContar' || e === 'editar') return abrirFolha(it);
+  if (e === 'contado' && podeAdicionar(it)) return abrirFolhaAdicao(it, (E.contados.find(x => x.it.code === it.code) || {}).ultimo);
   beep(false);
   if (e === 'espera') toast('Esta recontagem precisa ser feita por outro contador.', 'bad');
-  else toast('Este item já foi contado. Se precisar corrigir, peça uma recontagem ao encarregado.', 'bad');
+  else toast(S.addOk === false ? 'Este item já foi contado. Se precisar corrigir, peça uma recontagem ao encarregado.'
+    : 'Este item já foi contado e não aceita mais adição (já lançado no estoque ou em recontagem). Peça ao encarregado.', 'bad');
   return false;
+}
+
+/* ---------- adição: quantidade achada depois num item já contado (mesma lista aberta) ---------- */
+const filaAdds = () => Fila.ler().filter(f => f.tipo === 'add');
+function adicionadoDe(code){
+  let t = 0;
+  for (const a of S.adds || []) if (a.code === code) t += Number(a.quantidade) || 0;
+  for (const f of filaAdds()) if (S.ciclo && f.row.ciclo_id === S.ciclo.id && f.row.code === code) t += Number(f.row.quantidade) || 0;
+  return t;
+}
+const podeAdicionar = it => S.addOk !== false && ['conferido', 'em_analise', 'aprovado'].includes(it.status);
+function abrirFolhaAdicao(it, ultimo){
+  const f = $('#folha'), ja = adicionadoDe(it.code);
+  S.folha = { it, add: true };
+  f.innerHTML = `<div class="pn" role="dialog" aria-modal="true" aria-label="Adicionar quantidade encontrada">
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+      <span class="rcode">${esc(it.code)}</span><span class="chip ac">Adicionar</span>
+      <span class="mu sm" style="margin-left:auto">${esc(it.unidade || '')}</span></div>
+    <div class="fd">${esc(it.descricao)}</div>
+    <div class="mu sm" style="margin:6px 0">Item já contado${ultimo ? `: sua contagem foi <b>${fmt(ultimo.quantidade)}</b>` : ''}${ja ? ` · já adicionado depois: <b>+${fmt(ja)}</b>` : ''}.
+      Informe só a quantidade <b>encontrada a mais</b> — ela será somada à contagem.</div>
+    <input id="fq" class="big" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Quantidade encontrada a mais">
+    <div class="prev" id="fprev"></div>
+    <div class="steps">
+      <button class="btn" data-act="step" data-d="-1">−1</button><button class="btn" data-act="step" data-d="1">+1</button>
+      <button class="btn" data-act="step" data-d="5">+5</button><button class="btn" data-act="step" data-d="10">+10</button>
+    </div>
+    <input id="fobs" class="inp" type="text" placeholder="Onde encontrou (opcional): local, caixa, etc." maxlength="200" style="margin-bottom:12px">
+    <div class="grid2"><button class="btn" data-act="folha-cancelar">Cancelar</button>
+    <button class="btn pri" data-act="folha-ok">Somar à contagem</button></div></div>`;
+  f.hidden = false; document.body.classList.add('noscroll');
+  atualizarPrev();
+  setTimeout(() => { const inp = $('#fq'); inp.focus(); }, 60);
+}
+function confirmarAdicao(){
+  const it = S.folha.it, q = parseNum($('#fq').value);
+  if (!Number.isFinite(q) || q <= 0) { beep(false); return toast('Digite a quantidade encontrada a mais (maior que zero).', 'bad'); }
+  const obs = $('#fobs').value.trim() || null;
+  const fila = Fila.ler();
+  fila.push({ tipo: 'add', row: { id: uuid(), ciclo_id: S.ciclo.id, code: it.code, quantidade: q, obs,
+    contador: S.user.id, contador_nome: (S.perfil && S.perfil.nome) || S.user.email, device_id: deviceId, criado_em: new Date().toISOString() } });
+  Fila.gravar(fila);
+  beep(true); toast(`+${fmt(q)} ${it.unidade || ''} somado(s) a ${it.code}.`, 'ok');
+  fecharFolha(true);
+  renderTopo(); renderListaCiclo();
+  sync();
 }
 
 /* ---------- folha de contagem ---------- */
@@ -1382,6 +1434,7 @@ function fecharFolha(reabrir){
 }
 function confirmarFolha(){
   if (S.folha && S.folha.extra) return confirmarExtra();
+  if (S.folha && S.folha.add) return confirmarAdicao();
   const it = S.folha.it, q = parseNum($('#fq').value);
   if (!Number.isFinite(q) || q < 0) { beep(false); return toast('Digite uma quantidade válida (use 0 se não há nada no local).', 'bad'); }
   const obs = $('#fobs').value.trim() || null;
@@ -1405,7 +1458,7 @@ function confirmarFolha(){
      "produtos" do Supabase e o banco guarda só o endereço. No máximo 4 fotos por produto.
    Sem o script fabricante_e_fotos.sql instalado, os botões simplesmente não aparecem. */
 const MAX_FOTOS = 4, MAX_FOTOS_EXTRA = 3, FOTO_LADO = 520, FOTO_ALVO = 45 * 1024;
-const VERSAO_APP = '24/11/2026 · câmera iPhone e endereço';   // aparece no menu do usuário: serve para conferir se o aparelho já pegou a versão nova
+const VERSAO_APP = '14/12/2026 · adicionar quantidade em item já contado';   // aparece no menu do usuário: serve para conferir se o aparelho já pegou a versão nova
 const semRecurso = e => !!e && (['PGRST202', 'PGRST205', '42P01', '42883'].includes(e.code) || /schema cache|does not exist/i.test(e.message || ''));
 function montarFab(lista){
   const map = {}, de = {};
@@ -1518,6 +1571,7 @@ async function enviarDaFila(f){
     return await sb.rpc('contagem_extra_editar', args);
   }
   if (f.tipo === 'end') return await sb.rpc('produto_definir_endereco', { p_code: f.row.code, p_endereco: f.row.endereco || '' });
+  if (f.tipo === 'add') return await sb.from('contagem_adicoes').insert(f.row);
   return await sb.from(f.tipo === 'extra' ? 'contagem_extras' : 'contagem_registros').insert(f.row);
 }
 
@@ -2010,6 +2064,7 @@ async function sync(){
               : f.tipo === 'fab' ? msg
               : f.tipo === 'extra-ed' ? 'Edição não gravada: ' + (cod === 'PGRST202' || /could not find the function/i.test(msg) ? 'falta rodar o script contagem_extra_editar.sql no Supabase' : msg)
               : f.tipo === 'end' ? 'Endereço não gravado: ' + (cod === '42501' ? 'seu usuário não tem permissão' : msg)
+              : f.tipo === 'add' ? 'Adição de ' + f.row.code + ' não somada: ' + (cod === '42501' ? 'lista encerrada ou sem permissão' : msg)
               : cod === '42501' ? 'Lista encerrada ou sem permissão' : cod === '23503' ? 'Item não existe mais na lista' : msg;
     novosErros.push({ ...f, row: f.tipo === 'foto' ? { ...f.row, b64: undefined } : f.row, codigo: cod, erro: txt, em: new Date().toISOString() });
   }
@@ -2420,7 +2475,8 @@ function htmlRevItem(i, aberta){
     <div class="nums">
       <div><small>Sistema</small><b>${fmt(i.saldo_sistema)}</b></div>
       ${i.qtd_anterior !== null && i.qtd_anterior !== undefined && i.status !== 'conferido' ? `<div><small>Contagem anterior</small><b>${fmt(i.qtd_anterior)}</b></div>` : ''}
-      <div><small>${i.status === 'aprovado' || i.status === 'ajustado' ? 'Aprovado' : 'Contado'}</small><b>${fmt(ref)}</b></div>
+      ${Number(i.qtd_adicionada) > 0 ? `<div><small>Achado depois</small><b>+${fmt(i.qtd_adicionada)}</b></div>` : ''}
+      <div><small>${i.status === 'aprovado' || i.status === 'ajustado' ? 'Aprovado' : 'Contado'}${Number(i.qtd_adicionada) > 0 && i.status !== 'aprovado' && i.status !== 'ajustado' ? ' (total)' : ''}</small><b>${fmt(ref)}</b></div>
       ${dif !== null ? `<div><small>Diferença</small><b class="${dif < 0 ? 'neg' : dif > 0 ? 'pos' : ''}">${dif === 0 ? '0' : fmtDif(dif)}</b></div>` : ''}
     </div>
     ${mudou && i.status !== 'ajustado' ? `<div class="aviso">O saldo do sistema mudou desde a abertura da lista: era ${fmt(i.saldo_sistema)}, agora é ${fmt(atual)}. Confira se houve baixa ou entrada durante a contagem.</div>` : ''}
