@@ -3722,11 +3722,11 @@ async function renderFiscal(){
       <p class="desc">As tabelas do módulo Fiscal ainda não existem no Supabase. Copie o script e rode uma vez no <b>SQL Editor</b> do Supabase (projeto Estoque); depois publique a Edge Function <b>fiscal-dfe</b> e clique em Atualizar.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary sm" onclick="copiarScSQL('fiscal_fase1.sql')">Copiar script SQL</button><button class="btn ghost sm" onclick="_fsOk=null;renderFiscal()">Atualizar</button></div>
       <p class="muted" style="font-size:12px;margin-top:10px">Arquivos no repositório: scripts/fiscal_fase1.sql e supabase/functions/fiscal-dfe</p></div>`; return; }
-  const abas=[['notas','Notas recebidas'],...(fsGestor()?[['creditos','Créditos IBS/CBS']]:[]),['certificados','Certificados e busca']];
+  const abas=[['notas','Notas recebidas'],...(fsGestor()?[['creditos','Créditos IBS/CBS']]:[]),...(isAdmin()?[['certificados','Certificados e busca']]:[])];
   if(_fsAba==='creditos'&&!fsGestor())_fsAba='notas';
   $('#view').innerHTML=`<div class="tabs" style="flex-wrap:wrap">${abas.map(([k,t])=>`<button id="fsTab_${k}" onclick="fsSetAba('${k}')">${t}</button>`).join('')}</div><div id="fsBody"></div>`;
   fsSetAba(_fsAba); }
-function fsSetAba(a){ _fsAba=a; document.querySelectorAll('#view .tabs button[id^="fsTab_"]').forEach(b=>b.classList.toggle('on',b.id==='fsTab_'+a)); $('#topActions').innerHTML='';
+function fsSetAba(a){ if(a==='certificados'&&!isAdmin())a='notas'; _fsAba=a; document.querySelectorAll('#view .tabs button[id^="fsTab_"]').forEach(b=>b.classList.toggle('on',b.id==='fsTab_'+a)); $('#topActions').innerHTML='';
   if(a==='certificados'){ fsDrawCert(); if(fsGestor()&&_fsCredCache===null)fsCbsCredCarregar().then(()=>{ if(_fsAba==='certificados')fsDrawCert(); }); }
   else if(a==='creditos')fsDrawCreditos(); else fsDrawNotas(); }
 
@@ -3758,18 +3758,18 @@ async function renderFinanceiro(){
     $('#view').innerHTML=`<div class="tbl-wrap"><div class="empty">Erro: ${scErr(r.error)}</div></div>`; return; }
   _fnAcesso=r.data||{};
   if(!_fnAcesso.leitor){ $('#view').innerHTML='<div class="tbl-wrap"><div class="empty">Você não tem acesso ao módulo Financeiro.</div></div>'; return; }
-  const abas=[['pagar','Contas a pagar'],['conferencia','Conferência nota × pedido'],['fluxo','Fluxo de caixa por obra'],...(fnGestor()?[['config','Configuração']]:[])];
+  const abas=[['pagar','Contas a pagar'],['boletos','Boletos e lotes'],['conferencia','Conferência nota × pedido'],['fluxo','Fluxo de caixa por obra'],...(fnGestor()?[['config','Configuração']]:[])];
   if(!abas.some(a=>a[0]===_fnAba))_fnAba='pagar';
   $('#view').innerHTML=`<div class="tabs" style="flex-wrap:wrap">${abas.map(([k,t])=>`<button id="fnTab_${k}" onclick="fnSetAba('${k}')">${t}</button>`).join('')}</div><div id="fnBody"></div>`;
   fnSetAba(_fnAba); }
 function fnSetAba(a){ _fnAba=a; document.querySelectorAll('#view .tabs button[id^="fnTab_"]').forEach(b=>b.classList.toggle('on',b.id==='fnTab_'+a)); $('#topActions').innerHTML='';
-  ({pagar:fnDrawPagar,conferencia:fnDrawConf,fluxo:fnDrawFluxo,config:fnDrawConfig}[a]||fnDrawPagar)(); }
+  ({pagar:fnDrawPagar,boletos:fnDrawBoletos,conferencia:fnDrawConf,fluxo:fnDrawFluxo,config:fnDrawConfig}[a]||fnDrawPagar)(); }
 
 /* ---------- Contas a pagar ---------- */
 async function fnCarregarTitulos(){ const lim=new Date(); lim.setDate(lim.getDate()-400);
   const r=await sb.from('fin_titulos').select('*').or(`status.eq.aberto,atualizado_em.gte.${lim.toISOString()}`).order('vencimento').limit(5000);
   if(r.error)throw r.error; _fnTit=r.data||[]; const ids=new Set(_fnTit.map(t=>t.id)); _fnSel=new Set([..._fnSel].filter(i=>ids.has(i))); }
-async function fnDrawPagar(){ const box=$('#fnBody'); if(!box)return; box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>';
+async function fnDrawPagar(){ const box=$('#fnBody'); if(!box)return; box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>'; fnBolLib().catch(()=>{});
   try{ await fnCarregarTitulos(); }catch(e){ box.innerHTML=`<div class="tbl-wrap"><div class="empty">Erro: ${scErr(e)}</div></div>`; return; }
   if(_fnAba!=='pagar')return; fnDrawPagarLista(); }
 function fnFiltrar(){ const f=_fnFiltro, h=fnHoje(), q=f.q.trim().toLowerCase(), qd=onlyDigits(f.q);
@@ -3797,7 +3797,7 @@ function fnDrawPagarLista(){ const box=$('#fnBody'); if(!box)return; const f=_fn
   const obras=[...new Set(_fnTit.map(t=>t.obra_id||'__sem'))].sort((a,b)=>fnObraNome(a==='__sem'?null:a).localeCompare(fnObraNome(b==='__sem'?null:b)));
   const empresas=[...new Set(_fnTit.map(t=>t.empresa_cnpj).filter(Boolean))];
   const selT=_fnTit.filter(t=>_fnSel.has(t.id)&&t.status==='aberto');
-  $('#topActions').innerHTML=`${g?`<button class="btn primary sm" onclick="fnTituloModal(null)">+ Título avulso</button> `:''}<button class="btn ghost sm" onclick="fnExportarCsv()">⇩ Exportar</button>`;
+  $('#topActions').innerHTML=`${g?`<button class="btn primary sm" onclick="fnTituloModal(null)">+ Título avulso</button> <button class="btn ghost sm" onclick="fnBoletoModal(null)">🧾 Lançar boleto</button> `:''}<button class="btn ghost sm" onclick="fnExportarCsv()">⇩ Exportar</button>`;
   box.innerHTML=`<div class="cards" style="margin-bottom:12px">
       ${card(venc.length?'alert':'ok','Vencidos',money(soma(venc)),`${venc.length} título(s)`,'vencidos')}
       ${card('neutral','Vencem em 7 dias',money(soma(prox)),`${prox.length} título(s)`,'7dias')}
@@ -3812,13 +3812,13 @@ function fnDrawPagarLista(){ const box=$('#fnBody'); if(!box)return; const f=_fn
       ${empresas.length>1?`<div class="field" style="margin:0"><label>Empresa</label><select onchange="_fnFiltro.empresa=this.value;fnDrawPagarLista()" style="width:auto;max-width:220px"><option value="">Todas</option>${empresas.map(c=>`<option value="${c}"${f.empresa===c?' selected':''}>${esc(fnEmpresa(c))}</option>`).join('')}</select></div>`:''}
       <div class="field" style="margin:0"><label>${f.st==='pagos'?'Pago de':'Vencimento de'}</label><input type="date" value="${f.desde}" onchange="_fnFiltro.desde=this.value;fnDrawPagarLista()"></div>
       <div class="field" style="margin:0"><label>até</label><input type="date" value="${f.ate}" onchange="_fnFiltro.ate=this.value;fnDrawPagarLista()"></div></div>
-    ${g&&selT.length?`<div class="panel" style="display:flex;gap:10px;align-items:center;padding:10px 14px;margin-bottom:10px"><b>${selT.length} selecionado(s) · ${money(soma(selT))}</b><button class="btn primary sm" onclick="fnBaixarModal([..._fnSel])">Baixar selecionados</button><button class="btn ghost sm" onclick="_fnSel.clear();fnDrawPagarLista()">Limpar seleção</button></div>`:''}
+    ${g&&selT.length?`<div class="panel" style="display:flex;gap:10px;align-items:center;padding:10px 14px;margin-bottom:10px"><b>${selT.length} selecionado(s) · ${money(soma(selT))}</b><button class="btn primary sm" onclick="fnBaixarModal([..._fnSel])">Baixar selecionados</button>${selT.some(t=>t.boleto_codigo&&!t.lote_id)?`<button class="btn ghost sm" onclick="fnLoteNovoModal(${JSON.stringify(selT.filter(t=>t.boleto_codigo&&!t.lote_id).map(t=>t.id))})">Lote de pagamento (${selT.filter(t=>t.boleto_codigo&&!t.lote_id).length} com boleto)</button>`:''}<button class="btn ghost sm" onclick="_fnSel.clear();fnDrawPagarLista()">Limpar seleção</button></div>`:''}
     <div class="tbl-wrap"><table><thead><tr>${g?`<th style="width:28px"><input type="checkbox" title="Selecionar todos em aberto" onchange="fnSelTodos(this.checked)"></th>`:''}<th>${f.st==='pagos'?'Pago em':'Vencimento'}</th><th>Favorecido</th><th>Documento</th><th>Obra</th>${empresas.length>1?'<th>Empresa</th>':''}<th class="num">Valor</th><th>Situação</th></tr></thead><tbody>
     ${l.slice(0,600).map(t=>{ const d=t.status==='aberto'?fnDiasAte(t.vencimento):null;
       return `<tr style="cursor:pointer" onclick="fnTituloAbrir(${t.id})">${g?`<td onclick="event.stopPropagation()">${t.status==='aberto'?`<input type="checkbox"${_fnSel.has(t.id)?' checked':''} onchange="fnSel(${t.id},this.checked)">`:''}</td>`:''}
         <td style="white-space:nowrap">${t.status==='pago'?scData(t.pago_em)+`<div class="muted" style="font-size:11px">venc. ${scData(t.vencimento)}</div>`:scData(t.vencimento)+(d!=null?`<div style="font-size:11px;${d<0?'color:var(--red);font-weight:600':''}" class="${d<0?'':'muted'}">${d<0?`${-d} dia(s) em atraso`:d===0?'vence hoje':`em ${d} dia(s)`}${t.vencimento_estimado?' · estimado':''}</div>`:'')}</td>
         <td>${esc(t.fornecedor_nome||'—')}<div class="muted" style="font-size:11px">${esc(fnCnpj(t.fornecedor_cnpj))}${t.origem==='manual'?' · avulso':''}</div></td>
-        <td class="mono" style="font-size:12.5px">${esc(t.documento||'—')}${t.parcela?`<span class="muted"> · parc. ${esc(t.parcela)}</span>`:''}${t.descricao?`<div class="muted" style="font-size:11px;font-family:inherit">${esc(t.descricao)}</div>`:''}${t.pedido_id?`<div class="muted" style="font-size:11px">${scPcNum(t.pedido_id)}</div>`:''}</td>
+        <td class="mono" style="font-size:12.5px">${esc(t.documento||'—')}${t.parcela?`<span class="muted"> · parc. ${esc(t.parcela)}</span>`:''}${t.descricao?`<div class="muted" style="font-size:11px;font-family:inherit">${esc(t.descricao)}</div>`:''}${t.pedido_id?`<div class="muted" style="font-size:11px">${scPcNum(t.pedido_id)}</div>`:''}${t.boleto_codigo?`<div style="font-size:11px;font-family:inherit;${t.remessa_status==='rejeitado'?'color:var(--red)':''}" class="${t.remessa_status==='rejeitado'?'':'muted'}">🧾 boleto${t.remessa_status?' · '+esc(FN_REM[t.remessa_status][0].toLowerCase()):''}${t.lote_id&&t.status==='aberto'?' · lote '+t.lote_id:''}</div>`:''}</td>
         <td style="font-size:12.5px">${t.obra_id?esc(fnObraNome(t.obra_id,t.obra_nome)):'<span class="muted">sem obra</span>'}</td>
         ${empresas.length>1?`<td style="font-size:12.5px">${esc(fnEmpresa(t.empresa_cnpj))}</td>`:''}
         <td class="num" style="white-space:nowrap"><b>${money(t.status==='pago'?t.valor_pago:t.valor)}</b>${t.status==='pago'&&Number(t.valor_pago)!==Number(t.valor)?`<div class="muted" style="font-size:11px">título ${money(t.valor)}</div>`:''}</td>
@@ -3839,13 +3839,246 @@ function fnTituloAbrir(id){ const t=_fnTit.find(x=>x.id===id); if(!t)return; con
       ${t.status==='pago'?campo('Pagamento',`${scData(t.pago_em)} · <b>${money(t.valor_pago)}</b>${Number(t.juros)?` · juros ${money(t.juros)}`:''}${Number(t.desconto)?` · desconto ${money(t.desconto)}`:''}<div class="muted" style="font-size:11px">${esc([t.forma_pagamento,t.conta].filter(Boolean).join(' · '))}${t.baixado_por?' · baixa por '+esc(t.baixado_por):''}</div>`):''}
       ${t.status==='cancelado'?campo('Cancelamento',esc(t.motivo_cancelamento||'—')):''}</div>
     ${t.alerta?`<div style="margin-top:10px;font-size:12.5px;color:var(--red);font-weight:600">⚠ ${esc(t.alerta)}</div>`:''}
+    ${fnBolResumoHtml(t)}
     ${t.observacao?`<div style="margin-top:10px;font-size:12.5px;white-space:pre-wrap;background:#f7f6f2;padding:8px 10px;border-radius:8px">${esc(t.observacao)}</div>`:''}
     <div class="muted" style="font-size:11px;margin-top:10px">Lançado ${t.origem==='nota'?'pela nota recebida':'à mão'} por ${esc(t.criado_por||'—')} em ${scQuando(t.criado_em)}${t.atualizado_por?` · alterado por ${esc(t.atualizado_por)} em ${scQuando(t.atualizado_em)}`:''}</div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap">
+      ${g&&t.status==='aberto'&&!t.lote_id?(t.boleto_codigo?`<button class="btn ghost sm" onclick="fnBolRemover(${t.id})">Tirar boleto</button>`:`<button class="btn ghost sm" onclick="fnBoletoModal(${t.id})">🧾 Informar boleto</button>`):''}
+      ${t.lote_id&&t.status==='aberto'?`<button class="btn ghost sm" onclick="fnIrLote(${t.lote_id})">Ver lote ${t.lote_id}</button>`:''}
       ${g&&t.status==='aberto'?`<button class="btn ghost sm" onclick="fnCancelar(${t.id})">Cancelar título</button><button class="btn ghost sm" onclick="fnTituloModal(${t.id})">Editar</button><button class="btn primary sm" onclick="fnBaixarModal([${t.id}])">Baixar (pagar)</button>`:''}
       ${g&&t.status==='pago'?`<button class="btn ghost sm" onclick="fnEstornar(${t.id})">Estornar baixa</button>`:''}
       ${g&&t.status==='cancelado'?`<button class="btn ghost sm" onclick="fnReabrir(${t.id})">Reabrir</button>`:''}
       <button class="btn ghost sm" onclick="closeModal()">Fechar</button></div>`); }
+/* ---------- Boletos (linha digitável / código de barras / câmera) e lotes de pagamento (remessa CNAB 240 Bradesco) ----------
+   Lógica pura em financeiro-boletos.js (leitura e DVs, remessa, retorno). SQL: scripts/financeiro_boletos.sql */
+let _fnBolLido=null, _fnBolTit=null, _fnContas=null, _fnLotes=null, _fnCamStream=null;
+async function fnBolLib(){ if(!window.FIN_BOLETO)await loadScriptOnce('financeiro-boletos.js'); return window.FIN_BOLETO; }
+const fnBolSemScript=e=>/boleto_|fin_boleto|fin_conta|fin_lote|fin_contas|schema cache|does not exist/i.test((e&&e.message)||'');
+function fnBolErro(e){ toast(fnBolSemScript(e)?'O banco ainda não tem boletos e lotes: rode scripts/financeiro_boletos.sql no Supabase.':'Erro: '+scErr(e),'err'); }
+const fnLinhaFmt=l=>{ l=onlyDigits(l); if(l.length===47)return `${l.slice(0,5)}.${l.slice(5,10)} ${l.slice(10,15)}.${l.slice(15,21)} ${l.slice(21,26)}.${l.slice(26,32)} ${l[32]} ${l.slice(33)}`;
+  if(l.length===48)return l.match(/.{12}/g).map(b=>b.slice(0,11)+'-'+b[11]).join(' '); return l; };
+const FN_REM={em_lote:['Em lote','pendente'],enviado:['Remessa gerada','em_separacao'],agendado:['Agendado no banco','em_separacao'],rejeitado:['Rejeitado pelo banco','rejeitada'],pago:['Pago pelo banco','aprovada']};
+
+/* Lançar boleto: tituloId = grava no título; sem título = vincula a um título em aberto ou cria um novo */
+async function fnBoletoModal(tituloId){ await fnBolLib(); _fnBolLido=null; _fnBolTit=tituloId||null; const t=tituloId?_fnTit.find(x=>x.id===tituloId):null;
+  const cam=('BarcodeDetector' in window);
+  modal(`<h3>🧾 ${t?'Boleto do título':'Lançar boleto'}</h3>
+    ${t?`<p class="mp">${esc(t.fornecedor_nome||'')} · ${esc(t.documento||'')} · ${money(t.valor)} · venc. ${scData(t.vencimento)}</p>`:'<p class="mp">Leia com o leitor de código de barras, digite ou cole a linha digitável. O sistema confere os dígitos e lê banco, valor e vencimento.</p>'}
+    <div class="field"><label>Código de barras ou linha digitável</label>
+      <div style="display:flex;gap:8px"><input id="fnBolCod" class="mono" autocomplete="off" placeholder="00000.00000 00000.000000 00000.000000 0 00000000000000" style="flex:1"
+        oninput="clearTimeout(window._fnBolT);window._fnBolT=setTimeout(fnBolLer,250)" onkeydown="if(event.key==='Enter'){event.preventDefault();fnBolLer();}">
+      ${cam?`<button class="btn ghost" onclick="fnBolCamera()" title="Ler o código de barras com a câmera">📷 Câmera</button>`:''}</div>
+      <div class="muted" style="font-size:11.5px;margin-top:4px">Leitor USB/Bluetooth: clique no campo e passe o leitor no código de barras.${cam?'':' A leitura pela câmera não está disponível neste navegador (use o Chrome no celular ou o leitor).'}</div></div>
+    <div id="fnBolCamBox"></div><div id="fnBolRes"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn ghost" onclick="fnBolFechar()">Cancelar</button></div>`);
+  const m=$('#modalRoot .modal'); if(m)m.style.maxWidth='760px';
+  setTimeout(()=>{ const i=$('#fnBolCod'); if(i)i.focus(); },50); }
+function fnBolFechar(){ fnBolCamParar(); closeModal(); }
+function fnBolCamParar(){ if(_fnCamStream){ _fnCamStream.getTracks().forEach(t=>t.stop()); _fnCamStream=null; } }
+async function fnBolCamera(){ const box=$('#fnBolCamBox'); if(!box)return;
+  if(_fnCamStream){ fnBolCamParar(); box.innerHTML=''; return; }
+  let det; try{ const fs=await BarcodeDetector.getSupportedFormats(); if(!fs.includes('itf')){ toast('A câmera deste aparelho não lê o código de barras de boleto (formato ITF). Use o leitor ou digite a linha.','warn'); return; }
+    det=new BarcodeDetector({formats:['itf']}); }catch(e){ toast('Leitura pela câmera indisponível neste navegador.','warn'); return; }
+  try{ _fnCamStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920}}}); }catch(e){ toast('Não foi possível abrir a câmera: '+esc(e.message||String(e)),'err'); return; }
+  box.innerHTML=`<div style="position:relative;margin-bottom:8px"><video id="fnBolVideo" autoplay playsinline muted style="width:100%;max-height:300px;background:#000;border-radius:8px;object-fit:cover"></video>
+    <div style="position:absolute;left:5%;right:5%;top:45%;height:10%;border:2px solid #f5a623;border-radius:6px;pointer-events:none"></div></div>
+    <div class="muted" style="font-size:11.5px;margin-bottom:8px">Deite o boleto e enquadre o código de barras na faixa, com boa luz.</div>`;
+  const v=$('#fnBolVideo'); v.srcObject=_fnCamStream;
+  const passo=async()=>{ const vv=$('#fnBolVideo'); if(!vv||!_fnCamStream){ fnBolCamParar(); return; }
+    try{ const r=await det.detect(vv); const c=r.map(x=>onlyDigits(x.rawValue)).find(x=>x.length===44);
+      if(c){ fnBolCamParar(); $('#fnBolCamBox').innerHTML=''; $('#fnBolCod').value=c; fnBolLer(); return; } }catch(e){}
+    setTimeout(passo,250); };
+  v.onloadeddata=()=>passo(); }
+function fnBolLer(){ const F=window.FIN_BOLETO, el=$('#fnBolCod'), box=$('#fnBolRes'); if(!F||!el||!box)return;
+  const txt=el.value.trim(); if(!txt){ box.innerHTML=''; _fnBolLido=null; return; }
+  const b=F.ler(txt,fnHoje()); _fnBolLido=b.ok?b:null;
+  if(!b.ok){ box.innerHTML=`<div class="panel" style="padding:10px 12px;border-left:4px solid var(--red)"><b style="color:var(--red)">${esc(b.erro)}</b></div>`; return; }
+  const dup=_fnTit.find(t=>t.boleto_codigo===b.codigo&&t.status!=='cancelado'&&t.id!==_fnBolTit);
+  const ficha=`<div class="panel" style="padding:10px 12px;border-left:4px solid var(--green)">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>✓ ${b.tipo==='bancario'?'Boleto '+esc(b.bancoNome)+' ('+b.banco+')':'Conta / tributo · '+esc(b.bancoNome)}</b><span class="mono" style="font-size:12px">${esc(fnLinhaFmt(b.linha))}</span></div>
+    <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:6px;font-size:13.5px"><span>Valor: <b>${b.valor!=null?money(b.valor):'não informado no código'}</b></span><span>Vencimento: <b>${b.vencimento?scData(b.vencimento):'—'}</b>${b.vencimento&&b.vencimento<fnHoje()?' <span style="color:var(--red)">(vencido)</span>':''}</span></div></div>`;
+  if(dup){ box.innerHTML=ficha+`<div class="panel" style="padding:10px 12px;margin-top:8px;border-left:4px solid var(--red)">Este boleto já está no título de <b>${esc(dup.fornecedor_nome||'')}</b> · ${esc(dup.documento||'')} · ${money(dup.valor)} (${FN_ST[dup.status][0]}).
+    <button class="btn ghost sm" onclick="fnBolFechar();fnTituloAbrir(${dup.id})">Abrir título</button></div>`; return; }
+  if(_fnBolTit){ const t=_fnTit.find(x=>x.id===_fnBolTit)||{}; const dif=b.valor!=null&&Math.abs(b.valor-Number(t.valor))>=0.01;
+    box.innerHTML=ficha+(dif?`<div style="font-size:12.5px;color:var(--red);margin-top:6px">⚠ Valor do boleto (${money(b.valor)}) diferente do título (${money(t.valor)}): o pagamento usa o valor do título — edite o título se for o caso.</div>`:'')
+      +`<div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn primary" onclick="fnBolGravar(${_fnBolTit})">✓ Gravar boleto no título</button></div>`; return; }
+  /* sugestões: títulos em aberto sem boleto com o mesmo valor (ou vencimento próximo) */
+  const cand=_fnTit.filter(t=>t.status==='aberto'&&!t.boleto_codigo&&!t.lote_id).map(t=>{ const dv=b.valor!=null?Math.abs(Number(t.valor)-b.valor):1e9;
+      const dd=b.vencimento?Math.abs(fnDiasAte(t.vencimento)-fnDiasAte(b.vencimento)):999; return {t,dv,dd}; })
+    .filter(x=>x.dv<0.01||(b.valor!=null&&x.dv/b.valor<0.02&&x.dd<=15)).sort((a,c)=>a.dv-c.dv||a.dd-c.dd).slice(0,8);
+  const obras=[...state.obras].sort((a,c)=>a.nome.localeCompare(c.nome,'pt-BR')), emp=state.empresas||[];
+  box.innerHTML=ficha+`<div style="margin-top:12px"><b style="font-size:13px">Vincular a um título em aberto</b>
+    ${cand.length?`<div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>Favorecido</th><th>Documento</th><th>Vencimento</th><th class="num">Valor</th><th></th></tr></thead><tbody>${cand.map(({t,dv})=>`<tr>
+      <td>${esc(t.fornecedor_nome||'—')}<div class="muted" style="font-size:11px">${esc(fnCnpj(t.fornecedor_cnpj))}</div></td><td class="mono" style="font-size:12px">${esc(t.documento||'—')}${t.parcela?' · '+esc(t.parcela):''}</td>
+      <td>${scData(t.vencimento)}${t.vencimento_estimado?'<div class="muted" style="font-size:11px">estimado</div>':''}</td><td class="num">${money(t.valor)}${dv<0.01?' <span style="color:var(--green)">=</span>':''}</td>
+      <td><button class="btn primary sm" onclick="fnBolGravar(${t.id})">Vincular</button></td></tr>`).join('')}</tbody></table></div>`
+      :'<div class="muted" style="font-size:12.5px;margin-top:4px">Nenhum título em aberto sem boleto com esse valor. Procure na lista e use “Informar boleto” no título, ou crie um título novo abaixo.</div>'}</div>
+    <details style="margin-top:12px"${cand.length?'':' open'}><summary style="cursor:pointer;font-weight:600;font-size:13px">Criar título novo com este boleto</summary>
+      <div class="row c2" style="margin-top:8px">
+        <div class="field"><label>Favorecido (beneficiário)</label><input id="fnBolForn" placeholder="Razão social do beneficiário"></div>
+        <div class="field"><label>CNPJ/CPF do favorecido</label><input id="fnBolCnpj" class="mono" placeholder="00.000.000/0000-00"></div>
+        <div class="field"><label>Documento</label><input id="fnBolDoc" placeholder="${b.tipo==='arrecadacao'?'conta de energia, DAS, DARF...':'NF, contrato, fatura...'}"></div>
+        <div class="field"><label>Categoria</label><select id="fnBolCat">${Object.entries(FN_CAT).map(([k,v])=>`<option value="${k}"${(b.tipo==='arrecadacao'?(b.segmento==='5'||b.segmento==='1'?'imposto':'outros'):'material')===k?' selected':''}>${v}</option>`).join('')}</select></div>
+        <div class="field"><label>Valor</label><input id="fnBolValor" type="number" step="0.01" min="0" value="${b.valor!=null?b.valor:''}"></div>
+        <div class="field"><label>Vencimento</label><input id="fnBolVenc" type="date" value="${b.vencimento||''}"></div>
+        <div class="field"><label>Obra (centro de custo)</label><select id="fnBolObra"><option value="">Sem obra</option>${obras.map(o=>`<option value="${esc(o.id)}">${esc(o.nome)}</option>`).join('')}</select></div>
+        <div class="field"><label>Empresa pagadora</label><select id="fnBolEmp"><option value="">—</option>${emp.map(e=>`<option value="${onlyDigits(e.cnpj)}">${esc(e.razaoSocial||e.cnpj)}</option>`).join('')}</select></div></div>
+      <div style="display:flex;justify-content:flex-end"><button class="btn primary" onclick="fnBolCriarTitulo()">✓ Criar título com o boleto</button></div></details>`; }
+const fnBolPayload=b=>({codigo:b.codigo,linha:b.linha,tipo:b.tipo,banco:b.banco||b.segmento||'',valor:b.valor,vencimento:b.vencimento||''});
+async function fnBolGravar(id){ const b=_fnBolLido; if(!b)return;
+  const {error}=await sb.rpc('fin_boleto_salvar',{p_titulo_id:id,p:fnBolPayload(b)}); if(error){ fnBolErro(error); return; }
+  fnBolFechar(); toast('Boleto gravado no título.','ok'); await fnCarregarTitulos().catch(()=>{}); if(_fnAba==='pagar')fnDrawPagarLista(); fnTituloAbrir(id); }
+async function fnBolCriarTitulo(){ const b=_fnBolLido; if(!b)return; const v=id=>($('#'+id)||{}).value||'';
+  if(!v('fnBolForn').trim()){ toast('Informe o favorecido.','err'); return; }
+  if(!(Number(v('fnBolValor'))>0)){ toast('Informe o valor.','err'); return; } if(!v('fnBolVenc')){ toast('Informe o vencimento.','err'); return; }
+  const ob=v('fnBolObra');
+  const {data:id,error}=await sb.rpc('fin_titulo_salvar',{p_id:null,p:{fornecedor_nome:v('fnBolForn'),fornecedor_cnpj:v('fnBolCnpj'),empresa_cnpj:v('fnBolEmp'),obra_id:ob,obra_nome:ob?obraName(ob):'',
+    documento:v('fnBolDoc')||(b.tipo==='bancario'?'Boleto '+b.bancoNome:b.bancoNome),categoria:v('fnBolCat'),vencimento:v('fnBolVenc'),valor:Number(v('fnBolValor')),descricao:''}});
+  if(error){ toast('Erro: '+scErr(error),'err'); return; }
+  const r=await sb.rpc('fin_boleto_salvar',{p_titulo_id:id,p:fnBolPayload(b)}); if(r.error){ fnBolErro(r.error); toast('O título foi criado, mas o boleto não foi gravado nele.','warn'); }
+  fnBolFechar(); if(!r.error)toast('Título criado com o boleto.','ok'); await fnCarregarTitulos().catch(()=>{}); if(_fnAba==='pagar')fnDrawPagarLista(); }
+async function fnBolRemover(id){ if(!confirm('Tirar o boleto deste título?'))return;
+  const {error}=await sb.rpc('fin_boleto_salvar',{p_titulo_id:id,p:{codigo:''}}); if(error){ fnBolErro(error); return; }
+  toast('Boleto removido do título.','ok'); closeModal(); await fnCarregarTitulos().catch(()=>{}); if(_fnAba==='pagar')fnDrawPagarLista(); fnTituloAbrir(id); }
+function fnBolResumoHtml(t){ if(!t.boleto_codigo)return '';
+  return `<div class="panel" style="padding:10px 12px;margin-top:10px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="font-size:13px">🧾 ${t.boleto_tipo==='arrecadacao'?'Conta / tributo (código de barras)':'Boleto '+esc((window.FIN_BOLETO&&FIN_BOLETO.BANCOS[t.boleto_banco])||('banco '+(t.boleto_banco||'')))}</b>${t.remessa_status?scPill(FN_REM,t.remessa_status):''}</div>
+    <div class="mono" style="font-size:12px;margin-top:4px;word-break:break-all">${esc(fnLinhaFmt(t.boleto_linha||t.boleto_codigo))}</div>
+    <div class="muted" style="font-size:12px;margin-top:2px">${t.boleto_valor!=null?'valor '+money(t.boleto_valor)+' · ':''}${t.boleto_vencimento?'vencimento '+scData(t.boleto_vencimento)+' · ':''}lançado por ${esc(t.boleto_por||'—')}${t.lote_id?` · lote de pagamento nº ${t.lote_id}`:''}</div>
+    ${t.remessa_ocorrencia&&window.FIN_BOLETO?`<div style="font-size:12px;margin-top:4px;${t.remessa_status==='rejeitado'?'color:var(--red)':''}">Banco: ${esc(FIN_BOLETO.ocorrenciaTexto(t.remessa_ocorrencia))}</div>`:''}</div>`; }
+
+/* ---------- Aba Boletos e lotes ---------- */
+async function fnDrawBoletos(){ const box=$('#fnBody'); if(!box)return; box.innerHTML='<div class="empty" style="padding:24px">Carregando...</div>'; await fnBolLib();
+  const [c,l]=await Promise.all([sb.from('fin_contas_bancarias').select('*').order('apelido'),sb.from('fin_lotes').select('id,conta_id,data_pagamento,status,descricao,nsa,arquivo_nome,retorno_nome,retorno_em,criado_por,criado_em,gerado_por,gerado_em').order('id',{ascending:false}).limit(200)]);
+  if(_fnAba!=='boletos')return;
+  if(c.error||l.error){ const e=c.error||l.error; box.innerHTML=fnBolSemScript(e)?`<div class="panel"><h3>Boletos e lotes — falta configurar o banco</h3><p class="desc">Copie o script e rode no <b>SQL Editor</b> do Supabase (projeto Estoque), depois clique em Atualizar.</p>
+      <div style="display:flex;gap:8px"><button class="btn primary sm" onclick="copiarScSQL('financeiro_boletos.sql')">Copiar script SQL</button><button class="btn ghost sm" onclick="fnDrawBoletos()">Atualizar</button></div></div>`:`<div class="tbl-wrap"><div class="empty">Erro: ${scErr(e)}</div></div>`; return; }
+  _fnContas=c.data||[]; _fnLotes=l.data||[];
+  const itens=_fnLotes.length?await sb.from('fin_lote_itens').select('lote_id,titulo_id,valor,status,ocorrencias').in('lote_id',_fnLotes.map(x=>x.id)):{data:[]};
+  const porLote={}; (itens.data||[]).forEach(i=>{ (porLote[i.lote_id]=porLote[i.lote_id]||[]).push(i); }); _fnLotes.forEach(x=>x.itens=porLote[x.id]||[]);
+  if(!_fnTit.length)await fnCarregarTitulos().catch(()=>{}); if(_fnAba!=='boletos')return;
+  const g=fnGestor(), h=fnHoje(), ab=_fnTit.filter(t=>t.status==='aberto');
+  const comBol=ab.filter(t=>t.boleto_codigo&&!t.lote_id), semBol=ab.filter(t=>!t.boleto_codigo), soma=x=>x.reduce((s,t)=>s+(Number(t.valor)||0),0);
+  const LS={aberto:['Montando','pendente'],gerado:['Remessa gerada','em_separacao'],retornado:['Retorno lido','aprovada'],cancelado:['Cancelado','cancelada']};
+  $('#topActions').innerHTML=g?`<button class="btn primary sm" onclick="fnBoletoModal(null)">🧾 Lançar boleto</button> <button class="btn ghost sm" onclick="fnLoteNovoModal([])">+ Lote de pagamento</button>`:'';
+  box.innerHTML=`<div class="cards" style="margin-bottom:12px">
+      <div class="card ${comBol.length?'neutral':'ok'}" style="flex:1;min-width:170px;cursor:pointer" onclick="${g?'fnLoteNovoModal([])':''}"><div class="stripe"></div><div class="lbl">Com boleto, fora de lote</div><div class="val" style="font-size:21px">${money(soma(comBol))}</div><div class="sub">${comBol.length} título(s) prontos para lote</div></div>
+      <div class="card ${semBol.length?'alert':'ok'}" style="flex:1;min-width:170px;cursor:pointer" onclick="fnSetAba('pagar')"><div class="stripe"></div><div class="lbl">Em aberto sem boleto</div><div class="val" style="font-size:21px">${money(soma(semBol))}</div><div class="sub">${semBol.length} título(s) · ${semBol.filter(t=>t.vencimento<=fnIso(new Date(Date.now()+7*864e5))).length} vencem em até 7 dias</div></div>
+      <div class="card neutral" style="flex:1;min-width:170px"><div class="stripe"></div><div class="lbl">Em lote aguardando o banco</div><div class="val" style="font-size:21px">${money(soma(ab.filter(t=>t.lote_id)))}</div><div class="sub">${ab.filter(t=>t.lote_id).length} título(s)</div></div></div>
+    <div class="sechead"><h3>Lotes de pagamento</h3></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Lote</th><th>Pagamento</th><th>Conta</th><th class="num">Títulos</th><th class="num">Valor</th><th>Situação</th><th></th></tr></thead><tbody>
+    ${_fnLotes.map(x=>{ const ct=_fnContas.find(y=>y.id===x.conta_id)||{}, at=x.itens.filter(i=>i.status!=='removido'), cnt=k=>at.filter(i=>i.status===k).length;
+      return `<tr style="cursor:pointer" onclick="fnLoteAbrir(${x.id})"><td><b>Nº ${x.id}</b>${x.descricao?`<div class="muted" style="font-size:11px">${esc(x.descricao)}</div>`:''}${x.nsa?`<div class="muted" style="font-size:11px">NSA ${x.nsa}</div>`:''}</td>
+        <td>${scData(x.data_pagamento)}</td><td style="font-size:12.5px">${esc(ct.apelido||'—')}</td><td class="num">${at.length}</td><td class="num"><b>${money(at.reduce((s,i)=>s+Number(i.valor),0))}</b></td>
+        <td>${scPill(LS,x.status)}${x.status==='retornado'?`<div class="muted" style="font-size:11px">${cnt('pago')} pago(s)${cnt('agendado')?' · '+cnt('agendado')+' agendado(s)':''}${cnt('rejeitado')?` · <span style="color:var(--red)">${cnt('rejeitado')} rejeitado(s)</span>`:''}</div>`:''}</td>
+        <td onclick="event.stopPropagation()" style="white-space:nowrap">${x.status!=='aberto'&&x.status!=='cancelado'&&x.arquivo_nome?`<button class="btn ghost sm" onclick="fnLoteBaixar(${x.id})" title="Baixar a remessa">⤓ .REM</button>`:''}</td></tr>`; }).join('')||'<tr><td colspan="7" class="empty" style="padding:18px">Nenhum lote ainda. Lance os boletos nos títulos e monte o lote com os que vão ser pagos.</td></tr>'}</tbody></table></div>
+    <div class="sechead" style="margin-top:22px"><h3>Contas bancárias pagadoras</h3>${g?`<button class="btn ghost sm" onclick="fnContaModal(null)">+ Conta</button>`:''}</div>
+    <div class="tbl-wrap"><table><thead><tr><th>Conta</th><th>Empresa</th><th>Banco · agência · conta</th><th>Convênio</th><th class="num">Último NSA</th><th></th></tr></thead><tbody>
+    ${_fnContas.map(x=>`<tr${g?` style="cursor:pointer" onclick="fnContaModal(${x.id})"`:''}><td><b>${esc(x.apelido)}</b>${x.ativo?'':' <span class="pill cancelada" style="font-size:10px">inativa</span>'}</td><td style="font-size:12.5px">${esc(x.empresa_nome)}<div class="muted mono" style="font-size:11px">${esc(fnCnpj(x.empresa_cnpj))}</div></td>
+      <td class="mono" style="font-size:12.5px">${esc(x.banco)} · ${esc(x.agencia)}${x.agencia_dv?'-'+esc(x.agencia_dv):''} · ${esc(x.conta)}${x.conta_dv?'-'+esc(x.conta_dv):''}</td><td class="mono" style="font-size:12.5px">${esc(x.convenio||'—')}</td><td class="num">${x.ultimo_nsa}</td><td></td></tr>`).join('')||`<tr><td colspan="6" class="empty" style="padding:18px">Cadastre a conta do Bradesco (Multipag) que paga os boletos: agência, conta e o código do convênio que o banco passou.</td></tr>`}</tbody></table></div>
+    <div class="muted" style="font-size:12px;margin-top:10px;line-height:1.5">Remessa no layout CNAB 240 de pagamentos (FEBRABAN, base do Multipag Bradesco): boletos pelo segmento J + J-52 (forma 30 do próprio Bradesco, 31 de outros bancos) e contas de consumo/tributos com código de barras pelo segmento O (forma 11).
+      As versões de layout ficam no cadastro da conta. Antes do primeiro envio, valide o arquivo no validador do Bradesco ou com o gerente do convênio.</div>`; }
+
+function fnContaModal(id){ const x=id?(_fnContas||[]).find(c=>c.id===id):{banco:'237',ativo:true,layout_arquivo:'089',layout_lote_titulos:'040',layout_lote_tributos:'012',ultimo_nsa:0}; if(!x)return;
+  const emp=state.empresas||[]; const f=(id_,lbl,v,extra)=>`<div class="field"><label>${lbl}</label><input id="${id_}" value="${esc(v==null?'':v)}"${extra||''}></div>`;
+  modal(`<h3>${id?'Conta bancária':'Nova conta bancária pagadora'}</h3>
+    <div class="row c2">${f('fnCtApelido','Nome da conta',x.apelido,' placeholder="ex.: Bradesco AMETA"')}
+      <div class="field"><label>Empresa (pagadora)</label><select id="fnCtEmp" onchange="const e=(state.empresas||[]).find(y=>onlyDigits(y.cnpj)===this.value);if(e){$('#fnCtEmpNome').value=e.razaoSocial||'';const ed=String(e.endereco||'');if(ed&&!$('#fnCtEnd').value)$('#fnCtEnd').value=ed.slice(0,30);}">
+        <option value="">—</option>${emp.map(e=>`<option value="${onlyDigits(e.cnpj)}"${onlyDigits(e.cnpj)===x.empresa_cnpj?' selected':''}>${esc(e.razaoSocial||e.cnpj)} · ${esc(fnCnpj(e.cnpj))}</option>`).join('')}${x.empresa_cnpj&&!emp.some(e=>onlyDigits(e.cnpj)===x.empresa_cnpj)?`<option value="${x.empresa_cnpj}" selected>${esc(x.empresa_nome)}</option>`:''}</select></div>
+      ${f('fnCtEmpNome','Razão social (como no banco)',x.empresa_nome)}${f('fnCtBanco','Banco',x.banco,' class="mono" maxlength="3"')}
+      ${f('fnCtAg','Agência',x.agencia,' class="mono"')}${f('fnCtAgDv','DV da agência',x.agencia_dv,' class="mono" maxlength="1"')}
+      ${f('fnCtConta','Conta',x.conta,' class="mono"')}${f('fnCtContaDv','DV da conta',x.conta_dv,' class="mono" maxlength="1"')}
+      ${f('fnCtConv','Código do convênio (Multipag)',x.convenio,' class="mono" maxlength="20"')}${f('fnCtNsa','Último NSA enviado',x.ultimo_nsa,' type="number" min="0"')}
+      ${f('fnCtEnd','Endereço',x.endereco)}${f('fnCtNum','Número',x.numero)}${f('fnCtCompl','Complemento',x.complemento)}${f('fnCtCid','Cidade',x.cidade)}${f('fnCtCep','CEP',x.cep,' class="mono"')}${f('fnCtUf','UF',x.uf,' maxlength="2"')}</div>
+    <details style="margin:6px 0"><summary style="cursor:pointer;font-size:12.5px">Versões do layout (só mude se o banco pedir)</summary><div class="row c3" style="margin-top:6px">
+      ${f('fnCtLayA','Arquivo (posições 164-166)',x.layout_arquivo,' class="mono" maxlength="3"')}${f('fnCtLayJ','Lote de boletos (J)',x.layout_lote_titulos,' class="mono" maxlength="3"')}${f('fnCtLayO','Lote de contas/tributos (O)',x.layout_lote_tributos,' class="mono" maxlength="3"')}</div></details>
+    ${id?`<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="fnCtAtivo"${x.ativo?' checked':''}> Conta ativa</label>`:''}
+    <div class="muted" style="font-size:11.5px;margin-top:6px">O NSA (número sequencial do arquivo) sobe a cada remessa. Se a empresa já mandava arquivos por outro sistema, informe o último número usado.</div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="fnContaSalvar(${id||'null'})">Salvar</button></div>`); }
+async function fnContaSalvar(id){ const v=k=>($('#'+k)||{}).value||'';
+  const p={apelido:v('fnCtApelido'),empresa_cnpj:v('fnCtEmp'),empresa_nome:v('fnCtEmpNome'),banco:v('fnCtBanco'),agencia:v('fnCtAg'),agencia_dv:v('fnCtAgDv'),conta:v('fnCtConta'),conta_dv:v('fnCtContaDv'),
+    convenio:v('fnCtConv'),ultimo_nsa:v('fnCtNsa'),endereco:v('fnCtEnd'),numero:v('fnCtNum'),complemento:v('fnCtCompl'),cidade:v('fnCtCid'),cep:v('fnCtCep'),uf:v('fnCtUf'),
+    layout_arquivo:v('fnCtLayA'),layout_lote_titulos:v('fnCtLayJ'),layout_lote_tributos:v('fnCtLayO')};
+  if($('#fnCtAtivo'))p.ativo=$('#fnCtAtivo').checked;
+  const {error}=await sb.rpc('fin_conta_salvar',{p_id:id,p}); if(error){ fnBolErro(error); return; } closeModal(); toast('Conta salva.','ok'); fnDrawBoletos(); }
+
+/* Novo lote: títulos em aberto com boleto, fora de lote (pré-seleciona os ids passados) */
+async function fnLoteNovoModal(ids){ await fnBolLib(); if(!_fnContas){ const c=await sb.from('fin_contas_bancarias').select('*').order('apelido'); if(c.error){ fnBolErro(c.error); return; } _fnContas=c.data||[]; }
+  const contas=_fnContas.filter(c=>c.ativo); if(!contas.length){ toast('Cadastre a conta bancária pagadora em Financeiro › Boletos e lotes.','warn'); if(_fnAba!=='boletos')fnSetAba('boletos'); else fnContaModal(null); return; }
+  const disp=_fnTit.filter(t=>t.status==='aberto'&&t.boleto_codigo&&!t.lote_id).sort((a,b)=>String(a.vencimento).localeCompare(String(b.vencimento)));
+  const pre=new Set(ids&&ids.length?ids:disp.filter(t=>t.vencimento<=fnIso(new Date(Date.now()+3*864e5))).map(t=>t.id));
+  const prox=(()=>{ const d=new Date(); if(d.getHours()>=16)d.setDate(d.getDate()+1); while([0,6].includes(d.getDay()))d.setDate(d.getDate()+1); return fnIso(d); })();
+  modal(`<h3>+ Lote de pagamento</h3>
+    <div class="row c3"><div class="field"><label>Conta pagadora</label><select id="fnLtConta">${contas.map(c=>`<option value="${c.id}">${esc(c.apelido)} · ${esc(c.banco)} ${esc(c.agencia)}/${esc(c.conta)}</option>`).join('')}</select></div>
+      <div class="field"><label>Data do pagamento</label><input id="fnLtData" type="date" value="${prox}" min="${fnHoje()}" onchange="fnLoteNovoTotal()"></div>
+      <div class="field"><label>Descrição (opcional)</label><input id="fnLtDesc" placeholder="ex.: pagamentos de sexta"></div></div>
+    ${disp.length?`<div class="tbl-wrap" style="max-height:48vh;overflow:auto"><table><thead><tr><th style="width:28px"><input type="checkbox" onchange="document.querySelectorAll('.fnLtChk').forEach(c=>c.checked=this.checked);fnLoteNovoTotal()"></th><th>Vencimento</th><th>Favorecido</th><th>Documento</th><th>Boleto</th><th class="num">Valor</th></tr></thead><tbody>
+      ${disp.map(t=>`<tr><td><input type="checkbox" class="fnLtChk" value="${t.id}"${pre.has(t.id)?' checked':''} onchange="fnLoteNovoTotal()"></td><td>${scData(t.vencimento)}${t.vencimento<fnHoje()?'<div style="font-size:11px;color:var(--red)">vencido</div>':''}</td>
+        <td>${esc(t.fornecedor_nome||'—')}${t.fornecedor_cnpj?'':'<div style="font-size:11px;color:var(--amber-dim,#a8731a)">sem CNPJ do favorecido</div>'}</td><td class="mono" style="font-size:12px">${esc(t.documento||'—')}</td>
+        <td style="font-size:12px">${t.boleto_tipo==='arrecadacao'?'conta/tributo':esc((FIN_BOLETO.BANCOS[t.boleto_banco])||t.boleto_banco||'')}${t.remessa_status==='rejeitado'?'<div style="font-size:11px;color:var(--red)">rejeitado antes</div>':''}</td><td class="num">${money(t.valor)}</td></tr>`).join('')}</tbody></table></div>`
+      :'<div class="empty" style="padding:16px">Nenhum título em aberto com boleto fora de lote. Lance os boletos primeiro (🧾 Lançar boleto).</div>'}
+    <div id="fnLtTot" style="margin-top:8px;font-size:13px"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn ghost" onclick="closeModal()">Cancelar</button>${disp.length?'<button class="btn primary" id="fnLtBtn" onclick="fnLoteCriar()">Criar lote</button>':''}</div>`);
+  const m=$('#modalRoot .modal'); if(m)m.style.maxWidth='900px'; fnLoteNovoTotal(); }
+function fnLoteNovoTotal(){ const el=$('#fnLtTot'); if(!el)return; const ids=[...document.querySelectorAll('.fnLtChk:checked')].map(c=>Number(c.value)), ts=_fnTit.filter(t=>ids.includes(t.id));
+  const dt=($('#fnLtData')||{}).value||'', venc=ts.filter(t=>(t.boleto_vencimento||t.vencimento)<dt);
+  el.innerHTML=`<b>${ts.length} título(s) · ${money(ts.reduce((s,t)=>s+Number(t.valor),0))}</b>${venc.length?` <span style="color:var(--red)">· ${venc.length} com vencimento antes da data do pagamento: o banco pode recusar ou o valor precisa incluir juros/multa (ajuste o valor do título).</span>`:''}`; }
+async function fnLoteCriar(){ const ids=[...document.querySelectorAll('.fnLtChk:checked')].map(c=>Number(c.value)); if(!ids.length){ toast('Marque os títulos do lote.','err'); return; }
+  const b=$('#fnLtBtn'); if(b)b.disabled=true;
+  const {data,error}=await sb.rpc('fin_lote_criar',{p_conta_id:Number($('#fnLtConta').value),p_data:$('#fnLtData').value,p_titulos:ids,p_descricao:$('#fnLtDesc').value||null});
+  if(error){ if(b)b.disabled=false; fnBolErro(error); return; }
+  closeModal(); toast(`Lote nº ${data} criado. Confira e gere o arquivo de remessa.`,'ok'); _fnSel.clear(); await fnCarregarTitulos().catch(()=>{});
+  fnIrLote(data); }
+/* abre a aba Boletos e lotes e, carregada, o lote */
+async function fnIrLote(id){ closeModal(); _fnAba='boletos'; document.querySelectorAll('#view .tabs button[id^="fnTab_"]').forEach(b=>b.classList.toggle('on',b.id==='fnTab_boletos'));
+  $('#topActions').innerHTML=''; await fnDrawBoletos(); if(_fnAba==='boletos')fnLoteAbrir(id); }
+async function fnLoteAbrir(id){ await fnBolLib(); const x=(_fnLotes||[]).find(l=>l.id===id); if(!x)return; const g=fnGestor(), ct=(_fnContas||[]).find(c=>c.id===x.conta_id)||{};
+  const LI={incluido:['No lote','pendente'],agendado:['Agendado','em_separacao'],pago:['Pago','aprovada'],rejeitado:['Rejeitado','rejeitada'],removido:['Fora do lote','cancelada']};
+  const its=x.itens.map(i=>Object.assign({},i,{t:_fnTit.find(t=>t.id===i.titulo_id)||{}}));
+  modal(`<h3>Lote de pagamento nº ${x.id}${x.nsa?` · NSA ${x.nsa}`:''}</h3>
+    <p class="mp">${esc(ct.apelido||'')} · pagamento em <b>${scData(x.data_pagamento)}</b> · ${its.filter(i=>i.status!=='removido').length} título(s) · <b>${money(its.filter(i=>i.status!=='removido').reduce((s,i)=>s+Number(i.valor),0))}</b>${x.gerado_em?` · remessa gerada por ${esc(x.gerado_por||'')} em ${scQuando(x.gerado_em)}`:''}${x.retorno_em?` · retorno lido em ${scQuando(x.retorno_em)}`:''}</p>
+    <div class="tbl-wrap" style="max-height:50vh;overflow:auto"><table><thead><tr><th>Favorecido</th><th>Documento</th><th>Vencimento</th><th class="num">Valor</th><th>Situação</th>${g&&x.status==='aberto'?'<th></th>':''}</tr></thead><tbody>
+    ${its.map(i=>`<tr><td>${esc(i.t.fornecedor_nome||'—')}</td><td class="mono" style="font-size:12px">${esc(i.t.documento||'—')}</td><td>${scData(i.t.boleto_vencimento||i.t.vencimento)}</td><td class="num">${money(i.valor)}</td>
+      <td>${scPill(LI,i.status)}${i.ocorrencias?`<div style="font-size:11px;${i.status==='rejeitado'?'color:var(--red)':''}" class="${i.status==='rejeitado'?'':'muted'}">${esc(FIN_BOLETO.ocorrenciaTexto(i.ocorrencias))}</div>`:''}</td>
+      ${g&&x.status==='aberto'?`<td><button class="btn ghost sm" onclick="fnLoteTirar(${x.id},${i.titulo_id})">Tirar</button></td>`:''}</tr>`).join('')}</tbody></table></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <div>${g&&['aberto','gerado'].includes(x.status)?`<button class="btn ghost sm" onclick="fnLoteCancelar(${x.id})">Cancelar lote</button>`:''}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${g&&x.status==='aberto'?`<button class="btn primary sm" onclick="fnLoteGerar(${x.id})">⇩ Gerar arquivo de remessa</button>`:''}
+        ${x.arquivo_nome&&x.status!=='aberto'?`<button class="btn ghost sm" onclick="fnLoteBaixar(${x.id})">⤓ Baixar remessa (${esc(x.arquivo_nome)})</button>`:''}
+        ${g&&['gerado','retornado'].includes(x.status)?`<button class="btn primary sm" onclick="fnLoteRetorno(${x.id})">⇧ Ler retorno do banco</button>`:''}
+        <button class="btn ghost sm" onclick="closeModal()">Fechar</button></div></div>`);
+  const m=$('#modalRoot .modal'); if(m)m.style.maxWidth='900px'; }
+async function fnLoteTirar(lote,tid){ const {error}=await sb.rpc('fin_lote_remover',{p_lote_id:lote,p_titulos:[tid]}); if(error){ fnBolErro(error); return; }
+  await fnCarregarTitulos().catch(()=>{}); await fnDrawBoletos(); fnLoteAbrir(lote); }
+async function fnLoteCancelar(id){ if(!confirm('Cancelar o lote? Os títulos voltam a ficar livres para outro lote.\n\nSe a remessa já foi enviada ao banco, cancele os agendamentos no banco também.'))return;
+  const {error}=await sb.rpc('fin_lote_cancelar',{p_lote_id:id}); if(error){ fnBolErro(error); return; } closeModal(); toast('Lote cancelado.','ok'); await fnCarregarTitulos().catch(()=>{}); fnDrawBoletos(); }
+function fnBaixarTexto(nome,texto){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([texto],{type:'text/plain'})); a.download=nome; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500); }
+async function fnLoteGerar(id){ const F=await fnBolLib();
+  const {data,error}=await sb.rpc('fin_lote_preparar',{p_lote_id:id}); if(error){ fnBolErro(error); return; }
+  const c=data.conta, itens=data.itens||[];
+  const faltas=[!c.convenio&&'o código do convênio',!c.agencia&&'a agência',!c.conta&&'a conta'].filter(Boolean);
+  if(faltas.length){ toast('Complete a conta bancária: falta '+faltas.join(', ')+'.','err'); return; }
+  let r; try{ r=F.remessa({conta:c,nsa:data.lote.nsa,dataPagamento:data.lote.data_pagamento,itens}); }catch(e){ toast('Não foi possível montar a remessa: '+esc(e.message),'err'); return; }
+  const nome=r.nome;
+  const s=await sb.rpc('fin_lote_arquivo',{p_lote_id:id,p_nome:nome,p_arquivo:r.texto}); if(s.error){ fnBolErro(s.error); return; }
+  fnBaixarTexto(nome,r.texto);
+  toast(`Remessa ${esc(nome)} gerada (NSA ${data.lote.nsa}): ${r.lotes.map(l=>`${l.quantidade} ${l.nome.toLowerCase()} · ${money(l.total)}`).join('; ')}. Envie o arquivo pelo Multipag / Net Empresa Bradesco.`,'ok');
+  await fnCarregarTitulos().catch(()=>{}); await fnDrawBoletos(); fnLoteAbrir(id); }
+async function fnLoteBaixar(id){ const {data,error}=await sb.from('fin_lotes').select('arquivo,arquivo_nome').eq('id',id).single(); if(error){ fnBolErro(error); return; }
+  if(!data.arquivo){ toast('O lote ainda não tem remessa gerada.','warn'); return; } fnBaixarTexto(data.arquivo_nome||`lote_${id}.REM`,data.arquivo); }
+function fnLoteRetorno(id){ const x=(_fnLotes||[]).find(l=>l.id===id); const inp=document.createElement('input'); inp.type='file'; inp.accept='.ret,.RET,.txt,.TXT,*';
+  inp.onchange=async()=>{ const f=inp.files[0]; if(!f)return; const F=await fnBolLib(); let r;
+    try{ r=F.retorno(await f.text()); }catch(e){ toast(esc(e.message),'err'); return; }
+    const ct=(_fnContas||[]).find(c=>c.id===(x&&x.conta_id))||{};
+    if(r.nsa&&x&&x.nsa&&r.nsa!==x.nsa&&!confirm(`O retorno é do arquivo NSA ${r.nsa}, mas este lote foi enviado com NSA ${x.nsa}. Ler assim mesmo?`))return;
+    if(ct.empresa_cnpj&&onlyDigits(r.cnpj).slice(-14)!==ct.empresa_cnpj.padStart(14,'0')&&!confirm('O CNPJ do retorno é diferente do CNPJ da conta deste lote. Ler assim mesmo?'))return;
+    const meus=new Set((x?x.itens:[]).map(i=>i.titulo_id)), itens=r.itens.filter(i=>i.titulo_id&&meus.has(i.titulo_id));
+    if(!itens.length){ toast(`Nenhum pagamento deste lote no retorno (${r.itens.length} registro(s) de outros lotes ou sem referência).`+(r.lotes.some(l=>l.ocorrencias)?' Ocorrências do lote: '+esc(r.lotes.map(l=>F.ocorrenciaTexto(l.ocorrencias)).filter(Boolean).join('; ')):''),'warn'); return; }
+    const {data,error}=await sb.rpc('fin_lote_retorno',{p_lote_id:id,p_nome:f.name,p_itens:itens.map(i=>({titulo_id:i.titulo_id,ocorrencias:i.ocorrencias,pago_em:i.pago_em,valor_pago:i.valor_pago}))});
+    if(error){ fnBolErro(error); return; }
+    toast(`Retorno lido: ${data.pagos} pago(s) e baixado(s), ${data.agendados} agendado(s), ${data.rejeitados} rejeitado(s).`,data.rejeitados?'warn':'ok');
+    await fnCarregarTitulos().catch(()=>{}); await fnDrawBoletos(); fnLoteAbrir(id); };
+  inp.click(); }
 function fnBaixarModal(ids){ const ts=_fnTit.filter(t=>ids.includes(t.id)&&t.status==='aberto'); if(!ts.length)return; const um=ts.length===1, tot=ts.reduce((s,t)=>s+Number(t.valor),0);
   modal(`<h3>Baixar ${um?'título':ts.length+' títulos'} · ${money(tot)}</h3>
     ${um?`<p class="desc">${esc(ts[0].fornecedor_nome||'')} · ${esc(ts[0].documento||'')}${ts[0].parcela?' · parc. '+esc(ts[0].parcela):''} · venc. ${scData(ts[0].vencimento)}</p>`:`<p class="desc">Cada título é pago pelo seu valor. Para juros ou desconto, baixe um por vez.</p>`}
@@ -4077,7 +4310,7 @@ async function fsDrawCreditos(){ const box=$('#fsBody'); if(!box)return;
       <div class="field" style="margin:0"><label>Período</label><select onchange="_fsCredPer=this.value;fsDrawCreditos()" style="width:auto">${[['3','Últimos 3 meses'],['6','Últimos 6 meses'],['12','Últimos 12 meses'],['ano','Este ano']].map(([v,t])=>`<option value="${v}"${_fsCredPer===v?' selected':''}>${t}</option>`).join('')}</select></div>
       <div class="muted" style="font-size:12px;padding-bottom:8px">${scData(D.desde)} a ${scData(D.ate)}</div>
       <div class="muted" style="font-size:12px;padding-bottom:8px;margin-left:auto">${temCred?`Consultas hoje: créditos ${usadas('creditos')}/4 · débitos ${usadas('debitos')}/4`:''}</div></div>
-    ${temCred?'':`<div class="panel" style="border-left:4px solid var(--amber,#f5a623)"><b>Falta a credencial da API da CBS.</b> <span class="desc">Gere em “Gerar Credencial de Acesso” (portal de Serviços da Receita ou portal da Tributação sobre o Consumo), com o certificado ou a conta gov.br da matriz, e cadastre em <a href="javascript:void(0)" onclick="fsSetAba('certificados')">Certificados e busca</a>. Enquanto isso, a tela mostra o IBS e a CBS destacados nas notas.</span></div>`}
+    ${temCred?'':`<div class="panel" style="border-left:4px solid var(--amber,#f5a623)"><b>Falta a credencial da API da CBS.</b> <span class="desc">Gere em “Gerar Credencial de Acesso” (portal de Serviços da Receita ou portal da Tributação sobre o Consumo), com o certificado ou a conta gov.br da matriz, e cadastre em ${isAdmin()?`<a href="javascript:void(0)" onclick="fsSetAba('certificados')">Certificados e busca</a>`:'Certificados e busca (administrador)'}. Enquanto isso, a tela mostra o IBS e a CBS destacados nas notas.</span></div>`}
     <div class="cards" style="margin-bottom:12px">
       ${card(saldo>0?'ok':'neutral','CBS — saldo credor (Receita)',money(saldo),'apropriado e ainda não utilizado · todos os períodos')}
       ${card('neutral','CBS — a apropriar (Receita)',money(aAprop),'apurado, ainda não liberado para uso')}
@@ -4212,7 +4445,7 @@ function fsDrawLista(){ const box=$('#fsBody'); if(!box)return; const f=_fsFiltr
       <td>${n.tipo==='nfe'?scPill(FS_MANIF,n.manifestacao||'')+(alertaPrazo?`<div style="font-size:11px;color:var(--red)">prazo: ${180-d} dia(s)</div>`:''):'<span class="muted" style="font-size:12px">—</span>'}</td>
       <td>${n.situacao!=='autorizada'&&ent==='pendente'?'<span class="muted" style="font-size:12px">—</span>':scPill(fsEntMapa(n),ent)}${n.tipo==='cte'&&!fsCteTomador(n).ok?`<div style="font-size:11px;color:var(--red)">tomador de fora</div>`:''}${n.tipo==='cte'&&n.nota_origem_id?`<div class="muted" style="font-size:11px">NF-e ${esc((_fsNotas.find(o=>o.id===n.nota_origem_id)||{}).numero||'vinculada')}</div>`:''}</td>
       <td style="white-space:nowrap" onclick="event.stopPropagation()"><button class="btn ghost sm" title="Ver DANFE / documento" onclick="fsDanfe(${n.id})">📄</button> <button class="btn ghost sm" title="Baixar XML" onclick="fsBaixarArquivoXml(${n.id})">⤓ XML</button></td></tr>`; }).join('')
-      ||'<tr><td colspan="8" class="empty" style="padding:20px">Nenhuma nota aqui.'+(todas.length?'':' Cadastre o certificado em "Certificados e busca" e clique em "Buscar notas na SEFAZ".')+'</td></tr>'}</tbody></table></div>
+      ||'<tr><td colspan="8" class="empty" style="padding:20px">Nenhuma nota aqui.'+(todas.length?'':' '+(isAdmin()?'Cadastre o certificado em "Certificados e busca" e clique em "Buscar notas na SEFAZ".':'Peça ao administrador para cadastrar o certificado da empresa.'))+'</td></tr>'}</tbody></table></div>
     <div class="muted" style="font-size:12px;margin-top:6px">${l.length} nota(s) · ${money(totalSel)}${l.length>400?' · mostrando as 400 mais recentes — use os filtros':''}</div>`; }
 
 /* Recepção: importa XML(s) de NF-e no Fiscal com a entrada no estoque pendente (não mexe no estoque nem gera título;
