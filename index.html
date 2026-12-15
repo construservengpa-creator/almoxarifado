@@ -9799,7 +9799,7 @@ function drawRelDuplicidades(){ const box=$('#relView'); if(!box)return; relIdxO
    Foto do estoque agora (não depende do período): saldo físico × custo médio do cadastro.
    Obra escolhida: um produto por linha. Todas as obras: um produto por linha com o saldo somado e o detalhe por obra.
    Usa Grupo, Localização e Produto. Resumos por grupo (e por obra, em "todas") acima da lista. */
-let _relPosZero=false, _relPosOrd='valor';
+let _relPosZero=false, _relPosOrd='grupo';
 function drawRelPosicao(){ const box=$('#relView'); if(!box)return; relIdxOn();
   const fobra=$('#relObra')?$('#relObra').value:'__all', isAll=fobra==='__all';
   const gf=$('#relGrupo')?$('#relGrupo').value:'', lf=$('#relLocal')?$('#relLocal').value:'';
@@ -9830,12 +9830,16 @@ function drawRelPosicao(){ const box=$('#relView'); if(!box)return; relIdxOn();
   _rel={titulo,sub:sub+' · '+lin.length+' item(ns)',view:'posicao',align:'llllll'+(isAll?'l':'')+'rrrr',headers,
     rows:lin.map(l=>[l.code,l.p.aux||'—',l.p.desc||'',l.p.unit||'',l.grupo,l.local].concat(isAll?[porTxt(l)||'—']:[]).concat([numf(l.sal),money(l.custo),money(l.valor),pct(l.valor)])),
     foot:['Total','',lin.length+' item(ns)','','',''].concat(isAll?['']:[]).concat(['','',money(totV),totV?'100%':''])};
+  /* Ordenar por grupo: lista separada por grupo de insumo, com cabeçalho e subtotal de cada grupo (tela e impressão) */
+  const porGrupo=_relPosOrd==='grupo';
+  const gTxt=g=>{ const x=rg.get(g)||{itens:0,valor:0}; return x.itens+' item(ns) c/ saldo · '+money(x.valor)+' · '+pct(x.valor); };
+  if(porGrupo){ _rel.grp=lin.map(l=>l.grupo); _rel.grpTxt=Object.fromEntries([...rg.keys()].map(g=>[g,gTxt(g)])); }
   const opt=(cur,v,l)=>`<option value="${v}" ${cur===v?'selected':''}>${l}</option>`, ss='style="width:auto;font-size:12.5px;padding:6px 8px"';
   const MAXL=500, vis=lin.slice(0,window._relPosLim||MAXL);
   const tabRes=(cab,arr,nome)=>`<div class="tbl-wrap" style="flex:1;min-width:300px;max-height:320px;overflow:auto"><table><thead><tr><th>${cab}</th><th class="num">Itens c/ saldo</th><th class="num">Valor</th><th class="num">%</th></tr></thead><tbody>${
     arr.map(x=>`<tr><td>${esc(x[nome])}</td><td class="num">${x.itens}</td><td class="num">${money(x.valor)}</td><td class="num">${pct(x.valor)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty" style="padding:14px">—</td></tr>'}</tbody></table></div>`;
   box.innerHTML=`<div class="sechead" style="flex-wrap:wrap;gap:8px"><h3>${esc(titulo)}</h3><span style="font-size:12px;color:#8a8377">${esc(sub)}</span>
-      <select ${ss} onchange="_relPosOrd=this.value;drawRelatorio()">${opt(_relPosOrd,'valor','Ordenar: maior valor')}${opt(_relPosOrd,'grupo','Ordenar: grupo')}${opt(_relPosOrd,'desc','Ordenar: descrição')}${opt(_relPosOrd,'codigo','Ordenar: código')}</select>
+      <select ${ss} onchange="_relPosOrd=this.value;drawRelatorio()">${opt(_relPosOrd,'grupo','Ordenar: por grupo de insumo')}${opt(_relPosOrd,'valor','Ordenar: maior valor')}${opt(_relPosOrd,'desc','Ordenar: descrição')}${opt(_relPosOrd,'codigo','Ordenar: código')}</select>
       <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;text-transform:none;font-weight:600;margin:0"><input type="checkbox" style="width:auto" ${_relPosZero?'checked':''} onchange="_relPosZero=this.checked;drawRelatorio()"> Incluir itens zerados${isAll?'':' da obra'}</label>
       <button class="btn ghost sm" onclick="exportRelCsv()">⬇ Exportar CSV</button></div>
     <div class="cards" style="margin-bottom:16px">
@@ -9847,7 +9851,7 @@ function drawRelPosicao(){ const box=$('#relView'); if(!box)return; relIdxOn();
     <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:16px">${tabRes('Grupo',resG,'g')}${isAll?tabRes('Obra',resO,'nome'):''}</div>
     ${temBlq?'<p class="muted" style="font-size:12px;margin:0 0 8px">Saldo físico: inclui o que está reservado para devolução ao fornecedor (marcado com "reservado").</p>':''}
     <div class="tbl-wrap"><table><thead><tr><th>Código</th><th>Cód. aux.</th><th>Descrição</th><th>Unid.</th><th>Grupo / Localização</th>${isAll?'<th>Saldo por obra</th>':''}<th class="num">Saldo</th><th class="num">Custo médio</th><th class="num">Valor</th><th class="num">%</th></tr></thead><tbody>${
-      vis.length?vis.map(l=>`<tr><td class="mono" style="font-size:12.5px"><a href="javascript:void 0" onclick="editProductModal('${esc(l.code)}')">${esc(l.code)}</a></td><td class="mono" style="font-size:12.5px">${esc(l.p.aux||'—')}</td><td>${esc(l.p.desc||'')}</td><td>${esc(l.p.unit||'')}</td>
+      vis.length?vis.map((l,i)=>(porGrupo&&(i===0||vis[i-1].grupo!==l.grupo)?`<tr><td colspan="${isAll?10:9}" style="background:#eef3f9;font-size:12.5px"><b>${esc(l.grupo)}</b> <span class="muted" style="font-size:11.5px">· ${esc(gTxt(l.grupo))}</span></td></tr>`:'')+`<tr><td class="mono" style="font-size:12.5px"><a href="javascript:void 0" onclick="editProductModal('${esc(l.code)}')">${esc(l.code)}</a></td><td class="mono" style="font-size:12.5px">${esc(l.p.aux||'—')}</td><td>${esc(l.p.desc||'')}</td><td>${esc(l.p.unit||'')}</td>
         <td style="font-size:12.5px">${esc(l.grupo)}<div class="muted" style="font-size:11px">${esc(l.local)}</div></td>${isAll?`<td style="font-size:11.5px">${esc(porTxt(l)||'—')}</td>`:''}
         <td class="num ${l.sal<0?'neg':''}"><b>${numf(l.sal)}</b>${l.blq?`<div class="muted" style="font-size:10.5px">${numf(l.blq)} reservado</div>`:''}</td><td class="num">${l.custo?money(l.custo):'<span class="muted">sem custo</span>'}</td><td class="num"><b>${money(l.valor)}</b></td><td class="num muted" style="font-size:12px">${pct(l.valor)}</td></tr>`).join('')
       :`<tr><td colspan="${isAll?10:9}" class="empty" style="padding:24px">Nenhum item com saldo com estes filtros.</td></tr>`}</tbody>
@@ -10175,16 +10179,17 @@ function printRelatorio(){ if(!_rel||!_rel.rows.length){toast('Sem dados para im
   const open=_rel.detail?_rel.rows.map((_,i)=>{ const r=document.getElementById('relApDet'+i); return !!r&&r.style.display!=='none'; }):[];
   const nOpen=open.filter(Boolean).length;
   const head=_rel.headers.map((h,i)=>`<th style="${S(i)}">${esc(h)}</th>`).join('');
+  const G=_rel.grp, gT=_rel.grpTxt||{};
   const body=_rel.rows.map((r,i)=>{
-    let h=`<tr class="m">${r.map((c,j)=>`<td style="${S(j)}">${esc(c)}</td>`).join('')}</tr>`;
+    let h=(G&&(i===0||G[i-1]!==G[i])?`<tr class="g"><td colspan="${N}"><b>${esc(G[i])}</b> <span>· ${esc(gT[G[i]]||'')}</span></td></tr>`:'')+`<tr class="m">${r.map((c,j)=>`<td style="${S(j)}">${esc(c)}</td>`).join('')}</tr>`;
     if(open[i]&&_rel.detail[i]&&_rel.detail[i].length){ h+=`<tr class="d"><td colspan="${N}"><table class="sub"><thead><tr>${_rel.detailHeaders.map((x,j)=>`<th style="${dS(j)}">${esc(x)}</th>`).join('')}</tr></thead><tbody>${_rel.detail[i].map(d=>`<tr>${d.map((c,j)=>`<td style="${dS(j)}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></td></tr>`; }
     return h; }).join('');
   const foot=_rel.foot?`<tfoot><tr>${_rel.foot.map((c,i)=>`<td style="${S(i)}">${esc(c)}</td>`).join('')}</tr></tfoot>`:'';
   const resumo=_rel.resumo?`<div class="res">${_rel.resumo.map(x=>`<div class="rc"><b>Classe ${esc(x.cls)}</b>${esc(x.txt)}</div>`).join('')}</div>`:'';
-  const visao=(REL_VISAO[_rel.view]||'')+(_rel.abc?' · Curva ABC':'')+(nOpen?` · detalhado (${nOpen} de ${_rel.rows.length} com itens)`:'');
+  const visao=(REL_VISAO[_rel.view]||'')+(_rel.grp?' · por grupo de insumo':'')+(_rel.abc?' · Curva ABC':'')+(nOpen?` · detalhado (${nOpen} de ${_rel.rows.length} com itens)`:'');
   const chips=String(_rel.sub||'').split(' · ').filter(Boolean).map(x=>`<span class="chip">${esc(x)}</span>`).join('');
   const quem=(typeof profile!=='undefined'&&profile)?(profile.nome||profile.email||''):'';
-  const css=`@page{size:A4 ${N>=7?'landscape':'portrait'};margin:12mm}body{font-family:Arial,Helvetica,sans-serif;margin:0;color:#1c1c1c}.hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #9b1c31;padding-bottom:8px;margin-bottom:8px;gap:16px}.emp{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#9b1c31;font-weight:bold}h1{font-size:19px;margin:2px 0 0}.gen{font-size:10.5px;color:#555;text-align:right;line-height:1.5;white-space:nowrap}.vis{font-size:12px;font-weight:bold;margin:4px 0 6px}.chip{display:inline-block;border:1px solid #c9d3e0;background:#eef3f9;border-radius:10px;padding:2px 8px;font-size:10.5px;margin:0 4px 4px 0}table{width:100%;border-collapse:collapse;margin-top:6px}th,td{border:1px solid #999;padding:5px 7px;font-size:11px;vertical-align:top}thead{display:table-header-group}tfoot{display:table-row-group}th{background:#e4ebf4}tr{page-break-inside:avoid}tr.d>td{padding:6px 6px 8px 26px;background:#faf8f3}table.sub{margin-top:0}table.sub th{background:#f0ece2;font-size:10px}table.sub td{font-size:10.5px;background:#fff}tfoot td{font-weight:bold;background:#f0f0f0}.res{display:flex;gap:10px;margin:8px 0 4px}.rc{flex:1;border:1px solid #999;border-radius:6px;padding:6px 10px;font-size:11px}.rc b{display:block;font-size:12px;margin-bottom:2px}`;
+  const css=`@page{size:A4 ${N>=7?'landscape':'portrait'};margin:12mm}body{font-family:Arial,Helvetica,sans-serif;margin:0;color:#1c1c1c}.hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #9b1c31;padding-bottom:8px;margin-bottom:8px;gap:16px}.emp{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#9b1c31;font-weight:bold}h1{font-size:19px;margin:2px 0 0}.gen{font-size:10.5px;color:#555;text-align:right;line-height:1.5;white-space:nowrap}.vis{font-size:12px;font-weight:bold;margin:4px 0 6px}.chip{display:inline-block;border:1px solid #c9d3e0;background:#eef3f9;border-radius:10px;padding:2px 8px;font-size:10.5px;margin:0 4px 4px 0}table{width:100%;border-collapse:collapse;margin-top:6px}th,td{border:1px solid #999;padding:5px 7px;font-size:11px;vertical-align:top}thead{display:table-header-group}tfoot{display:table-row-group}th{background:#e4ebf4}tr{page-break-inside:avoid}tr.d>td{padding:6px 6px 8px 26px;background:#faf8f3}table.sub{margin-top:0}table.sub th{background:#f0ece2;font-size:10px}table.sub td{font-size:10.5px;background:#fff}tfoot td{font-weight:bold;background:#f0f0f0}.g>td{background:#e9eef5;font-size:11.5px;border-top:2px solid #555;page-break-after:avoid}.g span{color:#444;font-weight:normal}.res{display:flex;gap:10px;margin:8px 0 4px}.rc{flex:1;border:1px solid #999;border-radius:6px;padding:6px 10px;font-size:11px}.rc b{display:block;font-size:12px;margin-bottom:2px}`;
   w.document.write(`<html><head><meta charset="utf-8"><title>${esc(_rel.titulo)}</title><style>${css}</style></head><body><div class="hd"><div><div class="emp">${(t=>t?esc(t)+' · ':'')(relEmpresaTxt())}Almoxarifado</div><h1>${esc(_rel.titulo)}</h1></div><div class="gen">Gerado em ${esc(fmtDate(Date.now()))}${quem?'<br>por '+esc(quem):''}</div></div><div class="vis">Visão: ${esc(visao)}</div><div>${chips}</div>${resumo}<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody>${foot}</table><script>setTimeout(()=>window.print(),300);<\/script></body></html>`); w.document.close(); }
 
 /* ===== Ordenação de tabelas e MAIÚSCULAS ===== */
