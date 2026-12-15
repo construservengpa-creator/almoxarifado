@@ -9814,7 +9814,7 @@ function drawRelPosicao(){ const box=$('#relView'); if(!box)return; relIdxOn();
     const custo=Number(p.custo)||0;
     lin.push({p,code:c,grupo:produtoGrupo(c),local:produtoLocal(c),sal,blq,custo,valor:sal*custo,por}); });
   const ORD={valor:(a,b)=>b.valor-a.valor,desc:(a,b)=>String(a.p.desc||'').localeCompare(String(b.p.desc||''),'pt-BR'),
-    grupo:(a,b)=>(a.grupo==='(sem grupo)'?1:b.grupo==='(sem grupo)'?-1:a.grupo.localeCompare(b.grupo,'pt-BR'))||String(a.p.desc||'').localeCompare(String(b.p.desc||''),'pt-BR'),
+    grupo:(a,b)=>(a.grupo==='(sem grupo)'?1:b.grupo==='(sem grupo)'?-1:a.grupo.localeCompare(b.grupo,'pt-BR'))||b.valor-a.valor,
     codigo:(a,b)=>a.code.localeCompare(b.code,'pt-BR',{numeric:true})};
   lin.sort((a,b)=>(ORD[_relPosOrd]||ORD.valor)(a,b)||a.code.localeCompare(b.code,'pt-BR',{numeric:true}));
   const totV=lin.reduce((t,l)=>t+l.valor,0), comSaldo=lin.filter(l=>l.sal>0).length, semCusto=lin.filter(l=>l.sal>0&&!l.custo).length, neg=lin.filter(l=>l.sal<0).length, temBlq=lin.some(l=>l.blq);
