@@ -1533,6 +1533,8 @@ async function _drainSave(k){ const q=_saveQ[k]; q.busy=true;
   while(q.next!==null){ const v=q.next, base=q.base, label=q.labels.join(' · ')||null, ws=q.waiters, reenvio=!!q.reenvio; q.next=null; q.labels=[]; q.waiters=[]; q.reenvio=false;
     let error=null, gravado=null, mesclou=false;
     if(k===KEY)_docPendGuardar(k,{v,base,label}); /* guardado no aparelho até o banco confirmar */
+    /* cópia do que está sendo enviado: v divide objetos com a tela e pode mudar antes de a gravação terminar */
+    let enviado=null; try{ enviado=JSON.stringify(v); }catch(e){}
     for(let t=0;t<5;t++){
       try{ ({error,value:gravado,mesclou}=await _gravarDoc(k,v,base,label)); }catch(e){ error={message:(e&&e.message)||String(e)}; }
       if(!error||!_erroTransitorio(error)||q.next!==null)break; /* se já há estado mais novo na fila, ele substitui esta tentativa */
@@ -1540,6 +1542,10 @@ async function _drainSave(k){ const q=_saveQ[k]; q.busy=true;
     }
     if(error&&q.next!==null){ q.waiters.push(...ws); continue; } /* o estado mais novo da fila inclui esta alteração: quem esperava recebe o resultado dele */
     if(!error&&gravado){ docBase(k,gravado); _docPendGuardar(k,null); _docEspera[k]=0;
+      /* o que entrou na fila durante esta gravação foi feito em cima DESTE estado (v), não da versão do banco que o aparelho
+         conhecia quando enfileirou. Usar aquela versão antiga como base fazia a mescla "desfazer" campos que voltaram ao valor
+         antigo (ex.: bem enviado e recebido em seguida ficava com "em trânsito" de novo). */
+      if(q.next!==null&&enviado)q.base={json:enviado,rev:_revDe(gravado)};
       if(reenvio)toast('Alteração pendente gravada no banco.','ok');
       /* outra pessoa tinha gravado antes (ou é a regravação de uma pendência): aplica o resultado na tela */
       if((mesclou||reenvio)&&q.next===null&&_aoMesclar[k]){ try{ _aoMesclar[k](gravado); }catch(e){ console.warn('aplicar mescla',e); } } }
@@ -12472,7 +12478,18 @@ const PAT_STATUS={ativo:['Em uso','good'],manutencao:['Em manutenção','high'],
 const PAT_MOTIVOS_BAIXA=['Venda','Sucata / fim de vida útil','Perda','Furto / roubo','Doação','Outro'];
 const PAT_TABS=['patrimonio','patlocal','patmov','patdeprec'];
 function patNormalizar(){ if(!Array.isArray(state.patrimonio))state.patrimonio=[]; if(!Array.isArray(state.patGuias))state.patGuias=[];
-  if(!Array.isArray(state.patCategorias)||!state.patCategorias.length)state.patCategorias=PAT_CAT_PADRAO.map(c=>Object.assign({},c)); }
+  if(!Array.isArray(state.patCategorias)||!state.patCategorias.length)state.patCategorias=PAT_CAT_PADRAO.map(c=>Object.assign({},c));
+  patCorrigirTransito(); }
+/* Bem marcado "em trânsito" cuja guia já registra o recebimento (ou o cancelamento) dele: a marca ficou de uma gravação
+   concorrente (ex.: PAT-000001 na GR-0005, 25/11 — envio e recebimento com 4 s de diferença; a fila de gravação mesclou
+   com uma versão antiga e devolveu o "em trânsito"). A obra/histórico já estão certos; só limpa a marca e grava. */
+let _patCorrTimer=null;
+function patCorrigirTransito(){ const fix=[];
+  (state.patrimonio||[]).forEach(b=>{ if(!b||!b.transito)return; const g=(state.patGuias||[]).find(x=>x.id===b.transito.guiaId); if(!g)return;
+    const rec=(g.recebidos||[]).includes(b.id), canc=(g.cancelados||[]).includes(b.id); if(!rec&&!canc)return;
+    if(rec&&b.obraId!==g.para)b.obraId=g.para; b.transito=null; fix.push(b.plaqueta); });
+  if(fix.length&&podeOperarPat()){ clearTimeout(_patCorrTimer); _patCorrTimer=setTimeout(()=>save('Patrimônio: corrigida marca "em trânsito" de bem já recebido ('+fix.join(', ')+')'),500); }
+  return fix; }
 /* quem cadastra, envia e recebe: almoxarifado, encarregados e admin. Baixa e reativação: admin e encarregado do almoxarifado. */
 function podeOperarPat(){ return isAlmoxarife()||isEncarregado(); }
 function podeBaixarPat(){ return isAdminOuEncAlmox(); }
