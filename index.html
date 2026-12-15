@@ -10178,7 +10178,7 @@ function relEmpresaTxt(){ const fobra=$('#relObra')?$('#relObra').value:'__all';
 function printRelatorio(){ if(!_rel||!_rel.rows.length){toast('Sem dados para imprimir.','err');return;}
   const w=window.open('','_blank'); if(!w){toast('Permita pop-ups para gerar o relatório.','err');return;}
   const al=(_rel.align||'').split(''), N=_rel.headers.length;
-  const S=i=>al[i]==='r'?'text-align:right':al[i]==='c'?'text-align:center':'text-align:left';
+  const S=i=>(al[i]==='r'?'text-align:right':al[i]==='c'?'text-align:center':'text-align:left')+((_rel.nowrap||[]).includes(i)?';white-space:nowrap':'');
   const dal=(_rel.detailAlign||'').split(''); const dS=i=>dal[i]==='r'?'text-align:right':'text-align:left';
   /* a impressão espelha a tela: linhas expandidas na visão "Por aplicação" saem detalhadas */
   const open=_rel.detail?_rel.rows.map((_,i)=>{ const r=document.getElementById('relApDet'+i); return !!r&&r.style.display!=='none'; }):[];
@@ -10187,17 +10187,17 @@ function printRelatorio(){ if(!_rel||!_rel.rows.length){toast('Sem dados para im
   const G=_rel.grp, gT=_rel.grpTxt||{};
   const body=_rel.rows.map((r,i)=>{
     let h=(G&&(i===0||G[i-1]!==G[i])?`<tr class="g"><td colspan="${N}"><b>${esc(G[i])}</b> <span>· ${esc(gT[G[i]]||'')}</span></td></tr>`:'')+`<tr class="m">${r.map((c,j)=>`<td style="${S(j)}">${esc(c)}</td>`).join('')}</tr>`;
-    if(G&&_rel.grpSub&&(i===G.length-1||G[i+1]!==G[i])){ const x=_rel.grpSub[G[i]]||['','','']; h+=`<tr class="st"><td colspan="${N-2}" style="text-align:right">${esc(x[0])}</td><td style="text-align:right">${esc(x[1])}</td><td style="text-align:right">${esc(x[2])}</td></tr>`; }
+    if(G&&_rel.grpSub&&(i===G.length-1||G[i+1]!==G[i])){ const x=_rel.grpSub[G[i]]||['','','']; h+=`<tr class="st"><td colspan="${N-x.length+1}" style="text-align:right">${esc(x[0])}</td>${x.slice(1).map(v=>`<td style="text-align:right">${esc(v)}</td>`).join('')}</tr>`; }
     if(open[i]&&_rel.detail[i]&&_rel.detail[i].length){ h+=`<tr class="d"><td colspan="${N}"><table class="sub"><thead><tr>${_rel.detailHeaders.map((x,j)=>`<th style="${dS(j)}">${esc(x)}</th>`).join('')}</tr></thead><tbody>${_rel.detail[i].map(d=>`<tr>${d.map((c,j)=>`<td style="${dS(j)}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></td></tr>`; }
     return h; }).join('');
   const foot=_rel.foot?`<tfoot><tr>${_rel.foot.map((c,i)=>`<td style="${S(i)}">${esc(c)}</td>`).join('')}</tr></tfoot>`:'';
   const resumo=_rel.resumo?`<div class="res">${_rel.resumo.map(x=>`<div class="rc"><b>Classe ${esc(x.cls)}</b>${esc(x.txt)}</div>`).join('')}</div>`:'';
-  const visao=(REL_VISAO[_rel.view]||'')+(_rel.grp?' · por grupo de insumo':'')+(_rel.abc?' · Curva ABC':'')+(nOpen?` · detalhado (${nOpen} de ${_rel.rows.length} com itens)`:'');
+  const visao=(_rel.visao||REL_VISAO[_rel.view]||'')+(_rel.grp&&!_rel.visao?' · por grupo de insumo':'')+(_rel.abc?' · Curva ABC':'')+(nOpen?` · detalhado (${nOpen} de ${_rel.rows.length} com itens)`:'');
   const chips=String(_rel.sub||'').split(' · ').filter(Boolean).map(x=>`<span class="chip">${esc(x)}</span>`).join('');
   const quem=(typeof profile!=='undefined'&&profile)?(profile.nome||profile.email||''):'';
   const rodape=String(_rel.titulo||'').replace(/[\\"]/g,' ')+' · gerado em '+fmtDate(Date.now());
   const css=`@page{size:A4 ${N>=7?'landscape':'portrait'};margin:12mm 12mm 14mm;@bottom-left{content:"${rodape}";font:9px Arial,Helvetica,sans-serif;color:#666}@bottom-right{content:"Página " counter(page) " de " counter(pages);font:9px Arial,Helvetica,sans-serif;color:#666}}body{font-family:Arial,Helvetica,sans-serif;margin:0;color:#1c1c1c}.hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #9b1c31;padding-bottom:8px;margin-bottom:8px;gap:16px}.emp{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#9b1c31;font-weight:bold}h1{font-size:19px;margin:2px 0 0}.gen{font-size:10.5px;color:#555;text-align:right;line-height:1.5;white-space:nowrap}.vis{font-size:12px;font-weight:bold;margin:4px 0 6px}.chip{display:inline-block;border:1px solid #c9d3e0;background:#eef3f9;border-radius:10px;padding:2px 8px;font-size:10.5px;margin:0 4px 4px 0}table{width:100%;border-collapse:collapse;margin-top:6px}th,td{border:1px solid #999;padding:5px 7px;font-size:11px;vertical-align:top}thead{display:table-header-group}tfoot{display:table-row-group}th{background:#e4ebf4}tr{page-break-inside:avoid}tr.d>td{padding:6px 6px 8px 26px;background:#faf8f3}table.sub{margin-top:0}table.sub th{background:#f0ece2;font-size:10px}table.sub td{font-size:10.5px;background:#fff}tfoot td{font-weight:bold;background:#f0f0f0}.g>td{background:#e9eef5;font-size:11.5px;border-top:2px solid #555;page-break-after:avoid}.g span{color:#444;font-weight:normal}.st>td{font-weight:bold;background:#f4f6f9}.res{display:flex;gap:10px;margin:8px 0 4px}.rc{flex:1;border:1px solid #999;border-radius:6px;padding:6px 10px;font-size:11px}.rc b{display:block;font-size:12px;margin-bottom:2px}`;
-  w.document.write(`<html><head><meta charset="utf-8"><title>${esc(_rel.titulo)}</title><style>${css}</style></head><body><div class="hd"><div><div class="emp">${(t=>t?esc(t)+' · ':'')(relEmpresaTxt())}Almoxarifado</div><h1>${esc(_rel.titulo)}</h1></div><div class="gen">Gerado em ${esc(fmtDate(Date.now()))}${quem?'<br>por '+esc(quem):''}</div></div><div class="vis">Visão: ${esc(visao)}</div><div>${chips}</div>${resumo}<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody>${foot}</table><script>setTimeout(()=>window.print(),300);<\/script></body></html>`); w.document.close(); }
+  w.document.write(`<html><head><meta charset="utf-8"><title>${esc(_rel.titulo)}</title><style>${css}</style></head><body><div class="hd"><div><div class="emp">${(t=>t?esc(t)+' · ':'')(_rel.empresa!=null?_rel.empresa:relEmpresaTxt())}Almoxarifado</div><h1>${esc(_rel.titulo)}</h1></div><div class="gen">Gerado em ${esc(fmtDate(Date.now()))}${quem?'<br>por '+esc(quem):''}</div></div><div class="vis">Visão: ${esc(visao)}</div><div>${chips}</div>${resumo}<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody>${foot}</table><script>setTimeout(()=>window.print(),300);<\/script></body></html>`); w.document.close(); }
 
 /* ===== Ordenação de tabelas e MAIÚSCULAS ===== */
 function cellKey(txt){ txt=(txt||'').replace(/\s+/g,' ').trim().replace(/\u2212/g,'-');
@@ -12541,7 +12541,7 @@ function patEmpresaNome(b){ const e=b&&b.empresaId&&(state.empresas||[]).find(x=
 /* filtro por empresa da tela: '' = todas, '__sem' = bens sem empresa, senão o id da empresa */
 function patEmpOk(b,emp){ if(!emp)return true; const e=b&&b.empresaId&&(state.empresas||[]).find(x=>x.id===b.empresaId); return emp==='__sem'?!e:!!e&&e.id===emp; }
 function renderPatrimonio(){ patNormalizar();
-  $('#topActions').innerHTML=(podeOperarPat()?`<button class="btn primary sm" onclick="patBemModal()">+ Novo bem</button> `:'')+`<button class="btn ghost sm" onclick="patCategoriasModal()">Categorias</button> <button class="btn ghost sm" onclick="patExportarBens()">⤓ Excel</button> <button class="btn ghost sm" onclick="patPlaquetasModal()">🏷 Plaquetas</button> <button class="btn ghost sm" onclick="patTermosModal('')">📝 Termos de entrega</button>`;
+  $('#topActions').innerHTML=(podeOperarPat()?`<button class="btn primary sm" onclick="patBemModal()">+ Novo bem</button> `:'')+`<button class="btn ghost sm" onclick="patCategoriasModal()">Categorias</button> <button class="btn ghost sm" onclick="patRelatorioModal()">🖨 Relatório</button> <button class="btn ghost sm" onclick="patExportarBens()">⤓ Excel</button> <button class="btn ghost sm" onclick="patPlaquetasModal()">🏷 Plaquetas</button> <button class="btn ghost sm" onclick="patTermosModal('')">📝 Termos de entrega</button>`;
   const f=_patFiltro, hoje=patHoje();
   const ativos=state.patrimonio.filter(b=>b.status!=='baixado'&&patEmpOk(b,f.emp));
   let vAq=0,vAc=0,vCo=0; ativos.forEach(b=>{ const d=patDeprec(b,hoje); vAq+=d.valor; vAc+=d.acum; vCo+=d.contabil; });
@@ -12585,6 +12585,42 @@ function drawPatLista(){ const box=$('#patLista'); if(!box)return; const lista=p
   const sobra=lista.length>500?`<div class="muted" style="font-size:12px;margin-top:8px">Mostrando 500 de ${lista.length} bens — refine a busca. O Excel traz todos.</div>`:'';
   box.innerHTML=`<div class="tbl-wrap"><table><thead><tr><th>Plaqueta</th><th>Descrição</th><th>Categoria</th><th>Localização</th><th>Situação</th><th class="num">Aquisição</th><th class="num">Deprec. acum.</th><th class="num">Valor contábil</th></tr></thead><tbody>${rows}</tbody>
     <tfoot><tr><td colspan="5" style="font-weight:700">${lista.length} ${lista.length===1?'bem':'bens'}</td><td class="num"><b>${money(tAq)}</b></td><td class="num"><b>${money(tAc)}</b></td><td class="num"><b>${money(tCo)}</b></td></tr></tfoot></table></div>${sobra}`; }
+
+/* ---------- Relatório impresso dos bens (usa os filtros da tela) ----------
+   Separado por categoria ou por localização, com subtotal de cada grupo e total geral; mesma impressão dos
+   outros relatórios (cabeçalho da empresa, numeração de páginas). */
+let _patRelAgr='categoria';
+function patRelatorioModal(){ const n=patListaFiltrada().length; if(!n){ toast('Nenhum bem com esses filtros.','err'); return; }
+  const op=(v,t,d)=>`<label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;font-weight:600;margin:0 0 8px;cursor:pointer"><input type="radio" name="patRelAgr" value="${v}" style="width:auto;margin-top:3px" ${_patRelAgr===v?'checked':''}><span>${t}<div class="muted" style="font-weight:400;font-size:12px">${d}</div></span></label>`;
+  modal(`<h3>Relatório de bens patrimoniais</h3><p class="mp" style="font-size:12.5px">${n} ${n===1?'bem':'bens'} com os filtros atuais da tela.</p>
+    ${op('categoria','Separar por categoria','subtotal de cada categoria')}${op('local','Separar por localização','subtotal de cada obra / local')}${op('','Lista corrida','em ordem de plaqueta, só o total geral')}
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="_patRelAgr=(document.querySelector('input[name=patRelAgr]:checked')||{}).value||'';closeModal();patRelatorio(_patRelAgr)">🖨 Imprimir</button></div>`); }
+function patRelatorio(agr){ const f=_patFiltro, hoje=patHoje();
+  const chave=b=>agr==='categoria'?patCatNome(b.categoria):agr==='local'?patLocalTxt(b):'';
+  const lin=patListaFiltrada().map(b=>({b,d:patDeprec(b,hoje),g:chave(b)}));
+  if(!lin.length){ toast('Nenhum bem com esses filtros.','err'); return; }
+  if(agr)lin.sort((x,y)=>x.g.localeCompare(y.g,'pt-BR')||String(x.b.plaqueta).localeCompare(String(y.b.plaqueta),'pt-BR',{numeric:true}));
+  const sitTxt=b=>b.transito?'Em trânsito':(PAT_STATUS[b.status]||PAT_STATUS.ativo)[0];
+  const tot={n:0,v:0,a:0,c:0}, tg=new Map();
+  lin.forEach(l=>{ tot.n++; tot.v+=l.d.valor; tot.a+=l.d.acum; tot.c+=l.d.contabil; const t=tg.get(l.g)||{n:0,v:0,a:0,c:0}; t.n++; t.v+=l.d.valor; t.a+=l.d.acum; t.c+=l.d.contabil; tg.set(l.g,t); });
+  const qt=n=>n+(n===1?' bem':' bens');
+  const headers=['Plaqueta','Descrição','Marca / modelo / série'].concat(agr==='categoria'?[]:['Categoria']).concat(agr==='local'?[]:['Localização']).concat(['Situação','Data aquisição','Aquisição','Deprec. acum.','Valor contábil']);
+  const rows=lin.map(({b,d})=>{ const mm=[b.marca,b.modelo].filter(Boolean).join(' ')+(b.serie?' · Série '+b.serie:'');
+    const loc=patLocalTxt(b)+(patSetorAtual(b)?' · '+patSetorAtual(b):'');
+    return [b.plaqueta,b.desc||'',mm.replace(/^ · /,'')||'—'].concat(agr==='categoria'?[]:[patCatNome(b.categoria)]).concat(agr==='local'?[]:[loc])
+      .concat([sitTxt(b),b.dataAquisicao?fmtDia(b.dataAquisicao):'—',money(d.valor),money(d.acum)+' ('+pctf(d.pct*100)+')',money(d.contabil)]); });
+  const N=headers.length;
+  const foot=['Total',qt(tot.n)].concat(Array(N-5).fill('')).concat([money(tot.v),money(tot.a),money(tot.c)]);
+  const stTxt=[['ativos','ativos'],['ativo','em uso'],['manutencao','em manutenção'],['baixado','baixados'],['todos','todas as situações']].find(x=>x[0]===f.status);
+  const empNome=f.emp==='__sem'?'':f.emp?((state.empresas||[]).find(e=>e.id===f.emp)||{}).razaoSocial||'':'';
+  const sub=[f.emp==='__sem'?'bens sem empresa':empNome||'todas as empresas',f.obra==='__transito'?'em trânsito':f.obra?obraName(f.obra):'todos os locais',f.cat?'categoria: '+patCatNome(f.cat):'todas as categorias',stTxt?stTxt[1]:'',f.q?'busca: '+f.q:'','posição em '+fmtDate(Date.now()),qt(tot.n)].filter(Boolean).join(' · ');
+  const salvo=_rel;
+  _rel={titulo:'Bens patrimoniais',sub,view:'patrimonio',visao:'Bens patrimoniais (aquisição × depreciação × valor contábil)'+(agr==='categoria'?' · por categoria':agr==='local'?' · por localização':''),
+    empresa:empNome,nowrap:[0],align:'lll'+'l'.repeat(N-8)+'llrrr',headers,rows,foot};
+  if(agr){ _rel.grp=lin.map(l=>l.g);
+    _rel.grpTxt=Object.fromEntries([...tg.entries()].map(([g,t])=>[g,qt(t.n)+' · aquisição '+money(t.v)+' · valor contábil '+money(t.c)]));
+    _rel.grpSub=Object.fromEntries([...tg.entries()].map(([g,t])=>[g,['Subtotal '+g+' · '+qt(t.n),money(t.v),money(t.a),money(t.c)]])); }
+  try{ printRelatorio(); } finally { _rel=salvo; } }
 
 /* ---------- Cadastro / edição ---------- */
 function patBemModal(id){ patNormalizar(); if(!podeOperarPat()){ toast('Sem permissão para cadastrar bens.','err'); return; }
