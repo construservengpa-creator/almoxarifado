@@ -9,7 +9,7 @@
 -- a integração RAF usa funções próprias com token (raf_os_*), que não passam por estas regras.
 -- NÃO inclui raf_consulta_estoque_publico (catálogo + saldos sem login): fechar só combinando com o RAF.
 --
--- Rodar no Supabase (SQL Editor). Pode rodar de novo sem problema. Para desfazer, veja o fim do arquivo.
+-- APLICADO no banco em 15/12/2026. Pode rodar de novo sem problema. Para desfazer, veja o fim do arquivo.
 
 begin;
 
@@ -39,6 +39,14 @@ revoke all on public.vw_requisicoes_expedicao_resumo from anon;
 alter view public.vw_requisicoes_expedicao_resumo set (security_invoker = true);
 
 commit;
+
+-- 4. Tabelas internas (aplicado em 15/12/2026): já tinham RLS sem regra (= ninguém do app acessa), mas ainda tinham
+--    permissão de tabela; sem ela continuam fechadas mesmo se o RLS for desligado por engano. As funções que usam
+--    operacoes_aplicadas (ajustar_saldo_idem, mover_lote_idem) rodam como dono e não são afetadas.
+--    As outras 5 (certificado, credenciais fiscais, documentos fiscais, raf_integracao) já estavam assim.
+revoke all on public.app_kv_backup_20261031 from anon, authenticated;
+revoke all on public.operacoes_aplicadas from anon, authenticated;
+-- desfazer: grant all on public.app_kv_backup_20261031, public.operacoes_aplicadas to anon, authenticated;
 
 -- Conferência (deve mostrar as regras novas e nenhuma "auth_all_*" / "leitura autenticada"):
 -- select c.relname, p.polname, pg_get_expr(p.polqual,p.polrelid) from pg_policy p join pg_class c on c.oid=p.polrelid
