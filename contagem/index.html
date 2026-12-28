@@ -1093,8 +1093,8 @@ async function iniciarSessao(user){
     if (error) throw error;
     perfil = data; cacheSet('perfil', data);
   } catch { perfil = cacheGet('perfil'); }
-  if (!perfil) { toast('Não foi possível carregar seu perfil. Verifique a conexão.', 'bad'); await sb.auth.signOut(); return; }
-  if (perfil.ativo === false) { toast('Usuário desativado. Fale com o administrador.', 'bad'); await sb.auth.signOut(); return; }
+  if (!perfil) { toast('Não foi possível carregar seu perfil. Verifique a conexão.', 'bad'); await sb.auth.signOut({ scope: 'local' }); return; }
+  if (perfil.ativo === false) { toast('Usuário desativado. Fale com o administrador.', 'bad'); await sb.auth.signOut({ scope: 'local' }); return; }
   S.perfil = perfil;
   S.gestor = ['admin', 'encarregado'].includes(perfil.papel);
   S.podeContar = S.gestor || perfil.setor === 'almoxarifado';
@@ -1117,7 +1117,7 @@ async function sair(){
   const pend = Fila.ler().length;
   if (pend && !confirm(`Há ${pend} contagem(ns) que ainda não foram enviadas. Sair mesmo assim? Elas continuam guardadas neste aparelho.`)) return;
   $('#pop').hidden = true;
-  await sb.auth.signOut();
+  await sb.auth.signOut({ scope: 'local' });
 }
 
 /* =====================================================================
@@ -2792,7 +2792,7 @@ boot();
 (function(){
   var PROJETO = 'qjmqburjyqlgwjihvlgp';                          // projeto Supabase deste app
   function cliente(){ return sb; }
-  function sairDoApp(){ return (sb ? sb.auth.signOut() : null); }              // o mesmo "Sair" do app
+  function sairDoApp(){ return (sb ? sb.auth.signOut({ scope: 'local' }) : null); }              // o mesmo "Sair" do app
 
   var LIMITE = 10 * 60 * 1000, AVISO = 60 * 1000;
   var CHAVE_SESSAO = 'sb-' + PROJETO + '-auth-token';

@@ -1,7 +1,7 @@
 -- Compras · Fornecedores do Painel de Suprimentos dentro do Estoque (compras_fornecedores).
 -- Projeto Estoque. Rodar DEPOIS de compras_fornecedor_ficha.sql. Pode rodar de novo sem problema.
 --
--- A função compras-estoque-sync do Painel (projeto xuukjnpkltvgzjfgivnd), chamada pelo Estoque com o login do
+-- A função compras-estoque-sync do Painel (projeto qjmqburjyqlgwjihvlgp), chamada pelo Estoque com o login do
 -- usuário, já leva os fornecedores do Estoque para o Painel. Agora ela também devolve os do Painel, chamando
 -- compras_fornecedores_do_painel COM O MESMO LOGIN (só quem pode cadastrar fornecedores no módulo de compras):
 --   • acha o fornecedor pelo vínculo (painel_id, ou o estoque_id que o Painel guardou), senão pelo CNPJ/CPF,

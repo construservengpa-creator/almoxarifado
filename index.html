@@ -8174,7 +8174,7 @@ function reposPill(code,obra,fallback){ const l=(!obra||obra==='__all')?reposAbe
    que aparece na tela ganha, ao lado, a situação do item correspondente (pedido, previsão, entregue/NF) e, ao
    clicar, abre todos os itens da solicitação. O item do Sienge é achado pela descrição: o "detalhe" do Sienge
    precisa bater com a descrição do produto — números (ISO 150, 80W, códigos) pesam mais e, se não batem, derrubam. */
-const PAINEL_STATUS_API='https://xuukjnpkltvgzjfgivnd.supabase.co/functions/v1/status-solicitacoes';
+const PAINEL_STATUS_API='https://qjmqburjyqlgwjihvlgp.supabase.co/functions/v1/status-solicitacoes';
 const _siengeCache=new Map(); let _siengeImportadoEm=null, _siengeErro=null, _siengeBuscando=null;
 const SIENGE_TTL=5*60*1000;
 async function siengeBuscar(nums){
@@ -11855,13 +11855,13 @@ async function scExportarRelatorio(){ const {data,error}=await sb.rpc('compras_r
   XLSX.writeFile(wb,'compras_estoque_relatorio-'+scHoje().replace(/-/g,'')+'.xlsx'); toast(l.length+' linha(s) exportada(s).','ok'); }
 
 /* ---------- Painel de Suprimentos: foto das compras ----------
-   A função compras-estoque-sync do Painel (projeto xuukjnpkltvgzjfgivnd) confere este login, lê compras_relatorio
+   A função compras-estoque-sync do Painel (projeto qjmqburjyqlgwjihvlgp) confere este login, lê compras_relatorio
    com ele e troca a foto das compras do estoque no Painel, que as junta ao relatório do Sienge. Roda sozinha depois
    das ações no módulo (no máximo uma vez por minuto, só para compradores) e pelo botão em Indicadores.
    A mesma chamada leva os fornecedores do Estoque (com a ficha de IBS/CBS) ao cadastro de fornecedores do Painel,
    sem duplicar: acha pelo CNPJ e vale a ficha atualizada por último (Painel: supabase/fornecedores_estoque.sql),
    e traz de volta os fornecedores do Painel pelas mesmas regras (Estoque: scripts/compras_fornecedores_painel.sql). */
-const PAINEL_COMPRAS_SYNC='https://xuukjnpkltvgzjfgivnd.supabase.co/functions/v1/compras-estoque-sync';
+const PAINEL_COMPRAS_SYNC='https://qjmqburjyqlgwjihvlgp.supabase.co/functions/v1/compras-estoque-sync';
 let _scPainelT=null, _scPainelInfo=null;
 function scPainelAuto(){ if(!scPode('comprador')||_sc4Ok===false)return; const ult=Number(localStorage.getItem('scPainelEm')||0);
   clearTimeout(_scPainelT); _scPainelT=setTimeout(()=>scPainelSync(false),Date.now()-ult>60000?10000:60000-(Date.now()-ult)+10000); }
