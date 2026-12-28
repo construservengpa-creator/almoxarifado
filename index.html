@@ -4858,7 +4858,7 @@ async function fsCertRemover(cnpj){ if(!confirm(`Remover o certificado de ${fsEm
    Após a entrada, avisa o Controle de Notas (outro sistema/projeto Supabase) pela API receber-nota-estoque:
    se a nota já estiver lá, só vincula; senão é incluída em "Entradas". A API confere o login deste usuário.
    Falha aqui não desfaz a entrada — só avisa. */
-const CONTROLE_NOTAS_API='https://kygainafarusnsstvvhc.supabase.co/functions/v1/receber-nota-estoque';
+const CONTROLE_NOTAS_API='https://qjmqburjyqlgwjihvlgp.supabase.co/functions/v1/receber-nota-estoque';
 async function ctrlApi(body){
   const {data:sd}=await sb.auth.getSession(); const tk=sd&&sd.session&&sd.session.access_token; if(!tk)throw new Error('sessão expirada — entre de novo');
   const res=await fetch(CONTROLE_NOTAS_API,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:JSON.stringify(body)});
