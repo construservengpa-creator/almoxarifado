@@ -609,6 +609,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.min.js"></script>
+<script src="../captcha.js"></script>
 <style>
 :root{
   --bg:#1E2024; --s1:#272A30; --s2:#30343B; --line:#3B4048; --tx:#ECEDEF; --mu:#9AA1AC;
@@ -915,7 +916,8 @@ function mostrarLogin(msg){ $('#vApp').hidden=true; $('#vLogin').hidden=false; $
 $('#fLogin').addEventListener('submit',async ev=>{
   ev.preventDefault(); const b=$('#lgBtn'); b.disabled=true; $('#lgErr').textContent='';
   try{
-    const {data,error}=await sb.auth.signInWithPassword({email:$('#lgE').value.trim().toLowerCase(),password:$('#lgS').value});
+    const captchaToken=window.captchaLogin?await captchaLogin():undefined;
+    const {data,error}=await sb.auth.signInWithPassword({email:$('#lgE').value.trim().toLowerCase(),password:$('#lgS').value,options:{captchaToken}});
     if(error){ const m=String(error.message||'');
       throw new Error(/invalid login credentials/i.test(m)?'E-mail ou senha inválidos.':/email not confirmed/i.test(m)?'O e-mail deste usuário ainda não foi confirmado.':/fetch|network/i.test(m)?'Sem conexão com o servidor. Verifique a internet.':'Não foi possível entrar: '+m); }
     user=data.user; await carregarPerfil(); mostrarApp();
