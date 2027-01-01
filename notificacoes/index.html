@@ -2,6 +2,8 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<!-- CAPTCHA do login: sempre antes da biometria (explicação em almoxarifado/captcha.js) -->
+<script src="../captcha.js"></script>
 <!-- capivara-biometria:inicio -->
 <script data-sessao="capivara-painel-notificacoes-auth" data-projeto="https://qjmqburjyqlgwjihvlgp.supabase.co" data-apikey="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFqbXFidXJqeXFsZ3dqaWh2bGdwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg4NzU0NzIsImV4cCI6MjEwNDQ1MTQ3Mn0.cOdmVw3W0HCilACqZIVFMCwsr6zxA0g_3CreKIuk9kw">
 /* Capivara · entrar e desbloquear com digital ou rosto (biometria do próprio aparelho, via WebAuthn).
@@ -608,7 +610,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.min.js"></script>
-<script src="../captcha.js"></script>
 <style>
 :root{
   --bg:#1E2024; --s1:#272A30; --s2:#30343B; --line:#3B4048; --tx:#ECEDEF; --mu:#9AA1AC;
@@ -805,8 +806,7 @@ function mostrarLogin(msg){ pararPainel(); $('#vApp').hidden=true; $('#vLogin').
 $('#fLogin').addEventListener('submit',async ev=>{
   ev.preventDefault(); const b=$('#lgBtn'); b.disabled=true; $('#lgErr').textContent='';
   try{
-    const captchaToken=window.captchaLogin?await captchaLogin():undefined;
-    const {data,error}=await sb.auth.signInWithPassword({email:$('#lgE').value.trim(),password:$('#lgS').value,options:{captchaToken}});
+    const {data,error}=await sb.auth.signInWithPassword({email:$('#lgE').value.trim(),password:$('#lgS').value});
     if(error)throw new Error(msgErroLogin(error));
     await carregarPerfil(data.user.id); mostrarApp();
   }catch(e){ await sb.auth.signOut({scope:'local'}).catch(()=>{}); $('#lgErr').textContent=e.message; }
